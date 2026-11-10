@@ -51,6 +51,8 @@ from ._models import ActivityContributor as ActivityContributor
 from ._models import ActivityContributorRef as ActivityContributorRef
 from ._models import ActivityGroup as ActivityGroup
 from ._models import ActivityGroupRef as ActivityGroupRef
+from ._models import ActivityLabelInput as ActivityLabelInput
+from ._models import ActivityLabelInputRef as ActivityLabelInputRef
 from ._models import ActivityStream as ActivityStream
 from ._models import ActivityStreamRef as ActivityStreamRef
 from ._models import Concept as Concept
@@ -75,9 +77,15 @@ from ._models import ActivityExpiresAt as ActivityExpiresAt
 from ._models import ActivityFirstContentAt as ActivityFirstContentAt
 from ._models import ActivityGroupId as ActivityGroupId
 from ._models import ActivityKbId as ActivityKbId
+from ._models import ActivityLabelInputId as ActivityLabelInputId
+from ._models import ActivityLabelInputStateJson as ActivityLabelInputStateJson
+from ._models import ActivityLabelSupportJson as ActivityLabelSupportJson
 from ._models import ActivityLatestContentAt as ActivityLatestContentAt
 from ._models import ActivityName as ActivityName
+from ._models import ActivityObjectKind as ActivityObjectKind
+from ._models import ActivityProperty as ActivityProperty
 from ._models import ActivityRevision as ActivityRevision
+from ._models import ActivityRoomGeneration as ActivityRoomGeneration
 from ._models import ActivityStatus as ActivityStatus
 from ._models import ActivitySummary as ActivitySummary
 from ._models import ActivityTargetId as ActivityTargetId
@@ -162,9 +170,17 @@ __all__ = (
     "ActivityGroupId",
     "ActivityGroupRef",
     "ActivityKbId",
+    "ActivityLabelInput",
+    "ActivityLabelInputId",
+    "ActivityLabelInputRef",
+    "ActivityLabelInputStateJson",
+    "ActivityLabelSupportJson",
     "ActivityLatestContentAt",
     "ActivityName",
+    "ActivityObjectKind",
+    "ActivityProperty",
     "ActivityRevision",
+    "ActivityRoomGeneration",
     "ActivityStatus",
     "ActivityStream",
     "ActivityStreamRef",

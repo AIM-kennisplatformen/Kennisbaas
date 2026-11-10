@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from type_bridge import Database
 
-from app.models.changes import CapturedAction
+from app.models.changes import ActivityInput, CapturedAction, validate_activity_inputs
 from app.services.changes import ChangesService
 from app.models.schemas import require_graph_schema
 from app.services.graph_service import GraphCapacityExceeded, GraphService, GraphStreamConflict, MAX_GRAPH_RECORDS
@@ -39,7 +39,7 @@ class WikiDeltaEntry(BaseModel):
 
 
 class GraphDeltaRequest(BaseModel):
-    format_version: Literal[1, 2]
+    format_version: Literal[1, 2, 3]
     kb_id: str
     data_epoch: str
     sequence: int = Field(ge=1)
@@ -50,6 +50,7 @@ class GraphDeltaRequest(BaseModel):
     deleted_concepts: list[str] = Field(default_factory=list)
     deleted_arrows: list[str] = Field(default_factory=list)
     actions: list[CapturedAction] = Field(default_factory=list)
+    inputs: list[ActivityInput] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_activity_version(self) -> GraphDeltaRequest:
@@ -57,6 +58,12 @@ class GraphDeltaRequest(BaseModel):
             raise ValueError("Legacy deltas cannot contain activity actions")
         if self.format_version == 2 and "actions" not in self.model_fields_set:
             raise ValueError("Semantic deltas require an ordered actions array")
+        if self.format_version < 3 and "inputs" in self.model_fields_set:
+            raise ValueError("Ordered activity inputs require semantic format 3")
+        if self.format_version == 3:
+            if "actions" in self.model_fields_set or "inputs" not in self.model_fields_set:
+                raise ValueError("Semantic format 3 requires inputs instead of actions")
+            validate_activity_inputs(self.inputs)
         return self
 
     @field_validator("concepts", "arrows")
@@ -314,7 +321,7 @@ async def get_internal_kb_startup_status(
         "status": "ok",
         "has_graph_database": exists,
         "has_graph_data": has_data,
-        "supported_semantic_formats": [1, 2],
+        "supported_semantic_formats": [1, 2, 3],
     }
 
 
@@ -325,7 +332,10 @@ async def apply_internal_kb_delta(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        values = body.model_dump(mode="json", exclude={"actions"} if body.format_version == 1 else set())
+        excluded = {"actions", "inputs"} if body.format_version == 1 else {
+            "inputs" if body.format_version == 2 else "actions"
+        }
+        values = body.model_dump(mode="json", exclude=excluded)
         return await run_in_threadpool(service.apply_delta, values)
     except GraphCapacityExceeded as exc:
         raise HTTPException(

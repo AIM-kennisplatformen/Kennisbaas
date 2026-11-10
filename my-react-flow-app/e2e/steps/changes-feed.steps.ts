@@ -8,6 +8,7 @@ import {
   getInternalKnowledgebaseGraph,
   resolveHocuspocusServiceToken,
   type AcceptanceReceipt,
+  type StructuredGraphPayload,
 } from '../support/api-helpers';
 import { SEED_PRIMARY_TITLE, SEED_SCHEMA_NAME, SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
 import { getYjsEntity, getYjsEntityByLabel, waitForYjsConnection, type YjsEntity } from '../support/yjs-helpers';
@@ -18,7 +19,7 @@ const CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || '';
 const PROJECT = process.env.COMPOSE_PROJECT_NAME?.trim() || '';
 
 type Point = { x: number; y: number };
-type Movement = {
+type RetainedEntry<Change> = {
   group_id: string;
   kb_id: string;
   category: string;
@@ -29,13 +30,16 @@ type Movement = {
     first_content_at: string; latest_content_at: string; last_content_sequence: number;
   }>;
   summary: string;
-  details: { changes: Array<{ object_id: string; object_kind: string; label: string; property: string; before: Point; after: Point; displacement: Point }> };
+  details: { changes: Change[] };
   first_content_at: string;
   latest_content_at: string;
   content_sequence: number;
+  revision: number;
   expires_at: string;
 };
-type Feed = { kb_id: string; items: Movement[]; next_cursor: string | null };
+type Movement = RetainedEntry<{ object_id: string; object_kind: string; label: string; property: string; before: Point; after: Point; displacement: Point }> & { category: 'movement' };
+type Rename = RetainedEntry<{ object_id: string; object_kind: string; label: string; property: string; before: string; after: string }> & { category: 'rename' };
+type Feed = { kb_id: string; revision: number; items: Array<Movement | Rename>; next_cursor: string | null };
 type ObservedResponse = { response: Response } | { error: unknown };
 type ChangesState = {
   alice: UserSession;
@@ -44,6 +48,11 @@ type ChangesState = {
   actorName: string;
   readerId: string;
   before: YjsEntity;
+  graphBefore: StructuredGraphPayload;
+  rename?: Rename;
+  provisionalRename?: Rename;
+  committedLabel?: string;
+  draftLabel?: string;
   after?: Point;
   receipt?: AcceptanceReceipt;
   movement?: Movement;
@@ -101,7 +110,7 @@ async function history(session: UserSession): Promise<Feed> {
   expect(Array.isArray(feed.items)).toBe(true);
   return feed;
 }
-function matchesTarget(entry: Movement, state: ChangesState): boolean {
+function matchesTarget(entry: Movement | Rename, state: ChangesState): entry is Movement {
   return entry.category === 'movement' && entry.targets.some((target) => target.object_id === state.before.concept_uuid);
 }
 function expectMovement(entry: Movement, state: ChangesState): void {
@@ -120,7 +129,7 @@ function expectMovement(entry: Movement, state: ChangesState): void {
   }]);
   expect(Date.parse(entry.first_content_at)).toBeLessThanOrEqual(Date.parse(entry.latest_content_at));
 }
-function retainedContent(entry: Movement) {
+function retainedContent(entry: Movement | Rename) {
   // Inactivity may complete a row between reads; that does not change its content identity or markers.
   return {
     group_id: entry.group_id, kb_id: entry.kb_id, category: entry.category, command_kind: entry.command_kind,
@@ -136,6 +145,61 @@ async function readExactMovement(state: ChangesState): Promise<Movement> {
   expect(entries).toHaveLength(1);
   expectMovement(entries[0], state);
   return entries[0];
+}
+function matchesConceptRename(entry: Movement | Rename, state: ChangesState): entry is Rename {
+  return entry.category === 'rename' && entry.details.changes.some((change) => change.object_kind === 'concept'
+    && change.object_id === state.before.concept_uuid && change.property === 'label');
+}
+function observeLiveRename(state: ChangesState, after: string, newerThan = 0): void {
+  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
+    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
+    const feed: Feed = await response.json();
+    return feed.kb_id === state.bob.kbId && feed.items.some((entry) => matchesConceptRename(entry, state)
+      && entry.revision > newerThan && entry.details.changes[0].after === after);
+  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+}
+async function observedRename(state: ChangesState, after: string): Promise<Rename> {
+  if (!state.liveResponse) throw new Error('No live rename response was armed before editing');
+  const observed = await state.liveResponse;
+  if ('error' in observed) throw observed.error;
+  const feed: Feed = await observed.response.json();
+  const entries = feed.items.filter((entry) => matchesConceptRename(entry, state));
+  expect(entries).toHaveLength(1);
+  const entry = entries[0];
+  expect(entry.kb_id).toBe(state.alice.kbId);
+  expect(entry.command_kind).toBe('set-field');
+  expect(entry.contributors).toHaveLength(1);
+  expect(entry.contributors[0]).toMatchObject({ user_id: state.actorId, name: state.actorName });
+  expect(entry.details.changes).toEqual([{
+    object_id: state.before.concept_uuid, object_kind: 'concept', label: state.before.label,
+    property: 'label', before: state.before.label, after,
+  }]);
+  return entry;
+}
+async function assertRenameDrawer(state: ChangesState, after: string): Promise<void> {
+  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
+    .filter({ has: state.bob.page.getByRole('button', { name: `Renamed ${state.before.label}`, exact: true }) });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  await expect(row).toContainText(after);
+}
+async function assertRenamedGraph(state: ChangesState): Promise<void> {
+  if (!state.committedLabel || !state.receipt) throw new Error('No committed label and durable receipt');
+  const response = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(response.status).toBe(200);
+  expect(response.json.checkpoint).toMatchObject({ kb_id: state.receipt.kb_id, data_epoch: state.receipt.data_epoch });
+  expect(response.json.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(state.receipt.accepted_sequence);
+  const expected = structuredClone(state.graphBefore);
+  const original = expected.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
+  const current = response.json.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
+  if (!original || !current) throw new Error('The renamed concept disappeared');
+  original.label = state.committedLabel;
+  original.updated_at = current.updated_at;
+  expected.checkpoint = response.json.checkpoint;
+  expect(response.json).toEqual(expected);
+  for (const session of [state.alice, state.bob]) {
+    await expect.poll(async () => (await getYjsEntity(session.page, state.before.concept_uuid))?.label).toBe(state.committedLabel);
+  }
 }
 async function assertGraph(state: ChangesState): Promise<void> {
   if (!state.after || !state.receipt) throw new Error('Missing accepted movement');
@@ -253,10 +317,11 @@ Given('Alice and Bob share the accepted Music seed graph for Changes', async ({ 
     label: SEED_PRIMARY_TITLE, position_x: before.position_x, position_y: before.position_y,
   });
   expect((await history(bob)).items).toEqual([]);
-  states.set(scenarioKey, { alice, bob, actorId: actor.userId, actorName: actor.name, readerId: reader.userId, before, typedbStopped: false, hocuspocusNeedsStart: false });
+  states.set(scenarioKey, { alice, bob, actorId: actor.userId, actorName: actor.name, readerId: reader.userId, before,
+    graphBefore: structuredClone(saved.json), typedbStopped: false, hocuspocusNeedsStart: false });
 });
 
-Given('Bob opens latest Changes before Alice moves a concept', async ({ scenarioKey }) => {
+Given('Bob opens latest Changes before Alice edits', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
   await expect(state.bob.page.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
@@ -368,4 +433,81 @@ When('the journal retires the accepted movement payload', async ({ scenarioKey }
     expect(status.data_epoch).toBe(receipt.data_epoch);
     return status.retired_sequence;
   }, { timeout: 30_000 }).toBeGreaterThanOrEqual(receipt.accepted_sequence);
+});
+
+When('Alice saves the canvas concept title as {string}', async ({ scenarioKey }, label: string) => {
+  const state = stateFor(scenarioKey);
+  state.committedLabel = label;
+  observeLiveRename(state, label);
+  const node = state.alice.graphPage.getNodeById(state.before.concept_uuid);
+  await node.dblclick();
+  const input = node.getByRole('textbox');
+  await expect(input).toBeVisible();
+  await input.fill(label);
+  await input.press('Enter');
+  await expect(input).not.toBeVisible();
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+
+Then('Bob sees the committed concept rename live', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.committedLabel) throw new Error('No committed concept label');
+  state.rename = await observedRename(state, state.committedLabel);
+  await assertRenameDrawer(state, state.committedLabel);
+  await assertRenamedGraph(state);
+});
+
+When('Alice leaves a live detail-title draft {string}', async ({ scenarioKey }, label: string) => {
+  const state = stateFor(scenarioKey);
+  if (!state.rename || !state.committedLabel) throw new Error('The committed rename has not been observed');
+  state.draftLabel = label;
+  observeLiveRename(state, label, state.rename.revision);
+  await state.alice.graphPage.getNodeById(state.before.concept_uuid).click();
+  const title = state.alice.page.getByTestId('detail-panel').getByRole('button', { name: state.committedLabel, exact: true });
+  await expect(title).toHaveText(state.committedLabel);
+  await title.press('Enter');
+  const input = state.alice.page.getByLabel('Edit concept title', { exact: true });
+  await input.fill(label);
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+  await expect(input).toBeVisible();
+  await expect(input).toHaveValue(label);
+});
+
+Then('Bob sees the provisional concept rename without reopening Changes', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.rename || !state.draftLabel) throw new Error('No committed baseline and open draft');
+  state.provisionalRename = await observedRename(state, state.draftLabel);
+  expect(state.provisionalRename.group_id).toBe(state.rename.group_id);
+  expect(state.provisionalRename.content_sequence).toBeGreaterThan(state.rename.content_sequence);
+  await assertRenameDrawer(state, state.draftLabel);
+});
+
+When('Alice cancels the detail-title draft with Escape', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.committedLabel || !state.provisionalRename) throw new Error('No observed provisional input');
+  observeLiveRename(state, state.committedLabel, state.provisionalRename.revision);
+  const input = state.alice.page.getByLabel('Edit concept title', { exact: true });
+  await input.press('Escape');
+  await expect(input).not.toBeVisible();
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+});
+
+Then('Bob sees the original committed rename markers restored without a draft entry', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.rename || !state.committedLabel || !state.draftLabel) throw new Error('No recorded input baseline');
+  const corrected = await observedRename(state, state.committedLabel);
+  expect(retainedContent(corrected)).toEqual(retainedContent(state.rename));
+  await assertRenameDrawer(state, state.committedLabel);
+  await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).not.toContainText(state.draftLabel);
+  await assertRenamedGraph(state);
+});
+
+Then('the same committed concept rename and unchanged wiki survive reload', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.rename || !state.committedLabel) throw new Error('No recorded committed rename');
+  const entries = (await history(state.bob)).items.filter((entry) => matchesConceptRename(entry, state));
+  expect(entries).toHaveLength(1);
+  expect(retainedContent(entries[0])).toEqual(retainedContent(state.rename));
+  await assertRenameDrawer(state, state.committedLabel);
+  await assertRenamedGraph(state);
 });

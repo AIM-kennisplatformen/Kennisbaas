@@ -74,6 +74,8 @@ let setCredential;
 let previousCredentialProvider;
 let wikiEditor;
 let removeWikiListener;
+let labelInput;
+let labelInputOriginal;
 
 function frame(type, write) {
   const encoder = encoding.createEncoder();
@@ -166,6 +168,9 @@ class WireSocket extends EventTarget {
         if (payload.type === 'changes-command') {
           wire.frames.push({ socket: this.id, kind: 'command', payload });
           if (!wire.dropUpdates) applyPeerUpdate(binary(payload.update), 'command', payload.command_id);
+        } else if (payload.type === 'changes-label-input') {
+          wire.frames.push({ socket: this.id, kind: 'label-input', payload });
+          if (payload.update && !wire.dropUpdates) applyPeerUpdate(binary(payload.update), 'label-input', payload.command_id);
         } else if (payload.type === 'accept' || payload.type === 'projection-status') {
           wire.frames.push({ socket: this.id, kind: payload.type, request_id: payload.request_id });
           if (!wire.holdAcceptance) void this.stateless({
@@ -247,6 +252,50 @@ window.commandWire = {
   },
   restored: () => Boolean(latest?.readyForIdentity && latest.isSynced
     && wire.sockets.at(-1).id !== wire.offlineSocket && wire.sockets.at(-1).readyState === 1),
+  startLabelInput() {
+    labelInputOriginal = readGraphRecord(latest.ydoc.getMap('entities').get(firstId)).label;
+    labelInput = binding.startLabelInput({ objectKind: 'concept', objectId: firstId, property: 'label' });
+    return Boolean(labelInput);
+  },
+  updateLabelInput(label) {
+    let accepted;
+    latest.ydoc.transact(() => {
+      accepted = binding.updateEntityField(firstId, 'label', label, { labelInput });
+    }, bindingOrigin);
+    return accepted;
+  },
+  commitLabelInput: () => binding.commitLabelInput(labelInput),
+  cancelLabelInput() {
+    let accepted;
+    latest.ydoc.transact(() => {
+      accepted = binding.cancelLabelInput(labelInput, () => (
+        binding.updateEntityField(firstId, 'label', labelInputOriginal, { labelInput })
+      ));
+    }, bindingOrigin);
+    return accepted;
+  },
+  returnLabelWithoutInput() {
+    let accepted;
+    latest.ydoc.transact(() => {
+      accepted = binding.updateEntityField(firstId, 'label', labelInputOriginal);
+    }, bindingOrigin);
+    return accepted;
+  },
+  async deleteRemoteLabelTarget() {
+    const vector = Y.encodeStateVector(peer);
+    peer.getMap('entities').delete(firstId);
+    await wire.sockets.at(-1).receive(frame(MessageType.Sync, (encoder) => {
+      encoding.writeVarUint(encoder, sync.messageYjsUpdate);
+      encoding.writeVarUint8Array(encoder, Y.encodeStateAsUpdate(peer, vector));
+    }));
+  },
+  allowAcceptance(value) { wire.holdAcceptance = !value; },
+  wrongLabelInputWrites() {
+    return {
+      property: binding.updateEntityField(firstId, 'description', 'Wrong property', { labelInput }),
+      target: binding.updateEntityField(secondId, 'label', 'Wrong target', { labelInput }),
+    };
+  },
   move(x) {
     let accepted;
     latest.ydoc.transact(() => {
@@ -295,10 +344,11 @@ window.commandWire = {
   },
   async processed() {
     const socket = wire.sockets.at(-1);
-    const commands = wire.frames.filter((entry) => entry.socket === socket.id && entry.kind === 'command');
-    await Promise.all(commands.map(({ payload }) => socket.stateless({
-      type: 'changes-command-result', request_id: payload.request_id, room_generation: payload.room_generation,
-      command_id: payload.command_id, status: 'ok',
+    const inputs = wire.frames.filter((entry) => entry.socket === socket.id && ['command', 'label-input'].includes(entry.kind));
+    await Promise.all(inputs.map(({ kind, payload }) => socket.stateless({
+      type: kind === 'command' ? 'changes-command-result' : 'changes-label-input-result',
+      request_id: payload.request_id, room_generation: payload.room_generation,
+      ...(kind === 'command' ? { command_id: payload.command_id } : { label_input_id: payload.label_input_id }), status: 'ok',
     })));
   },
   async replaceRemoteType() {

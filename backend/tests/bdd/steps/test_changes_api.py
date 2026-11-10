@@ -4,6 +4,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from io import BytesIO
+import json
+import urllib.request
 from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
@@ -260,6 +263,1670 @@ def read_changes(
     assert response.status_code == 200, response.text
     assert response.json()["kb_id"] == state.music.kb_id
     return response.json()
+
+
+@then(parsers.parse('the renamed concept "{label}" is checkpointed at ({x:g}, {y:g}) with unchanged wiki "{wiki}"'))
+def read_checkpointed_concept_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    label: str,
+    x: float,
+    y: float,
+    wiki: str,
+) -> None:
+    checkpoint = changes_state["projection"].json()["checkpoint"]
+    previous = changes_state["previous_checkpoint"]
+    assert checkpoint["kb_id"] == previous["kb_id"] == real_backend_state.music.kb_id
+    assert checkpoint["data_epoch"] == previous["data_epoch"]
+    assert checkpoint["applied_sequence"] == previous["applied_sequence"] + 1
+    assert checkpoint["applied_batch_id"] == changes_state["last_payload"]["batch_id"]
+    slug = real_backend_state.music.slug
+    graph = real_api_client.get(
+        f"/internal/knowledgebases/{slug}/graph", headers=service_headers(real_backend_state),
+    )
+    assert graph.status_code == 200, graph.text
+    assert graph.json()["checkpoint"] == checkpoint
+    concept, = [
+        item for item in graph.json()["concepts"]
+        if item["concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    ]
+    assert concept["concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert concept["type_name"] == "musician"
+    assert concept["label"] == label
+    assert (concept["position_x"], concept["position_y"]) == (x, y)
+    assert concept["wiki_content"] == wiki
+    content = real_api_client.get(
+        f"/knowledgebases/{slug}/concepts/2d6c7c1d-3fd4-4d65-87ec-c3cf11021270/wiki",
+        headers=changes_state["reader_headers"],
+    )
+    assert content.status_code == 200, content.text
+    assert content.json() == {"wiki_content": wiki}
+
+
+@then(parsers.parse('the authorized reader sees Alice Vermeer\'s concept rename from "{before}" to "{after}"'))
+def read_exact_concept_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    before: str,
+    after: str,
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    entry, = feed["items"]
+    assert_concept_rename(entry, real_backend_state, changes_state, before=before, after=after)
+    assert datetime.fromisoformat(entry["first_content_at"].replace("Z", "+00:00")) == datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    assert datetime.fromisoformat(entry["latest_content_at"].replace("Z", "+00:00")) == datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+
+
+def assert_concept_rename(
+    entry: dict[str, Any], state: SimpleNamespace, scenario: dict[str, Any],
+    *, before: str, after: str, actor: str = "alice",
+) -> None:
+    assert entry["kb_id"] == state.music.kb_id
+    assert entry["category"] == "rename"
+    assert entry["command_kind"] == "set-field"
+    assert entry["targets"] == [{
+        "object_id": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270",
+        "object_kind": "concept", "label": before,
+    }]
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == scenario[actor].user_id
+    assert contributor["user_id"] != state.member.user_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert contributor["avatar"] == {"initials": "Al", "color": "#14B8A6"}
+    assert entry["details"]["changes"] == [{
+        "object_id": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270",
+        "object_kind": "concept", "label": before, "property": "label",
+        "before": before, "after": after,
+    }]
+
+
+def assert_rename_contribution_markers(
+    entry: dict[str, Any], *, first_at: datetime, latest_at: datetime, sequence: int,
+) -> None:
+    assert datetime.fromisoformat(entry["first_content_at"].replace("Z", "+00:00")) == first_at
+    assert datetime.fromisoformat(entry["latest_content_at"].replace("Z", "+00:00")) == latest_at
+    assert entry["content_sequence"] == sequence
+    contributor, = entry["contributors"]
+    assert datetime.fromisoformat(contributor["first_content_at"].replace("Z", "+00:00")) == first_at
+    assert datetime.fromisoformat(contributor["latest_content_at"].replace("Z", "+00:00")) == latest_at
+    assert contributor["last_content_sequence"] == sequence
+
+
+@when("the authorized reader records the first concept rename group's identity and contribution markers")
+def remember_first_concept_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    first, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_concept_rename(
+        first, real_backend_state, changes_state, before="Miles Davis", after="Miles Dewey Davis",
+    )
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(first, first_at=start, latest_at=start, sequence=1)
+    changes_state["first_rename"] = first
+
+
+@when(parsers.parse('the trusted collaboration service projects Alice\'s open concept label input from "{before}" to "{after}"'))
+def project_live_concept_label_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    before: str,
+    after: str,
+) -> None:
+    alice = changes_state["alice"]
+    ordinal = changes_state.get("label_capture_ordinal", 0) + 1
+    capture_id = changes_state.get("label_capture_id") or str(uuid4())
+    generation = changes_state.get("label_room_generation") or str(uuid4())
+    scope = {
+        "label_input_id": str(uuid4()), "room_generation": generation,
+        "object_id": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270",
+        "object_kind": "concept", "property": "label",
+    }
+    common = {
+        "capture_id": capture_id,
+        "actor": {
+            "user_id": alice.user_id, "name": alice.name,
+            "avatar": {"initials": "Al", "color": "#14B8A6"},
+        },
+    }
+    instant = changes_clock.now().isoformat()
+    payload = batch(changes_state["checkpoint"], f"changes-live-label-input-{uuid4()}")
+    payload.update(
+        format_version=3,
+        concepts=[{"concept_uuid": scope["object_id"], "label": after}],
+        inputs=[{
+            **common, **scope, "kind": "label-input-start", "capture_ordinal": ordinal,
+            "occurred_at": instant, "before": before, "intervened_before_first_edit": False,
+        }, {
+            **common, "kind": "action", "capture_ordinal": ordinal + 1, "occurred_at": instant,
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "set-field",
+            "target_ids": [scope["object_id"]], "label_input_id": scope["label_input_id"],
+            "changes": [{
+                "object_id": scope["object_id"], "object_kind": "concept", "label": before,
+                "property": "label", "before": before, "after": after,
+            }],
+        }],
+    )
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_input_scope=scope, label_input_common=common,
+        label_input_before=before, label_input_after=after, label_current_value=after,
+        label_capture_id=capture_id, label_capture_ordinal=ordinal + 1, label_room_generation=generation,
+        label_input_ids=[*changes_state.get("label_input_ids", []), scope["label_input_id"]],
+    )
+
+
+@when("the authorized reader sees the open input's rename completed by the read clock alone")
+def read_open_label_input_after_display_deadline(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    first = changes_state["first_rename"]
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    entry, = [item for item in feed["items"] if item["group_id"] == first["group_id"]]
+    assert_concept_rename(
+        entry, real_backend_state, changes_state, before="Miles Davis", after="Miles Dewey Davis",
+    )
+    assert entry["status"] == "completed"
+    assert entry["revision"] == first["revision"]
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(entry, first_at=start, latest_at=start, sequence=1)
+    changes_state["input_deadline_revision"] = feed["revision"]
+
+
+@when("the trusted collaboration service commits Alice's current label input without a content action")
+def commit_current_label_input_without_content(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    payload = batch(changes_state["checkpoint"], f"changes-label-input-commit-{uuid4()}")
+    payload.update(format_version=3, inputs=[{
+        **changes_state["label_input_common"], **changes_state["label_input_scope"],
+        "kind": "label-input-commit", "capture_ordinal": ordinal,
+        "occurred_at": changes_clock.now().isoformat(),
+    }])
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal,
+    )
+
+
+@when("the authorized reader sees the later input continue the committed rename group")
+def read_later_input_continuing_committed_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    first = changes_state["first_rename"]
+    assert datetime.fromisoformat(first["expires_at"].replace("Z", "+00:00")) == datetime(2027, 2, 6, 12, tzinfo=timezone.utc)
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    draft, = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    assert draft["group_id"] == first["group_id"]
+    assert_concept_rename(
+        draft, real_backend_state, changes_state,
+        before="Miles Davis", after="Miles Dewey Davis III",
+    )
+    assert_rename_contribution_markers(
+        draft, first_at=datetime(2026, 11, 8, 12, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc), sequence=2,
+    )
+    assert datetime.fromisoformat(draft["expires_at"].replace("Z", "+00:00")) == datetime(2027, 2, 6, 12, 0, 2, tzinfo=timezone.utc)
+    assert draft["revision"] > first["revision"]
+    changes_state["continued_input_rename"] = draft
+
+
+@when("the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation")
+def project_concept_label_input_cancellation(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    project_label_input_cancel_inputs(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+    )
+
+
+def project_label_input_cancel_inputs(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    *, prefix: list[dict[str, Any]] | None = None,
+) -> None:
+    scope = changes_state["label_input_scope"]
+    common = {**changes_state["label_input_common"], "occurred_at": changes_clock.now().isoformat()}
+    restoration_id = str(uuid4())
+    before = changes_state["label_current_value"]
+    restored = changes_state["label_input_before"]
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    payload = batch(changes_state["checkpoint"], f"changes-label-input-cancel-{uuid4()}")
+    payload.update(
+        format_version=3,
+        concepts=[{"concept_uuid": scope["object_id"], "label": restored}],
+        inputs=[{
+            **common, "kind": "action", "capture_ordinal": ordinal,
+            "action_id": restoration_id, "command_id": str(uuid4()), "command_kind": "set-field",
+            "target_ids": [scope["object_id"]], "label_input_id": scope["label_input_id"],
+            "changes": [{
+                "object_id": scope["object_id"], "object_kind": "concept", "label": before,
+                "property": "label", "before": before, "after": restored,
+            }],
+        }, {
+            **common, **scope, "kind": "label-input-cancel", "capture_ordinal": ordinal + 1,
+            "restoration": {"result": "applied", "action_id": restoration_id, "value": restored},
+        }],
+    )
+    if prefix is not None:
+        payload["inputs"] = [*deepcopy(prefix), *payload["inputs"]]
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal + 1,
+        label_current_value=restored,
+    )
+
+
+@then("the canceled input's draft activity is absent without phantom contributors or unrelated content loss")
+def canceled_label_input_activity_is_removed(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    identity = changes_state["first_rename"]["group_id"]
+    feed = read_changes(real_api_client, state, changes_state)
+    assert [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ] == []
+    assert feed["revision"] > changes_state["input_deadline_revision"]
+    known = real_api_client.get(
+        f"/knowledgebases/{state.music.slug}/changes/entries",
+        headers=changes_state["reader_headers"], params=[("group_ids", identity)],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == state.music.kb_id
+    assert known.json()["items"] == []
+    assert known.json()["missing_ids"] == [identity]
+    # A hidden row cannot prove that canceled contributor records were removed.
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            groups = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{identity}"; '
+                'fetch {"group_id": $group.activity_group_id};'
+            )
+            contributors = tx.execute(
+                'match $contributor isa activity_contributor, '
+                f'has activity_user_id "{changes_state["alice"].user_id}"; '
+                'fetch {"group_id": $contributor.activity_group_id};'
+            )
+    assert groups == [], groups
+    assert contributors == [], contributors
+    graph = real_api_client.get(
+        f"/internal/knowledgebases/{state.music.slug}/graph", headers=service_headers(state),
+    )
+    assert graph.status_code == 200, graph.text
+    assert graph.json()["checkpoint"] == changes_state["checkpoint"]
+    concepts = {concept["concept_uuid"]: concept for concept in graph.json()["concepts"]}
+    artist = concepts["2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"]
+    assert artist["birth_year"] == 1970
+    assert artist["description"] == "Trumpeter."
+    other = concepts["8e7b41f6-20e6-4053-8655-f9fe96b21270"]
+    assert other["label"] == "Nina Simone"
+    assert (other["position_x"], other["position_y"]) == (100, 34)
+    assert other["wiki_content"] == "A jazz pianist and singer."
+    arrow, = graph.json()["arrows"]
+    assert arrow["arrow_uuid"] == "80e452c0-c85d-4df8-b71c-468d56021270"
+    assert arrow["source_concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert arrow["target_concept_uuid"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    assert arrow["label_forward"] == "performs with"
+    assert arrow["label_backward"] == "plays alongside"
+
+
+@then("cancellation preserves the original committed rename values and markers without input support")
+def canceled_later_input_preserves_committed_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    first = changes_state["first_rename"]
+    feed = read_changes(real_api_client, state, changes_state)
+    retained, = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    assert retained["group_id"] == first["group_id"]
+    assert retained["revision"] > changes_state["continued_input_rename"]["revision"]
+    assert feed["revision"] >= retained["revision"]
+    assert retained["status"] == "completed"
+    assert_concept_rename(
+        retained, state, changes_state, before="Miles Davis", after="Miles Dewey Davis",
+    )
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(retained, first_at=start, latest_at=start, sequence=1)
+    assert retained["contributors"] == first["contributors"]
+    assert retained["expires_at"] == first["expires_at"]
+    assert set(retained["details"]) == {"changes"}
+    known = real_api_client.get(
+        f"/knowledgebases/{state.music.slug}/changes/entries",
+        headers=changes_state["reader_headers"], params=[("group_ids", first["group_id"])],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == state.music.kb_id
+    assert known.json()["items"] == [retained]
+    assert known.json()["missing_ids"] == []
+    identities = " or ".join(
+        f'{{ $input has activity_label_input_id "{identity}"; }}'
+        for identity in changes_state["label_input_ids"]
+    )
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                f'match $input isa activity_label_input; {identities}; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+            associations = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{first["group_id"]}", '
+                'has activity_label_input_id $input; fetch {"input_id": $input};'
+            )
+            private_support = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{first["group_id"]}", '
+                'has activity_label_support_json $support; fetch {"support": $support};'
+            )
+    assert inputs == [], inputs
+    assert associations == [], associations
+    assert private_support == [], private_support
+
+
+def project_format3_label_action(
+    state: SimpleNamespace, client: TestClient, scenario: dict[str, Any], clock: ChangesClock,
+    *, actor: str, before: str, after: str, label_input_id: str | None = None,
+) -> None:
+    contributor = scenario[actor]
+    ordinal = scenario["label_capture_ordinal"] + 1
+    payload = batch(scenario["checkpoint"], f"changes-unscoped-label-{uuid4()}")
+    payload.update(
+        format_version=3,
+        concepts=[{"concept_uuid": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "label": after}],
+        inputs=[{
+            "kind": "action", "capture_id": scenario["label_capture_id"], "capture_ordinal": ordinal,
+            "occurred_at": clock.now().isoformat(),
+            "actor": {
+                "user_id": contributor.user_id, "name": contributor.name,
+                "avatar": {"initials": "Al", "color": "#14B8A6"},
+            },
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "set-field",
+            "target_ids": ["2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"],
+            "changes": [{
+                "object_id": "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270",
+                "object_kind": "concept", "label": before, "property": "label",
+                "before": before, "after": after,
+            }],
+        }],
+    )
+    if label_input_id is not None:
+        payload["inputs"][0]["label_input_id"] = label_input_id
+    response = client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    scenario.update(
+        previous_checkpoint=scenario["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal, label_current_value=after,
+    )
+
+
+@when(parsers.parse('Bob makes a "{case}" same-field intervention in the open input'))
+def bob_edits_around_open_label_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    case: str,
+) -> None:
+    project_format3_label_action(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        actor="bob", before="Miles Dewey Davis", after="Miles D. Davis",
+    )
+    if case == "value-cycle/noop":
+        changes_clock.instant += timedelta(seconds=1)
+        project_format3_label_action(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+            actor="bob", before="Miles D. Davis", after="Miles Davis",
+        )
+    else:
+        assert case == "applied"
+
+
+@when(parsers.parse('Alice cancels the open input after the "{case}" intervention'))
+def cancel_label_input_after_bob_intervention(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    case: str,
+) -> None:
+    if case == "applied":
+        project_concept_label_input_cancellation(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+        )
+        return
+    assert case == "value-cycle/noop"
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    payload = batch(changes_state["checkpoint"], f"changes-unchanged-label-cancel-{uuid4()}")
+    payload.update(format_version=3, inputs=[{
+        **changes_state["label_input_common"], **changes_state["label_input_scope"],
+        "kind": "label-input-cancel", "capture_ordinal": ordinal,
+        "occurred_at": changes_clock.now().isoformat(),
+        "restoration": {"result": "unchanged", "action_id": None, "value": "Miles Davis"},
+    }])
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal,
+    )
+
+
+@then(parsers.parse('the authorized reader preserves Bob\'s "{case}" contribution and only Alice\'s actual restoration'))
+def read_cancellation_after_bob_intervention(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    case: str,
+) -> None:
+    state = real_backend_state
+    feed = read_changes(real_api_client, state, changes_state)
+    entries = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    old_id = changes_state["first_rename"]["group_id"]
+    recorded_bob = changes_state["bob_contribution"]
+    assert old_id not in {entry["group_id"] for entry in entries}
+    bob, = [entry for entry in entries if entry["contributors"][0]["user_id"] == changes_state["bob"].user_id]
+    assert bob["group_id"] == recorded_bob["group_id"]
+    assert bob["contributors"] == recorded_bob["contributors"]
+    assert bob["expires_at"] == recorded_bob["expires_at"]
+    if case == "applied":
+        restoration, preserved_bob = entries
+        assert preserved_bob["group_id"] == bob["group_id"]
+        assert restoration["group_id"] not in {old_id, bob["group_id"]}
+        assert bob["status"] == "completed"
+        assert_concept_rename(
+            bob, state, changes_state, actor="bob", before="Miles Dewey Davis", after="Miles D. Davis",
+        )
+        bob_at = datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc)
+        assert_rename_contribution_markers(bob, first_at=bob_at, latest_at=bob_at, sequence=2)
+        assert_concept_rename(
+            restoration, state, changes_state, before="Miles D. Davis", after="Miles Davis",
+        )
+        restored_at = datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc)
+        assert_rename_contribution_markers(restoration, first_at=restored_at, latest_at=restored_at, sequence=3)
+        assert restoration["status"] == "active"
+    else:
+        assert case == "value-cycle/noop"
+        only_bob, = entries
+        assert only_bob["group_id"] == bob["group_id"]
+        assert bob["status"] == "active"
+        assert_concept_rename(
+            bob, state, changes_state, actor="bob", before="Miles Dewey Davis", after="Miles Davis",
+        )
+        assert_rename_contribution_markers(
+            bob, first_at=datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc),
+            latest_at=datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc), sequence=3,
+        )
+    assert feed["revision"] > recorded_bob["revision"]
+    assert all(set(entry["details"]) == {"changes"} for entry in entries)
+    known = real_api_client.get(
+        f"/knowledgebases/{state.music.slug}/changes/entries", headers=changes_state["reader_headers"],
+        params=[("group_ids", old_id), ("group_ids", bob["group_id"])],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == state.music.kb_id
+    assert known.json()["missing_ids"] == [old_id]
+    assert known.json()["items"] == [bob]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                'match $input isa activity_label_input, '
+                f'has activity_label_input_id "{changes_state["label_input_scope"]["label_input_id"]}"; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+    assert inputs == [], inputs
+
+
+@when(parsers.parse('Alice keeps the current open label input as "{reference}"'))
+def remember_open_label_input(changes_state: dict[str, Any], reference: str) -> None:
+    changes_state.setdefault("named_label_inputs", {})[reference] = {
+        "scope": dict(changes_state["label_input_scope"]),
+        "common": dict(changes_state["label_input_common"]),
+        "before": changes_state["label_input_before"],
+    }
+
+
+@when("the authorized reader sees both same-account inputs sharing the original rename group")
+def read_two_same_account_inputs_in_group(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    shared, = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    assert shared["group_id"] == changes_state["first_rename"]["group_id"]
+    assert_concept_rename(
+        shared, real_backend_state, changes_state,
+        before="Miles Davis", after="Miles Dewey Davis III",
+    )
+    assert_rename_contribution_markers(
+        shared, first_at=datetime(2026, 11, 8, 12, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc), sequence=2,
+    )
+    changes_state["two_input_rename"] = shared
+
+
+@when(parsers.parse('Alice resumes label input "{reference}" from "{before}" to "{after}"'))
+def resume_named_label_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    reference: str,
+    before: str,
+    after: str,
+) -> None:
+    saved = changes_state["named_label_inputs"][reference]
+    changes_state.update(
+        label_input_scope=saved["scope"], label_input_common=saved["common"],
+        label_input_before=saved["before"], label_input_after=after,
+    )
+    project_format3_label_action(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        actor="alice", before=before, after=after, label_input_id=saved["scope"]["label_input_id"],
+    )
+
+
+@then("the authorized reader retains the second input's committed baseline and the first input's actual restoration")
+def read_cancellation_preserving_other_same_account_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    feed = read_changes(real_api_client, state, changes_state)
+    retained, = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    assert retained["group_id"] == changes_state["first_rename"]["group_id"]
+    assert retained["revision"] > changes_state["two_input_rename"]["revision"]
+    assert retained["status"] == "active"
+    assert_concept_rename(
+        retained, state, changes_state, before="Miles Dewey Davis", after="Miles Davis",
+    )
+    assert_rename_contribution_markers(
+        retained, first_at=datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 4, tzinfo=timezone.utc), sequence=4,
+    )
+    assert datetime.fromisoformat(retained["expires_at"].replace("Z", "+00:00")) == datetime(2027, 2, 6, 12, 0, 4, tzinfo=timezone.utc)
+    assert set(retained["details"]) == {"changes"}
+    known = real_api_client.get(
+        f"/knowledgebases/{state.music.slug}/changes/entries", headers=changes_state["reader_headers"],
+        params=[("group_ids", retained["group_id"])],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == state.music.kb_id
+    assert known.json()["items"] == [retained]
+    assert known.json()["missing_ids"] == []
+
+
+@when(parsers.parse('the edited label target is "{target}" before finalization'))
+def prepare_label_target_for_finalization(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    target: str,
+) -> None:
+    state = real_backend_state
+    slug = state.music.slug
+    identity = changes_state["label_input_scope"]["object_id"]
+    graph = real_api_client.get(f"/internal/knowledgebases/{slug}/graph", headers=service_headers(state))
+    assert graph.status_code == 200, graph.text
+    concept, = [item for item in graph.json()["concepts"] if item["concept_uuid"] == identity]
+    assert concept["label"] == "Miles Dewey Davis"
+    if target == "deleted":
+        excluded = {"wiki_content", "has_wiki", "created_at", "updated_at"}
+        incident = [
+            arrow for arrow in graph.json()["arrows"]
+            if identity in (arrow["source_concept_uuid"], arrow["target_concept_uuid"])
+        ]
+        captured = [{
+            "object_id": identity, "object_kind": "concept", "label": "Miles Dewey Davis",
+            "property": "record", "before": {key: value for key, value in concept.items() if key not in excluded},
+            "after": None,
+        }, *[{
+            "object_id": arrow["arrow_uuid"], "object_kind": "arrow", "label": arrow["label_forward"],
+            "property": "record", "before": {key: value for key, value in arrow.items() if key not in excluded},
+            "after": None,
+        } for arrow in incident]]
+        ordinal = changes_state["label_capture_ordinal"] + 1
+        payload = batch(changes_state["checkpoint"], f"changes-delete-input-target-{uuid4()}")
+        payload.update(
+            format_version=3, deleted_concepts=[identity],
+            deleted_arrows=[arrow["arrow_uuid"] for arrow in incident],
+            inputs=[{
+                **changes_state["label_input_common"], "kind": "action", "capture_ordinal": ordinal,
+                "occurred_at": changes_clock.now().isoformat(),
+                "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "delete",
+                "target_ids": [identity], "changes": captured,
+            }],
+        )
+        response = real_api_client.post(
+            f"/internal/knowledgebases/{slug}/delta", headers=service_headers(state), json=payload,
+        )
+        assert response.status_code == 200, response.text
+        changes_state.update(
+            checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal, label_current_value=None,
+        )
+        graph = real_api_client.get(f"/internal/knowledgebases/{slug}/graph", headers=service_headers(state))
+        assert graph.status_code == 200, graph.text
+        assert identity not in {item["concept_uuid"] for item in graph.json()["concepts"]}
+        assert graph.json()["arrows"] == []
+    else:
+        assert target == "present"
+    changes_state["graph_before_finalization"] = {
+        "concepts": {item["concept_uuid"]: item for item in graph.json()["concepts"]},
+        "arrows": {item["arrow_uuid"]: item for item in graph.json()["arrows"]},
+    }
+    feed = read_changes(real_api_client, state, changes_state)
+    saved, = [item for item in feed["items"] if item["group_id"] == changes_state["first_rename"]["group_id"]]
+    changes_state["rename_before_finalization"] = saved
+    changes_state["revision_before_finalization"] = feed["revision"]
+
+
+@when(parsers.parse('the trusted collaboration service finalizes the input with "{completion}" and no successful restoration'))
+def finalize_label_input_without_restoration(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    completion: str,
+) -> None:
+    if completion == "commit":
+        commit_current_label_input_without_content(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+        )
+        return
+    assert completion == "rejected"
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    payload = batch(changes_state["checkpoint"], f"changes-rejected-label-cancel-{uuid4()}")
+    payload.update(format_version=3, inputs=[{
+        **changes_state["label_input_common"], **changes_state["label_input_scope"],
+        "kind": "label-input-cancel", "capture_ordinal": ordinal,
+        "occurred_at": changes_clock.now().isoformat(),
+        "restoration": {"result": "rejected", "action_id": None, "value": changes_state["label_current_value"]},
+    }])
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal,
+    )
+
+
+@then(parsers.parse('finalization preserves the accepted rename and the "{target}" target state without private input support'))
+def read_finalized_label_input_without_restoration(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    target: str,
+) -> None:
+    state = real_backend_state
+    first = changes_state["first_rename"]
+    feed = read_changes(real_api_client, state, changes_state)
+    retained, = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            item["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" for item in entry["targets"]
+        )
+    ]
+    assert retained == changes_state["rename_before_finalization"]
+    assert feed["revision"] == changes_state["revision_before_finalization"]
+    assert retained["group_id"] == first["group_id"]
+    assert retained["contributors"] == first["contributors"]
+    assert retained["expires_at"] == first["expires_at"]
+    assert_concept_rename(retained, state, changes_state, before="Miles Davis", after="Miles Dewey Davis")
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(retained, first_at=start, latest_at=start, sequence=1)
+    assert set(retained["details"]) == {"changes"}
+    graph = real_api_client.get(
+        f"/internal/knowledgebases/{state.music.slug}/graph", headers=service_headers(state),
+    )
+    assert graph.status_code == 200, graph.text
+    checkpoint = graph.json()["checkpoint"]
+    previous = changes_state["previous_checkpoint"]
+    assert checkpoint == changes_state["checkpoint"]
+    assert checkpoint["kb_id"] == previous["kb_id"] == state.music.kb_id
+    assert checkpoint["data_epoch"] == previous["data_epoch"]
+    assert checkpoint["applied_sequence"] == previous["applied_sequence"] + 1
+    assert checkpoint["applied_batch_id"] == changes_state["last_payload"]["batch_id"]
+    assert {
+        "concepts": {item["concept_uuid"]: item for item in graph.json()["concepts"]},
+        "arrows": {item["arrow_uuid"]: item for item in graph.json()["arrows"]},
+    } == changes_state["graph_before_finalization"]
+    wiki = real_api_client.get(
+        f'/knowledgebases/{state.music.slug}/concepts/{changes_state["label_input_scope"]["object_id"]}/wiki',
+        headers=changes_state["reader_headers"],
+    )
+    if target == "deleted":
+        assert wiki.status_code == 404, wiki.text
+    else:
+        assert target == "present"
+        assert wiki.status_code == 200, wiki.text
+        assert wiki.json() == {"wiki_content": "A jazz trumpeter."}
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                'match $input isa activity_label_input, '
+                f'has activity_label_input_id "{changes_state["label_input_scope"]["label_input_id"]}"; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+            associations = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{first["group_id"]}", '
+                'has activity_label_input_id $input; fetch {"input_id": $input};'
+            )
+            support = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{first["group_id"]}", '
+                'has activity_label_support_json $support; fetch {"support": $support};'
+            )
+            streams = tx.execute(
+                f'match $stream isa activity_stream, has activity_kb_id "{state.music.kb_id}"; '
+                'fetch {"capture_id": $stream.activity_capture_id, '
+                '"capture_ordinal": $stream.activity_capture_ordinal, '
+                '"content_sequence": $stream.activity_content_sequence};'
+            )
+    assert inputs == [], inputs
+    assert associations == [], associations
+    assert support == [], support
+    assert streams == [{
+        "capture_id": changes_state["label_capture_id"],
+        "capture_ordinal": 4 if target == "deleted" else 3,
+        "content_sequence": 2 if target == "deleted" else 1,
+    }]
+
+
+def read_label_replay_support(
+    state: SimpleNamespace, scenario: dict[str, Any],
+) -> dict[str, Any]:
+    group_id = scenario["first_rename"]["group_id"]
+    input_id = scenario["label_input_scope"]["label_input_id"]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                f'match $input isa activity_label_input, has activity_label_input_id "{input_id}"; '
+                'fetch {"input_id": $input.activity_label_input_id, '
+                '"state": $input.activity_label_input_state_json, '
+                '"latest": $input.activity_latest_content_at, "expiry": $input.activity_expires_at};'
+            )
+            groups = tx.execute(
+                'match $group isa activity_group, has activity_group_id $identity; '
+                f'{{ $identity == "{group_id}"; }} or {{ $group has activity_label_input_id "{input_id}"; }}; '
+                'sort $identity asc; fetch {"group_id": $identity, '
+                '"input_ids": [$group.activity_label_input_id], "support": [$group.activity_label_support_json]};'
+            )
+            contributors = tx.execute(
+                'match $contributor isa activity_contributor, has activity_contributor_id $identity, '
+                f'has activity_user_id "{scenario["alice"].user_id}"; '
+                'sort $identity asc; fetch {"contributor_id": $identity, '
+                '"group_id": $contributor.activity_group_id, "content_sequence": $contributor.activity_content_sequence};'
+            )
+            stream, = tx.execute(
+                f'match $stream isa activity_stream, has activity_kb_id "{state.music.kb_id}"; '
+                'fetch {"capture_id": $stream.activity_capture_id, '
+                '"capture_ordinal": $stream.activity_capture_ordinal, '
+                '"content_sequence": $stream.activity_content_sequence, "revision": $stream.activity_revision};'
+            )
+    return {"inputs": inputs, "groups": groups, "contributors": contributors, "stream": stream}
+
+
+@when(parsers.parse('the collaboration service freezes the current format-3 batch as "{reference}"'))
+def freeze_label_input_batch(changes_state: dict[str, Any], reference: str) -> None:
+    changes_state.setdefault("frozen_label_batches", {})[reference] = deepcopy(changes_state["last_payload"])
+
+
+@when(parsers.parse('the collaboration service retries format-3 batch "{reference}" without changing current content or activity'))
+def retry_immutable_label_input_batch(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    reference: str,
+) -> None:
+    state = real_backend_state
+    before_graph = read_projection_snapshot(real_api_client, state)
+    before_feed = read_changes(real_api_client, state, changes_state)
+    before_support = read_label_replay_support(state, changes_state)
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state),
+        json=deepcopy(changes_state["frozen_label_batches"][reference]),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["checkpoint"] == before_graph["checkpoint"]
+    assert response.json()["activity_revision"] == before_feed["revision"]
+    assert read_projection_snapshot(real_api_client, state) == before_graph
+    assert read_changes(real_api_client, state, changes_state) == before_feed
+    assert read_label_replay_support(state, changes_state) == before_support
+
+
+@when("the collaboration service projects a new cancellation tail after the accepted start prefix")
+def project_overlapping_label_input_prefix_and_cancel(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    project_label_input_cancel_inputs(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        prefix=changes_state["frozen_label_batches"]["start"]["inputs"],
+    )
+
+
+@then("only the new cancellation tail has advanced durable activity input ordering")
+def read_deduplicated_label_input_prefix_and_cancel(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    support = read_label_replay_support(real_backend_state, changes_state)
+    assert support["inputs"] == []
+    assert support["groups"] == []
+    assert support["contributors"] == []
+    assert support["stream"]["capture_id"] == changes_state["label_capture_id"]
+    assert support["stream"]["capture_ordinal"] == 4
+    assert support["stream"]["content_sequence"] == 2
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    assert support["stream"]["revision"] == feed["revision"]
+    assert all(entry["group_id"] != changes_state["first_rename"]["group_id"] for entry in feed["items"])
+
+
+@when(parsers.parse('the collaboration service attempts a graph and wiki batch with an invalid "{binding}" input binding'))
+def attempt_atomic_batch_with_invalid_input_binding(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    binding: str,
+) -> None:
+    state = real_backend_state
+    miles = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    nina = "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    arrow = "80e452c0-c85d-4df8-b71c-468d56021270"
+    changes_state["invalid_input_before"] = {
+        "graph": read_projection_snapshot(real_api_client, state),
+        "feed": read_changes(real_api_client, state, changes_state),
+        "support": read_label_replay_support(state, changes_state),
+    }
+    common = {**changes_state["label_input_common"], "occurred_at": changes_clock.now().isoformat()}
+    bad_common = dict(common)
+    bad_scope = dict(changes_state["label_input_scope"])
+    changed_concept = {"concept_uuid": miles, "position_x": 37, "position_y": 25}
+    changed_arrows = []
+    target_id, object_kind, property_name = miles, "concept", "label"
+    before, after, historical_label = "Miles Dewey Davis", "Miles Davis", "Miles Dewey Davis"
+    if binding == "contributor":
+        bob = changes_state["bob"]
+        bad_common["actor"] = {
+            "user_id": bob.user_id, "name": bob.name,
+            "avatar": {"initials": "Al", "color": "#14B8A6"},
+        }
+    elif binding == "field":
+        target_id, object_kind, property_name = arrow, "arrow", "label_backward"
+        before, after, historical_label = "plays alongside", "must not persist", "performs with"
+        bad_scope.update(object_id=arrow, object_kind="arrow", property="label_backward")
+        changed_arrows = [{"arrow_uuid": arrow, "label_backward": after}]
+    else:
+        assert binding == "generation"
+        bad_scope["room_generation"] = str(uuid4())
+    if binding != "field":
+        changed_concept["label"] = after
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    restoration_id = str(uuid4())
+    wiki_after = "A wiki write that must roll back."
+    payload = batch(changes_state["checkpoint"], f"changes-invalid-input-binding-{uuid4()}")
+    payload.update(
+        format_version=3, concepts=[changed_concept], arrows=changed_arrows,
+        wikis=[{"concept_uuid": nina, "wiki_content": wiki_after}],
+        inputs=[{
+            **common, "kind": "action", "capture_ordinal": ordinal,
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "move",
+            "target_ids": [miles], "changes": [{
+                "object_id": miles, "object_kind": "concept", "label": "Miles Dewey Davis",
+                "property": "position", "before": {"x": 12, "y": 34}, "after": {"x": 37, "y": 25},
+            }],
+        }, {
+            **common, "kind": "action", "capture_ordinal": ordinal + 1,
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "wiki-edit",
+            "target_ids": [nina], "changes": [{
+                "object_id": nina, "object_kind": "wiki", "label": "Nina Simone", "property": "content",
+                "before": {"sha256": sha256(b"A jazz pianist and singer.").hexdigest()},
+                "after": {"sha256": sha256(wiki_after.encode()).hexdigest()},
+            }],
+        }, {
+            **bad_common, "kind": "action", "capture_ordinal": ordinal + 2,
+            "action_id": restoration_id, "command_id": str(uuid4()), "command_kind": "set-field",
+            "target_ids": [target_id], "label_input_id": bad_scope["label_input_id"], "changes": [{
+                "object_id": target_id, "object_kind": object_kind, "label": historical_label,
+                "property": property_name, "before": before, "after": after,
+            }],
+        }, {
+            **bad_common, **bad_scope, "kind": "label-input-cancel", "capture_ordinal": ordinal + 3,
+            "restoration": {"result": "applied", "action_id": restoration_id, "value": after},
+        }],
+    )
+    changes_state["invalid_input_response"] = real_api_client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+
+
+@then("the authoritative input rejection returns 422 and preserves the complete pre-batch state")
+def read_atomic_rejection_of_invalid_input_binding(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    response = changes_state["invalid_input_response"]
+    assert response.status_code == 422, response.text
+    # Request-shape errors have a list detail; this must reach authoritative
+    # persisted-scope validation inside the graph write transaction instead.
+    assert isinstance(response.json()["detail"], str), response.text
+    before = changes_state["invalid_input_before"]
+    assert read_projection_snapshot(real_api_client, real_backend_state) == before["graph"]
+    assert read_changes(real_api_client, real_backend_state, changes_state) == before["feed"]
+    assert read_label_replay_support(real_backend_state, changes_state) == before["support"]
+
+
+@when("Alice saves an unrelated movement while the label inputs stay open")
+def move_while_label_inputs_age(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    identity = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    payload = batch(changes_state["checkpoint"], f"changes-unrelated-input-movement-{uuid4()}")
+    payload.update(
+        format_version=3, concepts=[{"concept_uuid": identity, "position_x": 22, "position_y": 34}],
+        inputs=[{
+            **changes_state["label_input_common"], "kind": "action", "capture_ordinal": ordinal,
+            "occurred_at": changes_clock.now().isoformat(),
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "move",
+            "target_ids": [identity], "changes": [{
+                "object_id": identity, "object_kind": "concept", "label": "Miles Davis Quartet",
+                "property": "position", "before": {"x": 12, "y": 34}, "after": {"x": 22, "y": 34},
+            }],
+        }],
+    )
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(checkpoint=response.json()["checkpoint"], label_capture_ordinal=ordinal)
+
+
+def retained_label_group_during_input_expiry(
+    client: TestClient, state: SimpleNamespace, scenario: dict[str, Any],
+) -> dict[str, Any]:
+    feed = read_changes(client, state, scenario)
+    identity = scenario["first_rename"]["group_id"]
+    retained, = [entry for entry in feed["items"] if entry["group_id"] == identity]
+    assert_concept_rename(retained, state, scenario, before="Miles Davis", after="Miles Davis Quartet")
+    assert_rename_contribution_markers(
+        retained, first_at=datetime(2026, 11, 8, 12, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 11, tzinfo=timezone.utc), sequence=3,
+    )
+    assert datetime.fromisoformat(retained["expires_at"].replace("Z", "+00:00")) == datetime(2027, 2, 6, 12, 0, 11, tzinfo=timezone.utc)
+    assert retained["status"] == "completed"
+    return retained
+
+
+@when("the authorized reader checks the older input's own ninety-day deadline")
+def read_own_label_input_retention_deadline(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    retained = retained_label_group_during_input_expiry(real_api_client, state, changes_state)
+    old_id = changes_state["named_label_inputs"]["old"]["scope"]["label_input_id"]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                f'match $input isa activity_label_input, has activity_label_input_id "{old_id}", '
+                'has activity_latest_content_at 2026-11-08T12:00:10, '
+                'has activity_expires_at 2027-02-06T12:00:10; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+    assert inputs == [{"input_id": old_id}]
+    changes_state["retention_label_group"] = retained
+    movement, = [entry for entry in read_changes(real_api_client, state, changes_state)["items"] if entry["category"] == "movement"]
+    assert_horizontal_movement(
+        movement, state, changes_state, before_x=12, after_x=22, dx=10, label="Miles Davis Quartet",
+    )
+    changes_state["retention_movement"] = movement
+
+
+@when("the backend sweeps expired input support in the inactive knowledgebase with batches of one")
+def sweep_expired_label_input_support(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = read_projection_snapshot(real_api_client, real_backend_state)
+    checkpoint = before["checkpoint"]
+
+    def drain_current_prefix(request: urllib.request.Request, **_kwargs: Any) -> BytesIO:
+        assert request.full_url.endswith(f"/retention-barrier/kb-{real_backend_state.music.slug}"), request.full_url
+        assert request.get_header("Authorization") == f"Bearer {real_backend_state.settings.hocuspocus_service_token}"
+        return BytesIO(json.dumps({
+            "status": "ok", "kb_id": checkpoint["kb_id"], "data_epoch": checkpoint["data_epoch"],
+            "accepted_sequence": checkpoint["applied_sequence"], "cutoff": changes_clock.now().isoformat(),
+        }).encode())
+
+    with monkeypatch.context() as patch:
+        patch.setattr(urllib.request, "urlopen", drain_current_prefix)
+        result = changes.sweep_expired(
+            knowledgebases=real_backend_state.knowledgebases, typedb=real_backend_state.typedb,
+            clock=changes_clock.now, batch_size=1,
+        )
+    assert result["failures"] == [], result
+    assert result["removed_label_inputs"] == 1
+    assert read_projection_snapshot(real_api_client, real_backend_state) == before
+
+
+def assert_older_input_support_removed(state: SimpleNamespace, scenario: dict[str, Any]) -> None:
+    old_id = scenario["named_label_inputs"]["old"]["scope"]["label_input_id"]
+    group_id = scenario["first_rename"]["group_id"]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                f'match $input isa activity_label_input, has activity_label_input_id "{old_id}"; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+            associations = tx.execute(
+                f'match $group isa activity_group, has activity_label_input_id "{old_id}"; '
+                'fetch {"group_id": $group.activity_group_id};'
+            )
+            support = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{group_id}", '
+                'has activity_label_support_json $support; fetch {"support": $support};'
+            )
+    assert inputs == [], inputs
+    assert associations == [], associations
+    assert support == [], support
+
+
+@then("the older input support is physically expired while its retained rename survives")
+def read_label_input_expired_before_group(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    assert_older_input_support_removed(real_backend_state, changes_state)
+    retained = retained_label_group_during_input_expiry(real_api_client, real_backend_state, changes_state)
+    before = changes_state["retention_label_group"]
+    assert {key: value for key, value in retained.items() if key != "revision"} == {
+        key: value for key, value in before.items() if key != "revision"
+    }
+    assert retained["revision"] >= before["revision"]
+
+
+@when(parsers.parse('Alice returns to label input "{reference}" without editing'))
+def return_to_named_label_input_without_edit(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    reference: str,
+) -> None:
+    saved = changes_state["named_label_inputs"][reference]
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    concept, = [item for item in graph["concepts"] if item["concept_uuid"] == saved["scope"]["object_id"]]
+    changes_state.update(
+        label_input_scope=saved["scope"], label_input_common=saved["common"],
+        label_input_before=saved["before"], label_input_after=concept["label"], label_current_value=concept["label"],
+    )
+
+
+@then("the late Escape is fresh attributed content without resurrecting expired input support")
+def read_fresh_restoration_after_input_expiry(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    retained = retained_label_group_during_input_expiry(real_api_client, state, changes_state)
+    feed = read_changes(real_api_client, state, changes_state)
+    fresh, older = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" for target in entry["targets"]
+        )
+    ]
+    assert older == retained
+    assert fresh["group_id"] != retained["group_id"]
+    assert_concept_rename(fresh, state, changes_state, before="Miles Davis Quartet", after="Miles Davis")
+    restored_at = datetime(2027, 2, 6, 12, 0, 10, 500000, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(fresh, first_at=restored_at, latest_at=restored_at, sequence=5)
+    assert fresh["status"] == "active"
+    assert datetime.fromisoformat(fresh["expires_at"].replace("Z", "+00:00")) == datetime(2027, 5, 7, 12, 0, 10, 500000, tzinfo=timezone.utc)
+    movement, = [entry for entry in feed["items"] if entry["group_id"] == changes_state["retention_movement"]["group_id"]]
+    assert {key: value for key, value in movement.items() if key != "revision"} == {
+        key: value for key, value in changes_state["retention_movement"].items() if key != "revision"
+    }
+    assert_older_input_support_removed(state, changes_state)
+    known = real_api_client.get(
+        f"/knowledgebases/{state.music.slug}/changes/entries", headers=changes_state["reader_headers"],
+        params=[("group_ids", retained["group_id"]), ("group_ids", fresh["group_id"])],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["missing_ids"] == []
+    assert {item["group_id"]: item for item in known.json()["items"]} == {
+        retained["group_id"]: retained, fresh["group_id"]: fresh,
+    }
+
+
+@when("the backend sweeps support while the capture source is unchanged")
+def sweep_same_capture_source_without_finalizing_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    state = real_backend_state
+    before_graph = read_projection_snapshot(real_api_client, state)
+    before_feed = read_changes(real_api_client, state, changes_state)
+    before_support = read_label_replay_support(state, changes_state)
+    original, = before_support["inputs"]
+    assert original["input_id"] == changes_state["label_input_scope"]["label_input_id"]
+    result = changes.sweep_expired(
+        knowledgebases=state.knowledgebases, typedb=state.typedb, clock=changes_clock.now, batch_size=1,
+    )
+    assert result["failures"] == [], result
+    assert result["removed_label_inputs"] == 0
+    assert read_projection_snapshot(real_api_client, state) == before_graph
+    assert read_changes(real_api_client, state, changes_state) == before_feed
+    assert read_label_replay_support(state, changes_state) == before_support
+
+
+@when("the authorized reader records the accepted old-source label tail")
+def record_accepted_old_source_label_tail(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    feed = read_changes(real_api_client, state, changes_state)
+    tail, = [entry for entry in feed["items"] if entry["group_id"] == changes_state["first_rename"]["group_id"]]
+    assert_concept_rename(tail, state, changes_state, before="Miles Davis", after="Miles Dewey Davis III")
+    assert_rename_contribution_markers(
+        tail, first_at=datetime(2026, 11, 8, 12, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc), sequence=2,
+    )
+    support = read_label_replay_support(state, changes_state)
+    old_input, = support["inputs"]
+    assert old_input["input_id"] == changes_state["label_input_scope"]["label_input_id"]
+    assert support["stream"]["capture_id"] == changes_state["label_capture_id"]
+    assert support["stream"]["capture_ordinal"] == 3
+    assert support["stream"]["content_sequence"] == 2
+    graph = read_projection_snapshot(real_api_client, state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    concept, = [item for item in graph["concepts"] if item["concept_uuid"] == changes_state["label_input_scope"]["object_id"]]
+    assert concept["label"] == "Miles Dewey Davis III"
+    assert concept["wiki_content"] == "A jazz trumpeter."
+    changes_state["accepted_old_source_tail"] = tail
+
+
+@when("a replacement capture source begins at ordinal one with a saved movement")
+def begin_replacement_capture_source(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    capture_id = str(uuid4())
+    identity = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    payload = batch(changes_state["checkpoint"], f"changes-replacement-source-{uuid4()}")
+    payload.update(
+        format_version=3, concepts=[{"concept_uuid": identity, "position_x": 22, "position_y": 34}],
+        inputs=[{
+            **changes_state["label_input_common"], "kind": "action", "capture_id": capture_id,
+            "capture_ordinal": 1, "occurred_at": changes_clock.now().isoformat(),
+            "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "move",
+            "target_ids": [identity], "changes": [{
+                "object_id": identity, "object_kind": "concept", "label": "Miles Dewey Davis III",
+                "property": "position", "before": {"x": 12, "y": 34}, "after": {"x": 22, "y": 34},
+            }],
+        }],
+    )
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], replacement_capture_id=capture_id,
+    )
+
+
+@when("the backend sweeps superseded input support in bounded inactive-knowledgebase batches")
+def sweep_superseded_capture_source_support(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    before = read_projection_snapshot(real_api_client, real_backend_state)
+    result = changes.sweep_expired(
+        knowledgebases=real_backend_state.knowledgebases, typedb=real_backend_state.typedb,
+        clock=changes_clock.now, batch_size=1,
+    )
+    assert result["failures"] == [], result
+    assert read_projection_snapshot(real_api_client, real_backend_state) == before
+
+
+@then("source finalization preserves the accepted label tail without new label content markers")
+def read_finalized_old_capture_source(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    assert_older_input_support_removed(state, changes_state)
+    feed = read_changes(real_api_client, state, changes_state)
+    before = changes_state["accepted_old_source_tail"]
+    retained, = [entry for entry in feed["items"] if entry["group_id"] == before["group_id"]]
+    assert {key: value for key, value in retained.items() if key not in {"revision", "status"}} == {
+        key: value for key, value in before.items() if key not in {"revision", "status"}
+    }
+    assert retained["status"] == "completed"
+    movement, = [entry for entry in feed["items"] if entry["category"] == "movement"]
+    assert_horizontal_movement(
+        movement, state, changes_state, before_x=12, after_x=22, dx=10, label="Miles Dewey Davis III",
+    )
+    support = read_label_replay_support(state, changes_state)
+    assert support["stream"]["capture_id"] == changes_state["replacement_capture_id"]
+    assert support["stream"]["capture_ordinal"] == 1
+    assert support["stream"]["content_sequence"] == 3
+
+
+@when("the superseded source attempts its next restoration and cancellation")
+def attempt_stale_source_restoration_and_cancel(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+) -> None:
+    state = real_backend_state
+    changes_state["stale_source_before"] = {
+        "graph": read_projection_snapshot(real_api_client, state),
+        "feed": read_changes(real_api_client, state, changes_state),
+        "support": read_label_replay_support(state, changes_state),
+    }
+    common = {**changes_state["label_input_common"], "occurred_at": changes_clock.now().isoformat()}
+    scope = changes_state["label_input_scope"]
+    restoration_id = str(uuid4())
+    ordinal = changes_state["label_capture_ordinal"] + 1
+    payload = batch(changes_state["checkpoint"], f"changes-obsolete-source-cancel-{uuid4()}")
+    payload.update(
+        format_version=3, concepts=[{"concept_uuid": scope["object_id"], "label": "Miles Davis"}],
+        inputs=[{
+            **common, "kind": "action", "capture_ordinal": ordinal,
+            "action_id": restoration_id, "command_id": str(uuid4()), "command_kind": "set-field",
+            "target_ids": [scope["object_id"]], "label_input_id": scope["label_input_id"], "changes": [{
+                "object_id": scope["object_id"], "object_kind": "concept", "label": "Miles Dewey Davis III",
+                "property": "label", "before": "Miles Dewey Davis III", "after": "Miles Davis",
+            }],
+        }, {
+            **common, **scope, "kind": "label-input-cancel", "capture_ordinal": ordinal + 1,
+            "restoration": {"result": "applied", "action_id": restoration_id, "value": "Miles Davis"},
+        }],
+    )
+    changes_state["stale_source_response"] = real_api_client.post(
+        f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+    )
+
+
+@then("the obsolete-source write is atomically rejected without changing retained activity or current content")
+def read_rejected_stale_capture_source(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    response = changes_state["stale_source_response"]
+    assert response.status_code == 422, response.text
+    assert isinstance(response.json()["detail"], str), response.text
+    before = changes_state["stale_source_before"]
+    assert read_projection_snapshot(real_api_client, real_backend_state) == before["graph"]
+    assert read_changes(real_api_client, real_backend_state, changes_state) == before["feed"]
+    assert read_label_replay_support(real_backend_state, changes_state) == before["support"]
+
+
+@then(parsers.parse('the authorized reader sees "{grouping}" with exact concept rename values and contribution markers'))
+def read_grouped_concept_renames(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    grouping: str,
+) -> None:
+    items = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    first = changes_state["first_rename"]
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    if grouping == "one continuing group":
+        latest, = items
+        assert latest["group_id"] == first["group_id"]
+        assert latest["revision"] > first["revision"]
+        assert_concept_rename(
+            latest, real_backend_state, changes_state,
+            before="Miles Davis", after="Miles Dewey Davis III",
+        )
+        assert_rename_contribution_markers(
+            latest, first_at=start, latest_at=changes_clock.now(), sequence=2,
+        )
+    else:
+        assert grouping == "two separate groups"
+        latest, earlier = items
+        assert earlier["group_id"] == first["group_id"]
+        assert latest["group_id"] != first["group_id"]
+        assert_concept_rename(
+            earlier, real_backend_state, changes_state,
+            before="Miles Davis", after="Miles Dewey Davis",
+        )
+        assert_rename_contribution_markers(earlier, first_at=start, latest_at=start, sequence=1)
+        assert_concept_rename(
+            latest, real_backend_state, changes_state,
+            before="Miles Dewey Davis", after="Miles Dewey Davis III",
+        )
+        assert_rename_contribution_markers(
+            latest, first_at=changes_clock.now(), latest_at=changes_clock.now(), sequence=2,
+        )
+
+
+@then("the authorized reader sees the original concept rename absent from the feed and known-ID refresh")
+def concept_rename_disappears_at_original_value(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    first = changes_state["first_rename"]
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    assert [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ] == []
+    assert feed["revision"] > first["revision"]
+    known = real_api_client.get(
+        f"/knowledgebases/{real_backend_state.music.slug}/changes/entries",
+        headers=changes_state["reader_headers"], params=[("group_ids", first["group_id"])],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == real_backend_state.music.kb_id
+    assert known.json()["items"] == []
+    assert known.json()["missing_ids"] == [first["group_id"]]
+    assert known.json()["revision"] == feed["revision"]
+    changes_state["suppressed_rename_revision"] = feed["revision"]
+
+
+@then("the authorized reader sees the original concept rename group revived with exact values and contribution markers")
+def original_concept_rename_group_revives(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    revived, = [entry for entry in feed["items"] if entry["category"] == "rename"]
+    identity = changes_state["first_rename"]["group_id"]
+    assert revived["group_id"] == identity
+    assert feed["items"][0]["group_id"] == identity
+    assert revived["revision"] > changes_state["suppressed_rename_revision"]
+    assert revived["status"] == "active"
+    assert_concept_rename(
+        revived, real_backend_state, changes_state,
+        before="Miles Davis", after="Miles Dewey Davis III",
+    )
+    assert_rename_contribution_markers(
+        revived, first_at=datetime(2026, 11, 8, 12, tzinfo=timezone.utc),
+        latest_at=datetime(2026, 11, 8, 12, 0, 10, tzinfo=timezone.utc), sequence=3,
+    )
+    known = real_api_client.get(
+        f"/knowledgebases/{real_backend_state.music.slug}/changes/entries",
+        headers=changes_state["reader_headers"], params=[("group_ids", identity)],
+    )
+    assert known.status_code == 200, known.text
+    assert known.json()["kb_id"] == real_backend_state.music.kb_id
+    assert known.json()["items"] == [revived]
+    assert known.json()["missing_ids"] == []
+
+
+@when(parsers.parse('Bob saves an intervening "{edit}" before Alice resumes the concept rename'))
+def bob_intervenes_in_concept_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    edit: str,
+) -> None:
+    if edit == "same label":
+        project_saved_non_movement_edit(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+            edit="concept label", label="Miles D. Davis", actor="bob",
+        )
+    else:
+        assert edit == "unrelated position"
+        project_movement(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+            actor=changes_state["bob"], concept_id=changes_state["concept_id"], x=22, y=34,
+        )
+
+
+@when("the authorized reader records Bob's intervening contribution identity")
+def remember_bob_intervening_contribution(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    latest = read_changes(real_api_client, real_backend_state, changes_state)["items"][0]
+    contributor, = latest["contributors"]
+    assert contributor["user_id"] == changes_state["bob"].user_id
+    changes_state["bob_contribution"] = latest
+
+
+@then(parsers.parse('the authorized reader sees exact author-specific rename boundaries after Bob\'s "{edit}"'))
+def read_concept_rename_contributor_boundaries(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    edit: str,
+) -> None:
+    items = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    first = changes_state["first_rename"]
+    recorded_bob = changes_state["bob_contribution"]
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    bob_at = datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc)
+    latest_at = datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc)
+    assert recorded_bob["group_id"] != first["group_id"]
+    if edit == "same label":
+        latest, bob, earlier = items
+        assert earlier["group_id"] == first["group_id"]
+        assert latest["group_id"] not in {first["group_id"], recorded_bob["group_id"]}
+        assert earlier["status"] == "completed"
+        assert bob["status"] == "completed"
+        assert_concept_rename(
+            earlier, real_backend_state, changes_state,
+            before="Miles Davis", after="Miles Dewey Davis",
+        )
+        assert_rename_contribution_markers(earlier, first_at=start, latest_at=start, sequence=1)
+        assert_concept_rename(
+            bob, real_backend_state, changes_state,
+            before="Miles Dewey Davis", after="Miles D. Davis", actor="bob",
+        )
+        assert_concept_rename(
+            latest, real_backend_state, changes_state,
+            before="Miles D. Davis", after="Miles Dewey Davis III",
+        )
+        assert_rename_contribution_markers(latest, first_at=latest_at, latest_at=latest_at, sequence=3)
+    else:
+        assert edit == "unrelated position"
+        latest, bob = items
+        assert latest["group_id"] == first["group_id"]
+        assert latest["revision"] > first["revision"]
+        assert_concept_rename(
+            latest, real_backend_state, changes_state,
+            before="Miles Davis", after="Miles Dewey Davis III",
+        )
+        assert_rename_contribution_markers(latest, first_at=start, latest_at=latest_at, sequence=3)
+        assert_horizontal_movement(
+            bob, real_backend_state, changes_state, actor="bob",
+            before_x=12, after_x=22, dx=10, label="Miles Dewey Davis",
+        )
+        assert bob["status"] == "active"
+    assert bob["group_id"] == recorded_bob["group_id"]
+    assert_rename_contribution_markers(bob, first_at=bob_at, latest_at=bob_at, sequence=2)
+
+
+@when(parsers.parse('Alice saves an intervening "{edit}" before resuming the concept rename'))
+def alice_saves_between_concept_renames(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    edit: str,
+) -> None:
+    if edit == "movement":
+        project_movement(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+            actor=changes_state["alice"], concept_id=changes_state["concept_id"], x=22, y=34,
+        )
+    elif edit == "wiki content":
+        project_saved_non_movement_edit(
+            real_backend_state, real_api_client, changes_state, changes_clock, edit="wiki content",
+        )
+    else:
+        assert edit == "other concept label"
+        project_saved_non_movement_edit(
+            real_backend_state, real_api_client, changes_state, changes_clock,
+            edit="concept label", label="Nina Simone Ross",
+            concept_id="8e7b41f6-20e6-4053-8655-f9fe96b21270",
+        )
+
+
+@then(parsers.parse('the authorized reader sees two exact Miles rename groups and Nina named "{other_label}"'))
+def read_concept_renames_around_own_saved_work(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    other_label: str,
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    latest, earlier = [
+        entry for entry in feed["items"]
+        if entry["category"] == "rename" and any(
+            target["object_id"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+            for target in entry["targets"]
+        )
+    ]
+    first = changes_state["first_rename"]
+    assert earlier["group_id"] == first["group_id"]
+    assert latest["group_id"] != first["group_id"]
+    assert earlier["revision"] > first["revision"]
+    assert earlier["status"] == "completed"
+    assert latest["status"] == "active"
+    assert_concept_rename(
+        earlier, real_backend_state, changes_state, before="Miles Davis", after="Miles Dewey Davis",
+    )
+    assert_concept_rename(
+        latest, real_backend_state, changes_state,
+        before="Miles Dewey Davis", after="Miles Dewey Davis III",
+    )
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    final = datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(earlier, first_at=start, latest_at=start, sequence=1)
+    assert_rename_contribution_markers(latest, first_at=final, latest_at=final, sequence=3)
+    graph = real_api_client.get(
+        f"/knowledgebases/{real_backend_state.music.slug}/graph", headers=changes_state["reader_headers"],
+    )
+    assert graph.status_code == 200, graph.text
+    other, = [
+        concept for concept in graph.json()["concepts"]
+        if concept["concept_uuid"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    ]
+    assert other["label"] == other_label
+    assert other["type_name"] == "musician"
+    assert other["birth_year"] == 1933
+    assert (other["position_x"], other["position_y"]) == (100, 34)
+    assert other["wiki_content"] == "A jazz pianist and singer."
 
 
 def assert_horizontal_movement(
@@ -554,7 +2221,8 @@ def suppressed_movement_details_retired(
     assert wiki.status_code == 200, wiki.text
     assert wiki.json() == {"wiki_content": "A jazz trumpeter."}
     feed = read_changes(real_api_client, state, changes_state)
-    assert feed["items"] == []
+    assert identity not in {entry["group_id"] for entry in feed["items"]}
+    assert [entry for entry in feed["items"] if entry["category"] == "movement"] == []
     assert feed["revision"] > changes_state["first_group"]["revision"]
 
 
@@ -576,6 +2244,7 @@ def saved_wiki_content(
 
 
 @when(parsers.parse('Alice saves a "{edit}" before moving again'))
+@when(parsers.parse('the trusted collaboration service projects Alice Vermeer\'s saved "{edit}"'))
 def save_non_movement_edit(
     real_backend_state: SimpleNamespace,
     real_api_client: TestClient,
@@ -583,18 +2252,45 @@ def save_non_movement_edit(
     changes_clock: ChangesClock,
     edit: str,
 ) -> None:
-    concept_id = changes_state["concept_id"]
+    project_saved_non_movement_edit(
+        real_backend_state, real_api_client, changes_state, changes_clock, edit=edit,
+    )
+
+
+@when(parsers.parse('the trusted collaboration service projects Alice Vermeer\'s concept label to "{label}"'))
+def project_saved_concept_label(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    label: str,
+) -> None:
+    project_saved_non_movement_edit(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        edit="concept label", label=label,
+    )
+
+
+def project_saved_non_movement_edit(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    *, edit: str, label: str = "Miles Dewey Davis", actor: str = "alice",
+    concept_id: str | None = None,
+) -> None:
+    concept_id = changes_state["concept_id"] if concept_id is None else concept_id
     concept = changes_state["concepts"][concept_id]
-    alice = changes_state["alice"]
-    ordinal = changes_state["action_ordinal"] + 1
+    contributor = changes_state[actor]
+    ordinal = changes_state.get("action_ordinal", 0) + 1
     payload = batch(changes_state["checkpoint"], f"changes-boundary-{uuid4()}")
     change = {"object_id": concept_id, "label": concept["label"]}
     if edit == "concept label":
         command_kind = "set-field"
-        payload["concepts"] = [{"concept_uuid": concept_id, "label": "Miles Dewey Davis"}]
+        payload["concepts"] = [{"concept_uuid": concept_id, "label": label}]
         change.update(
             object_kind="concept", property="label",
-            before=concept["label"], after="Miles Dewey Davis",
+            before=concept["label"], after=label,
         )
     else:
         assert edit == "wiki content"
@@ -613,7 +2309,7 @@ def save_non_movement_edit(
         "command_kind": command_kind,
         "target_ids": [concept_id],
         "actor": {
-            "user_id": alice.user_id, "name": alice.name,
+            "user_id": contributor.user_id, "name": contributor.name,
             "avatar": {"initials": "Al", "color": "#14B8A6"},
         },
         "occurred_at": changes_clock.now().isoformat(),
@@ -624,12 +2320,15 @@ def save_non_movement_edit(
         headers=service_headers(real_backend_state), json=payload,
     )
     assert response.status_code == 200, response.text
-    changes_state.update(checkpoint=response.json()["checkpoint"], action_ordinal=ordinal)
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], action_ordinal=ordinal,
+    )
     if edit == "concept label":
-        concept["label"] = "Miles Dewey Davis"
+        concept["label"] = label
 
 
-@when(parsers.parse('the authorized reader confirms label "{label}" and wiki "{wiki}" without an extra activity row'))
+@when(parsers.parse('the authorized reader confirms label "{label}" and wiki "{wiki}" while preserving the recorded movement'))
 def read_saved_non_movement_edit(
     real_backend_state: SimpleNamespace,
     real_api_client: TestClient,
@@ -650,7 +2349,8 @@ def read_saved_non_movement_edit(
     )
     assert content.status_code == 200, content.text
     assert content.json() == {"wiki_content": wiki}
-    retained, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    retained, = [entry for entry in feed["items"] if entry["category"] == "movement"]
     assert retained["group_id"] == changes_state["first_movement"]["group_id"]
     assert_horizontal_movement(
         retained, real_backend_state, changes_state, before_x=12, after_x=22, dx=10,
@@ -664,7 +2364,8 @@ def read_movements_around_saved_edit(
     changes_state: dict[str, Any],
     label: str,
 ) -> None:
-    items = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    items = [entry for entry in feed["items"] if entry["category"] == "movement"]
     assert len(items) == 2, items
     latest, earlier = items
     assert earlier["group_id"] == changes_state["first_movement"]["group_id"]
@@ -845,8 +2546,268 @@ def graph_boundary_baseline(
             artist["concept_uuid"]: {"label": "Miles Davis", "position": {"x": 12, "y": 34}},
             other["concept_uuid"]: {"label": "Nina Simone", "position": {"x": 100, "y": 34}},
         },
-        boundary_other=other, boundary_arrow=arrow,
+        boundary_other=other, boundary_arrow=arrow, wiki_content="A jazz trumpeter.",
     )
+
+
+@when(parsers.parse('the trusted collaboration service projects Alice Vermeer\'s arrow field "{field}" from "{before}" to "{after}" alongside a concept move'))
+def project_arrow_rename_with_independent_move(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    field: str,
+    before: str,
+    after: str,
+) -> None:
+    project_saved_arrow_label(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        field=field, before=before, after=after, include_move=True,
+    )
+
+
+@when(parsers.parse('the trusted collaboration service projects Alice Vermeer\'s arrow field "{field}" from "{before}" to "{after}"'))
+def project_arrow_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    field: str,
+    before: str,
+    after: str,
+) -> None:
+    project_saved_arrow_label(
+        real_backend_state, real_api_client, changes_state, changes_clock,
+        field=field, before=before, after=after,
+    )
+
+
+def project_saved_arrow_label(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    *, field: str, before: str, after: str, include_move: bool = False,
+) -> None:
+    arrow_id = "80e452c0-c85d-4df8-b71c-468d56021270"
+    concept_id = "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    arrow = changes_state["boundary_arrow"]
+    assert arrow[field] == before
+    alice = changes_state["alice"]
+    ordinal = changes_state.get("action_ordinal", 0) + 1
+    common = {
+        "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f3d37b",
+        "actor": {
+            "user_id": alice.user_id, "name": alice.name,
+            "avatar": {"initials": "Al", "color": "#14B8A6"},
+        },
+        "occurred_at": changes_clock.now().isoformat(),
+    }
+    payload = batch(changes_state["checkpoint"], f"changes-arrow-rename-{uuid4()}")
+    payload.update(format_version=2, arrows=[{"arrow_uuid": arrow_id, field: after}], actions=[])
+    if include_move:
+        payload["concepts"] = [{"concept_uuid": concept_id, "position_x": 37, "position_y": 25}]
+        payload["actions"].append({
+            **common,
+            "action_id": str(uuid4()), "action_ordinal": ordinal, "command_id": str(uuid4()),
+            "command_kind": "move", "target_ids": [concept_id],
+            "changes": [{
+                "object_id": concept_id, "object_kind": "concept", "label": "Miles Davis",
+                "property": "position", "before": {"x": 12, "y": 34}, "after": {"x": 37, "y": 25},
+            }],
+        })
+        ordinal += 1
+    payload["actions"].append({
+        **common,
+        "action_id": str(uuid4()), "action_ordinal": ordinal, "command_id": str(uuid4()),
+        "command_kind": "set-field", "target_ids": [arrow_id],
+        "changes": [{
+            "object_id": arrow_id, "object_kind": "arrow", "label": arrow["label_forward"],
+            "property": field, "before": before, "after": after,
+        }],
+    })
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], projection=response, last_payload=payload,
+        checkpoint=response.json()["checkpoint"], action_ordinal=ordinal,
+    )
+    arrow[field] = after
+
+
+@then(parsers.parse('the saved arrow field "{field}" is "{after}" while "{other_field}" remains "{other_label}" with both endpoints and wikis preserved'))
+def read_checkpointed_arrow_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    field: str,
+    after: str,
+    other_field: str,
+    other_label: str,
+) -> None:
+    graph = real_api_client.get(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/graph",
+        headers=service_headers(real_backend_state),
+    )
+    assert graph.status_code == 200, graph.text
+    checkpoint = graph.json()["checkpoint"]
+    previous = changes_state["previous_checkpoint"]
+    assert checkpoint == changes_state["checkpoint"]
+    assert checkpoint["kb_id"] == previous["kb_id"] == real_backend_state.music.kb_id
+    assert checkpoint["data_epoch"] == previous["data_epoch"]
+    assert checkpoint["applied_sequence"] == previous["applied_sequence"] + 1
+    assert checkpoint["applied_batch_id"] == changes_state["last_payload"]["batch_id"]
+    arrow, = graph.json()["arrows"]
+    assert arrow["arrow_uuid"] == "80e452c0-c85d-4df8-b71c-468d56021270"
+    assert arrow["type_name"] == "generic_arrow"
+    assert arrow["source_concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert arrow["target_concept_uuid"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    assert arrow[field] == after
+    assert arrow[other_field] == other_label
+    assert arrow["description"] == "Shared performance."
+    assert arrow["flipped_direction"] is False
+    concepts = {concept["concept_uuid"]: concept for concept in graph.json()["concepts"]}
+    assert set(concepts) == {
+        "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "8e7b41f6-20e6-4053-8655-f9fe96b21270",
+    }
+    artist = concepts["2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"]
+    assert artist["label"] == "Miles Davis"
+    assert artist["type_name"] == "musician"
+    assert artist["birth_year"] == 1970
+    assert artist["description"] == "Trumpeter."
+    assert (artist["position_x"], artist["position_y"]) == (37, 25)
+    assert artist["wiki_content"] == "A jazz trumpeter."
+    other = concepts["8e7b41f6-20e6-4053-8655-f9fe96b21270"]
+    assert other["label"] == "Nina Simone"
+    assert other["type_name"] == "musician"
+    assert other["birth_year"] == 1933
+    assert other["description"] == "Pianist and singer."
+    assert (other["position_x"], other["position_y"]) == (100, 34)
+    assert other["wiki_content"] == "A jazz pianist and singer."
+
+
+@then(parsers.parse('the authorized reader sees Alice Vermeer\'s exact arrow rename of "{field}" from "{before}" to "{after}"'))
+def read_exact_arrow_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    field: str,
+    before: str,
+    after: str,
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    entry, = [item for item in feed["items"] if item["category"] == "rename"]
+    assert_arrow_rename(
+        entry, real_backend_state, changes_state, field=field, before=before, after=after,
+        historical_label="performs with",
+    )
+    assert_rename_contribution_markers(
+        entry, first_at=changes_clock.now(), latest_at=changes_clock.now(), sequence=2,
+    )
+
+
+def assert_arrow_rename(
+    entry: dict[str, Any], state: SimpleNamespace, scenario: dict[str, Any],
+    *, field: str, before: str, after: str, historical_label: str,
+) -> None:
+    assert entry["kb_id"] == state.music.kb_id
+    assert entry["category"] == "rename"
+    assert entry["command_kind"] == "set-field"
+    assert entry["targets"] == [{
+        "object_id": "80e452c0-c85d-4df8-b71c-468d56021270",
+        "object_kind": "arrow", "label": historical_label,
+    }]
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == scenario["alice"].user_id
+    assert contributor["user_id"] != state.member.user_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert contributor["avatar"] == {"initials": "Al", "color": "#14B8A6"}
+    assert entry["details"]["changes"] == [{
+        "object_id": "80e452c0-c85d-4df8-b71c-468d56021270",
+        "object_kind": "arrow", "label": historical_label, "property": field,
+        "before": before, "after": after,
+    }]
+
+
+@when(parsers.parse('the authorized reader records the latest arrow rename as "{reference}"'))
+def remember_latest_arrow_rename(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    reference: str,
+) -> None:
+    latest = read_changes(real_api_client, real_backend_state, changes_state)["items"][0]
+    assert latest["category"] == "rename"
+    changes_state[f"{reference}_arrow_rename"] = latest
+
+
+@then("the authorized reader sees three exact arrow rename groups around the opposite direction edit")
+def read_arrow_renames_around_opposite_direction(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    latest, middle, earlier = [entry for entry in feed["items"] if entry["category"] == "rename"]
+    assert earlier["group_id"] == changes_state["first_arrow_rename"]["group_id"]
+    assert middle["group_id"] == changes_state["middle_arrow_rename"]["group_id"]
+    assert len({latest["group_id"], middle["group_id"], earlier["group_id"]}) == 3
+    assert earlier["status"] == middle["status"] == "completed"
+    assert latest["status"] == "active"
+    assert_arrow_rename(
+        earlier, real_backend_state, changes_state, field="label_forward",
+        before="performs with", after="records with", historical_label="performs with",
+    )
+    assert_arrow_rename(
+        middle, real_backend_state, changes_state, field="label_backward",
+        before="plays alongside", after="was recorded by", historical_label="records with",
+    )
+    assert_arrow_rename(
+        latest, real_backend_state, changes_state, field="label_forward",
+        before="records with", after="tours with", historical_label="records with",
+    )
+    start = datetime(2026, 11, 8, 12, tzinfo=timezone.utc)
+    middle_at = datetime(2026, 11, 8, 12, 0, 1, tzinfo=timezone.utc)
+    latest_at = datetime(2026, 11, 8, 12, 0, 2, tzinfo=timezone.utc)
+    assert_rename_contribution_markers(earlier, first_at=start, latest_at=start, sequence=1)
+    assert_rename_contribution_markers(middle, first_at=middle_at, latest_at=middle_at, sequence=2)
+    assert_rename_contribution_markers(latest, first_at=latest_at, latest_at=latest_at, sequence=3)
+
+
+@then(parsers.parse('the saved arrow retains forward "{forward}" and backward "{backward}" without changing its endpoints'))
+def read_arrow_after_directional_edits(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    forward: str,
+    backward: str,
+) -> None:
+    graph = real_api_client.get(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/graph",
+        headers=service_headers(real_backend_state),
+    )
+    assert graph.status_code == 200, graph.text
+    assert graph.json()["checkpoint"] == changes_state["checkpoint"]
+    arrow, = graph.json()["arrows"]
+    assert arrow["arrow_uuid"] == "80e452c0-c85d-4df8-b71c-468d56021270"
+    assert arrow["source_concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
+    assert arrow["target_concept_uuid"] == "8e7b41f6-20e6-4053-8655-f9fe96b21270"
+    assert arrow["type_name"] == "generic_arrow"
+    assert arrow["description"] == "Shared performance."
+    assert arrow["flipped_direction"] is False
+    assert arrow["label_forward"] == forward
+    assert arrow["label_backward"] == backward
+    concepts = {concept["concept_uuid"]: concept for concept in graph.json()["concepts"]}
+    artist = concepts["2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"]
+    other = concepts["8e7b41f6-20e6-4053-8655-f9fe96b21270"]
+    assert (artist["position_x"], artist["position_y"]) == (12, 34)
+    assert (other["position_x"], other["position_y"]) == (100, 34)
+    assert artist["wiki_content"] == "A jazz trumpeter."
+    assert other["wiki_content"] == "A jazz pianist and singer."
 
 
 @when(parsers.parse('Alice saves the existing graph operation "{operation}"'))
@@ -1678,7 +3639,7 @@ def inspect_backend_projection_formats(
     )
 
 
-@then("the backend advertises semantic projection formats 1 and 2 for that existing graph")
+@then("the backend advertises semantic projection formats 1, 2 and 3 for that existing graph")
 def supported_backend_semantic_formats(changes_state: dict[str, Any]) -> None:
     response = changes_state["semantic_startup_response"]
     assert response.status_code == 200, response.text
@@ -1686,7 +3647,7 @@ def supported_backend_semantic_formats(changes_state: dict[str, Any]) -> None:
     assert status["status"] == "ok"
     assert status["has_graph_database"] is True
     assert status["has_graph_data"] is True
-    assert status["supported_semantic_formats"] == [1, 2]
+    assert status["supported_semantic_formats"] == [1, 2, 3]
 
 
 @when("Alice saves one wiki-edit command with a birth-year correction in the same transaction")
@@ -1798,3 +3759,97 @@ def exact_changes_entry_identities(
         assert entry["team_id"] == state.team_a.team_id
         assert entry["is_admin_context"] is False
         assert entry["token"]
+
+@when(parsers.parse('the trusted collaboration service projects Alice\'s scoped label correction to "{after}" captured at "{captured_at}"'))
+def project_journal_delayed_label_input(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    after: str,
+    captured_at: str,
+) -> None:
+    captured_clock = ChangesClock(datetime.fromisoformat(captured_at.replace("Z", "+00:00")))
+    project_format3_label_action(
+        real_backend_state, real_api_client, changes_state, captured_clock,
+        actor="alice", before=changes_state["label_current_value"], after=after,
+        label_input_id=changes_state["label_input_scope"]["label_input_id"],
+    )
+
+
+@then("the journal-delayed input leaves no retained provisional concept rename")
+def journal_delayed_input_cancellation_retracts_its_renames(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    feed = read_changes(real_api_client, real_backend_state, changes_state)
+    assert feed["items"] == [], feed
+
+@when(parsers.parse('the journal accepts Alice\'s scoped correction to "{after}" without projecting it yet'))
+def hold_accepted_input_renewal(
+    changes_state: dict[str, Any], changes_clock: ChangesClock, after: str,
+) -> None:
+    payload = batch(changes_state["checkpoint"], f"queued-input-renewal-{uuid4()}")
+    action = deepcopy(changes_state["last_payload"]["inputs"][-1])
+    action.update(
+        capture_ordinal=changes_state["label_capture_ordinal"] + 1,
+        occurred_at=changes_clock.now().isoformat(), action_id=str(uuid4()), command_id=str(uuid4()),
+    )
+    action["changes"][0].update(
+        label=changes_state["label_current_value"], before=changes_state["label_current_value"], after=after,
+    )
+    payload.update(format_version=3, concepts=[{
+        "concept_uuid": changes_state["label_input_scope"]["object_id"], "label": after,
+    }], inputs=[action])
+    changes_state["accepted_input_renewal"] = payload
+
+
+@when("input expiry cleanup runs while that accepted renewal is still unprojected")
+def sweep_with_accepted_input_renewal(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+    changes_clock: ChangesClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = real_backend_state
+    payload = changes_state["accepted_input_renewal"]
+
+    def drain_accepted_prefix(request: urllib.request.Request, **_kwargs: Any) -> BytesIO:
+        assert request.full_url.endswith(f"/retention-barrier/kb-{state.music.slug}"), request.full_url
+        assert request.get_header("Authorization") == f"Bearer {state.settings.hocuspocus_service_token}"
+        response = real_api_client.post(
+            f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload,
+        )
+        assert response.status_code == 200, response.text
+        checkpoint = response.json()["checkpoint"]
+        return BytesIO(json.dumps({
+            "status": "ok", "kb_id": checkpoint["kb_id"], "data_epoch": checkpoint["data_epoch"],
+            "accepted_sequence": checkpoint["applied_sequence"], "cutoff": changes_clock.now().isoformat(),
+        }).encode())
+
+    with monkeypatch.context() as patch:
+        patch.setattr(urllib.request, "urlopen", drain_accepted_prefix)
+        result = changes.sweep_expired(
+            knowledgebases=state.knowledgebases, typedb=state.typedb, clock=changes_clock.now, batch_size=1,
+        )
+    assert result["failures"] == [], result
+
+
+@when("the accepted input renewal finishes projection")
+def finish_accepted_input_renewal(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    payload = changes_state["accepted_input_renewal"]
+    response = real_api_client.post(
+        f"/internal/knowledgebases/{real_backend_state.music.slug}/delta",
+        headers=service_headers(real_backend_state), json=payload,
+    )
+    assert response.status_code == 200, response.text
+    changes_state.update(
+        previous_checkpoint=changes_state["checkpoint"], checkpoint=response.json()["checkpoint"],
+        projection=response, last_payload=payload, label_capture_ordinal=payload["inputs"][-1]["capture_ordinal"],
+        label_current_value=payload["concepts"][0]["label"],
+    )

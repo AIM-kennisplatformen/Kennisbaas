@@ -12,6 +12,7 @@ import { createHeadlessWikiEditor } from '../src/lexical/editor-config.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
 import { createJournalFake } from './journal-fake.js';
 import { graphSchema as schema, entityRecord } from './graph-fixtures.js';
+import { ACTIVITY_CAPTURE_FORMAT } from '../src/room-registry.js';
 
 function frame(type, payload) {
   const encoder = createEncoder();
@@ -27,7 +28,7 @@ async function setup(options = {}) {
     async fetchConceptTemplates() { return schema; },
     async fetchGraph() { return options.graph ?? { concepts: [], arrows: [] }; },
     async inspectStartup() {
-      return { status: 'ok', has_graph_database: true, has_graph_data: Boolean(options.graph?.concepts?.length), supported_semantic_formats: [1, 2] };
+      return { status: 'ok', has_graph_database: true, has_graph_data: Boolean(options.graph?.concepts?.length), supported_semantic_formats: [1, 2, 3] };
     },
   };
   const journal = createJournalFake(backendClient, options);
@@ -55,7 +56,7 @@ async function setup(options = {}) {
   const instance = runtime.server.hocuspocus;
   const document = instance.documents.get('kb-music');
   const context = await runtime.server.configuration.onAuthenticate({ token: 'kb-token', documentName: 'kb-music',
-    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation, graphRecordFormat: '2', activityCaptureFormat: '1',
+    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT),
       ...(options.activityCaptureFormat ? { activityCaptureFormat: options.activityCaptureFormat } : {}) }), socketId: 'socket' });
   const connection = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), document, 'socket', context);
   const replies = [];
@@ -178,7 +179,7 @@ test('authenticated interleaved actions retain exact before values before one co
       team_id: 'ce11d96d-ff85-4f74-b849-e94667021270', is_admin_context: false },
   };
   const state = await setup({
-    activityCaptureFormat: '1',
+    activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT),
     graph: {
       concepts: [{ concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.', position_x: 12, position_y: 34 }],
       arrows: [], checkpoint: { kb_id: kbId, data_epoch: 'a6de67fd-5692-4459-8941-76a76a021270', applied_sequence: 0, applied_batch_id: null },
@@ -199,7 +200,7 @@ test('authenticated interleaved actions retain exact before values before one co
   const instance = state.runtime.server.hocuspocus;
   const bobContext = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'bob-socket',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: '1' }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'bob-socket', bobContext);
   connections.push(bob);
@@ -250,10 +251,10 @@ test('authenticated interleaved actions retain exact before values before one co
   assert.equal(state.journal.batches.length, 1);
   const captured = state.journal.batches[0].changes;
   assert.deepEqual(captured.concepts, [{ concept_uuid: conceptId, label: 'Miles renamed', position_x: 37, position_y: 34 }]);
-  assert.ok(Array.isArray(captured.actions), 'accepted semantic input must contain captured actions');
-  assert.deepEqual(captured.actions, frozen.changes.actions);
-  assert.ok(Object.isFrozen(frozen.changes.actions));
-  const actions = captured.actions;
+  assert.ok(Array.isArray(captured.inputs), 'accepted semantic input must contain captured actions');
+  assert.deepEqual(captured.inputs, frozen.changes.inputs);
+  assert.ok(Object.isFrozen(frozen.changes.inputs));
+  const actions = captured.inputs;
   assert.equal(actions.length, 3);
   assert.deepEqual(actions.map((action) => ({
     actor_id: action.actor.user_id, actor_name: action.actor.name,
@@ -266,7 +267,7 @@ test('authenticated interleaved actions retain exact before values before one co
     { actor_id: aliceId, actor_name: 'Alex Morgan', command_kind: 'move', target_ids: [conceptId],
       changes: [{ object_id: conceptId, object_kind: 'concept', label: 'Miles renamed', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 34 } }] },
   ]);
-  assert.deepEqual(actions.map((action) => action.action_ordinal), [1, 2, 3]);
+  assert.deepEqual(actions.map((action) => action.capture_ordinal), [1, 2, 3]);
   assert.equal(new Set(actions.map((action) => action.capture_id)).size, 1);
   assert.equal(new Set(actions.map((action) => action.action_id)).size, 3);
   const commandIds = new Set(actions.map((action) => action.command_id));
@@ -293,7 +294,7 @@ async function remoteWikiCaptureFixture(t, wikiContent = '') {
   const bobId = 'b737b10e-cb07-43ef-9a32-a644f1bc1272';
   const appendGate = Promise.withResolvers();
   const state = await setup({
-    activityCaptureFormat: '1', accept: () => appendGate.promise,
+    activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT), accept: () => appendGate.promise,
     graph: {
       concepts: [{ concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.',
         position_x: 12, position_y: 34, wiki_content: wikiContent }], arrows: [],
@@ -317,7 +318,7 @@ async function remoteWikiCaptureFixture(t, wikiContent = '') {
   const instance = state.runtime.server.hocuspocus;
   const context = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'wiki-bob',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: '1' }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'wiki-bob', context);
   await state.runtime.server.configuration.connected({ context, documentName: 'kb-music', instance, socketId: 'wiki-bob', connection: bob });
@@ -383,25 +384,25 @@ test('remote wiki boundary capture preserves authenticated writing and clearing 
   const captured = await state.accept('accept-wiki-boundaries');
   assert.deepEqual(captured.concepts, [{ concept_uuid: state.conceptId, position_x: 37, position_y: 34 }]);
   assert.deepEqual(captured.wikis, [{ concept_uuid: state.conceptId, wiki_content: '' }]);
-  assert.deepEqual(captured.actions.map((action) => action.command_kind), ['move', 'wiki-edit', 'move', 'wiki-edit']);
-  assert.deepEqual(captured.actions.map((action) => action.actor.user_id), [state.aliceId, state.bobId, state.aliceId, state.bobId]);
-  assert.deepEqual(captured.actions.map((action) => action.action_ordinal), [1, 2, 3, 4]);
-  assert.equal(new Set(captured.actions.map((action) => action.capture_id)).size, 1);
-  assert.equal(new Set(captured.actions.map((action) => action.action_id)).size, 4);
-  assert.equal(new Set(captured.actions.map((action) => action.command_id)).size, 4);
-  const written = captured.actions[1];
-  const cleared = captured.actions[3];
+  assert.deepEqual(captured.inputs.map((action) => action.command_kind), ['move', 'wiki-edit', 'move', 'wiki-edit']);
+  assert.deepEqual(captured.inputs.map((action) => action.actor.user_id), [state.aliceId, state.bobId, state.aliceId, state.bobId]);
+  assert.deepEqual(captured.inputs.map((action) => action.capture_ordinal), [1, 2, 3, 4]);
+  assert.equal(new Set(captured.inputs.map((action) => action.capture_id)).size, 1);
+  assert.equal(new Set(captured.inputs.map((action) => action.action_id)).size, 4);
+  assert.equal(new Set(captured.inputs.map((action) => action.command_id)).size, 4);
+  const written = captured.inputs[1];
+  const cleared = captured.inputs[3];
   assert.deepEqual(written.target_ids, [state.conceptId]);
   assert.deepEqual(cleared.target_ids, [state.conceptId]);
   assert.deepEqual(written.changes, [{ object_id: state.conceptId, object_kind: 'wiki', label: 'Miles Davis', property: 'content',
     before: wikiFingerprint('A stored biography.'), after: wikiFingerprint('A shared biography.') }]);
   assert.deepEqual(cleared.changes, [{ object_id: state.conceptId, object_kind: 'wiki', label: 'Miles Davis', property: 'content',
     before: wikiFingerprint('A shared biography.'), after: wikiFingerprint('') }]);
-  assert.deepEqual(captured.actions[0].changes[0].before, { x: 12, y: 34 });
-  assert.deepEqual(captured.actions[0].changes[0].after, { x: 22, y: 34 });
-  assert.deepEqual(captured.actions[2].changes[0].before, { x: 22, y: 34 });
-  assert.deepEqual(captured.actions[2].changes[0].after, { x: 37, y: 34 });
-  const actionText = JSON.stringify(captured.actions);
+  assert.deepEqual(captured.inputs[0].changes[0].before, { x: 12, y: 34 });
+  assert.deepEqual(captured.inputs[0].changes[0].after, { x: 22, y: 34 });
+  assert.deepEqual(captured.inputs[2].changes[0].before, { x: 22, y: 34 });
+  assert.deepEqual(captured.inputs[2].changes[0].after, { x: 37, y: 34 });
+  const actionText = JSON.stringify(captured.inputs);
   assert.equal(actionText.includes('A stored biography.'), false);
   assert.equal(actionText.includes('A shared biography.'), false);
 });
@@ -409,7 +410,7 @@ test('remote wiki boundary capture preserves authenticated writing and clearing 
 test('remote wiki boundary capture excludes prefill registration viewing echoes and derived flags while advancing its root baseline', { timeout: 5_000 }, async (t) => {
   const state = await remoteWikiCaptureFixture(t);
   await state.move(22);
-  const original = captureDocumentChanges(state.document).changes.actions[0];
+  const original = captureDocumentChanges(state.document).changes.inputs[0];
   const bootstrap = await state.write('# Biography template', 'typedb:hydrate');
   const vector = Y.encodeStateVector(state.bobClient);
   state.bobClient.getMap('wikis').set(state.conceptId, 'registered');
@@ -419,10 +420,10 @@ test('remote wiki boundary capture excludes prefill registration viewing echoes 
   await state.send(state.bob, Y.encodeStateAsUpdate(state.bobClient, viewingVector));
   await state.send(state.bob, bootstrap);
   await state.move(37);
-  const beforeWriting = captureDocumentChanges(state.document).changes.actions;
+  const beforeWriting = captureDocumentChanges(state.document).changes.inputs;
   assert.deepEqual(beforeWriting.map((action) => action.command_kind), ['move', 'move']);
   assert.deepEqual(beforeWriting.map((action) => action.actor.user_id), [state.aliceId, state.aliceId]);
-  assert.deepEqual(beforeWriting.map((action) => action.action_ordinal), [1, 2]);
+  assert.deepEqual(beforeWriting.map((action) => action.capture_ordinal), [1, 2]);
   assert.deepEqual(beforeWriting[0], original);
   const entity = state.document.getMap('entities').get(state.conceptId);
   assert.equal(entity.get('has_wiki'), false);
@@ -438,26 +439,29 @@ test('remote wiki boundary capture excludes prefill registration viewing echoes 
   const captured = await state.accept('accept-prefill-and-writing');
   assert.deepEqual(captured.concepts, [{ concept_uuid: state.conceptId, position_x: 37, position_y: 34 }]);
   assert.deepEqual(captured.wikis, [{ concept_uuid: state.conceptId, wiki_content: 'A real biography.' }]);
-  assert.deepEqual(captured.actions.map((action) => action.command_kind), ['move', 'move', 'wiki-edit']);
-  assert.deepEqual(captured.actions.map((action) => action.action_ordinal), [1, 2, 3]);
-  assert.deepEqual(captured.actions.slice(0, 2), beforeWriting);
-  const contribution = captured.actions[2];
+  assert.deepEqual(captured.inputs.map((action) => action.command_kind), ['move', 'move', 'wiki-edit']);
+  assert.deepEqual(captured.inputs.map((action) => action.capture_ordinal), [1, 2, 3]);
+  assert.deepEqual(captured.inputs.slice(0, 2), beforeWriting);
+  const contribution = captured.inputs[2];
   assert.equal(contribution.actor.user_id, state.bobId);
   assert.equal(contribution.actor.name, 'Alex Morgan');
   assert.deepEqual(contribution.changes, [{ object_id: state.conceptId, object_kind: 'wiki', label: 'Miles Davis', property: 'content',
     before: wikiFingerprint('# Biography template'), after: wikiFingerprint('A real biography.') }]);
-  assert.equal(JSON.stringify(captured.actions).includes('A real biography.'), false);
+  assert.equal(JSON.stringify(captured.inputs).includes('A real biography.'), false);
 });
 
 
-async function wrappedGraphCommandFixture(t, verifyToken) {
+async function wrappedGraphCommandFixture(t, verifyToken, acceptAppend) {
   const appendGate = Promise.withResolvers();
   const appendStarted = Promise.withResolvers();
   const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
   const unchangedId = '8e7b41f6-20e6-4053-8655-f9fe96b21270';
   const state = await setup({
-    activityCaptureFormat: '1', verifyToken,
-    accept: () => { appendStarted.resolve(); return appendGate.promise; },
+    activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT), verifyToken,
+    accept: (slug, checkpoint, changes) => {
+      appendStarted.resolve();
+      return acceptAppend ? acceptAppend(slug, checkpoint, changes) : appendGate.promise;
+    },
     graph: {
       concepts: [
         { concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.', position_x: 12, position_y: 34 },
@@ -510,8 +514,8 @@ test('wrapped graph command preserves original selection and command identity wi
   const first = captureDocumentChanges(state.document);
   assert.equal(first.revision, 1);
   assert.deepEqual(first.changes.concepts, [{ concept_uuid: state.conceptId, position_x: 22, position_y: 34 }]);
-  const [action] = first.changes.actions;
-  assert.equal(first.changes.actions.length, 1);
+  const [action] = first.changes.inputs;
+  assert.equal(first.changes.inputs.length, 1);
   assert.equal(action.command_id, command.command_id);
   assert.notEqual(action.action_id, command.command_id);
   assert.equal(action.command_kind, 'move');
@@ -525,7 +529,7 @@ test('wrapped graph command preserves original selection and command identity wi
   assert.deepEqual(await state.send(command), expectedResponse);
   const replayed = captureDocumentChanges(state.document);
   assert.equal(replayed.revision, first.revision);
-  assert.deepEqual(replayed.changes.actions, first.changes.actions);
+  assert.deepEqual(replayed.changes.inputs, first.changes.inputs);
   assert.deepEqual(replayed.changes.concepts, first.changes.concepts);
   assert.deepEqual(state.journal.batches, []);
 });
@@ -550,7 +554,7 @@ test('wrapped graph causal dependency rejects incomplete commands before mutatio
   const rejected = await state.send(command);
   assert.equal(rejected.status, 'error', 'A dependent command is not processed until its causal predecessor exists');
   assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.conceptId)), before);
-  assert.deepEqual(captureDocumentChanges(state.document).changes.actions, []);
+  assert.deepEqual(captureDocumentChanges(state.document).changes.inputs, []);
   assert.deepEqual(state.journal.batches, []);
 
   state.connection.handleMessage(frame(MessageType.Sync, predecessor));
@@ -561,7 +565,7 @@ test('wrapped graph causal dependency rejects incomplete commands before mutatio
   assert.deepEqual([current.position_x, current.position_y], [22, 34]);
   assert.equal(yDocToMarkdown(state.document, root), 'A causal wiki predecessor.');
   const captured = captureDocumentChanges(state.document).changes;
-  const movement = captured.actions.at(-1);
+  const movement = captured.inputs.at(-1);
   assert.equal(movement.command_id, command.command_id);
   assert.equal(movement.command_kind, 'move');
   assert.deepEqual(movement.changes, [{
@@ -589,7 +593,7 @@ test('wrapped graph command rejects client-claimed actors without applying their
   assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.conceptId)), before);
   const captured = captureDocumentChanges(state.document);
   assert.equal(captured.revision, 0);
-  assert.deepEqual(captured.changes.actions, []);
+  assert.deepEqual(captured.changes.inputs, []);
   assert.deepEqual(captured.changes.concepts, []);
 });
 
@@ -615,8 +619,8 @@ test('wrapped graph command accepts a supported text edit above the old control-
   assert.deepEqual([current.position_x, current.position_y], [12, 34]);
   const captured = captureDocumentChanges(state.document).changes;
   assert.deepEqual(captured.concepts, [{ concept_uuid: state.conceptId, description }]);
-  const [action] = captured.actions;
-  assert.equal(captured.actions.length, 1);
+  const [action] = captured.inputs;
+  assert.equal(captured.inputs.length, 1);
   assert.equal(action.command_id, command.command_id);
   assert.equal(action.command_kind, 'set-field');
   assert.equal(action.actor.user_id, '1f50f919-6ef8-4673-b20e-21b92e311271');
@@ -655,7 +659,7 @@ async function capturedDescriptorFollowup(t, mutateAlice, targetIds) {
 
   const context = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'descriptor-bob',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: '1' }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'descriptor-bob', context);
   state.connections.push(bob);
@@ -681,10 +685,10 @@ async function capturedDescriptorFollowup(t, mutateAlice, targetIds) {
   assert.equal(firstReceipt.status, 'ok');
   assert.equal(secondReceipt.status, 'ok');
   assert.ok(secondReceipt.accepted_sequence > firstReceipt.accepted_sequence);
-  for (const batch of state.journal.batches) assert.equal(batch.changes.format_version, 2);
-  const actions = [...new Map(state.journal.batches.flatMap(({ changes }) => changes.actions).map((action) => [action.action_id, action])).values()];
+  for (const batch of state.journal.batches) assert.equal(batch.changes.format_version, 3);
+  const actions = [...new Map(state.journal.batches.flatMap(({ changes }) => changes.inputs).map((action) => [action.action_id, action])).values()];
   assert.ok(actions.length >= 2);
-  assert.deepEqual(actions.map((action) => action.action_ordinal), actions.map((_action, index) => index + 1));
+  assert.deepEqual(actions.map((action) => action.capture_ordinal), actions.map((_action, index) => index + 1));
   const bobAction = actions[actions.length - 1];
   for (const action of actions.slice(0, -1)) {
     assert.equal(action.command_id, aliceCommand.command_id);
@@ -695,7 +699,7 @@ async function capturedDescriptorFollowup(t, mutateAlice, targetIds) {
   assert.equal(bobAction.command_id, bobCommand.command_id);
   assert.equal(bobAction.actor.user_id, bobId);
   assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), unchanged);
-  assert.deepEqual(captureDocumentChanges(state.document).changes.actions, []);
+  assert.deepEqual(captureDocumentChanges(state.document).changes.inputs, []);
   const final = readGraphRecord(state.document.getMap('entities').get(state.conceptId));
   assert.deepEqual([final.position_x, final.position_y], [37, 25]);
   return { state, actions, final };
@@ -747,18 +751,627 @@ test('wrapped graph descriptor compound preserves atomic position and label effe
     return accepted;
   }, ['2d6c7c1d-3fd4-4d65-87ec-c3cf11021270', '8e7b41f6-20e6-4053-8655-f9fe96b21270']);
   assert.deepEqual(actions, [{
-    ...actions[0], action_ordinal: 1, command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
+    ...actions[0], capture_ordinal: 1, command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' } },
     changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'position', before: { x: 12, y: 34 }, after: { x: 22, y: 34 } }],
   }, {
-    ...actions[1], action_ordinal: 2, command_id: actions[0].command_id, command_kind: 'set-field',
+    ...actions[1], capture_ordinal: 2, command_id: actions[0].command_id, command_kind: 'set-field',
     occurred_at: actions[0].occurred_at, target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' } },
     changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'label', before: 'Miles Davis', after: 'Miles Davis after Alice' }],
   }, {
-    ...actions[actions.length - 1], action_ordinal: 3, command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
+    ...actions[actions.length - 1], capture_ordinal: 3, command_kind: 'move', target_ids: [state.conceptId, state.unchangedId].sort(),
     actor: { user_id: 'b737b10e-cb07-43ef-9a32-a644f1cb1272', name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#14B8A6' } },
     changes: [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis after Alice', property: 'position', before: { x: 22, y: 34 }, after: { x: 37, y: 25 } }],
   }]);
   assert.equal(final.label, 'Miles Davis after Alice');
+});
+
+
+test('authenticated label input start update and metadata-only commit', { timeout: 5_000 }, async (t) => {
+  const userId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const actor = { user_id: userId, name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' } };
+  const state = await wrappedGraphCommandFixture(t, async () => ({
+    user_id: userId, kb_id: 'kb-id', username: 'Alice Vermeer', kb_slug: 'music',
+    schema_name: 'music', team_id: 'team-a', is_admin_context: false,
+  }));
+  const record = state.document.getMap('entities').get(state.conceptId);
+  const before = readGraphRecord(record);
+  const unchanged = readGraphRecord(state.document.getMap('entities').get(state.unchangedId));
+  const initial = captureDocumentChanges(state.document);
+  const inputId = '4c530167-3825-4c8a-bc36-f44c25781280';
+  const lifecycle = {
+    type: 'changes-label-input', room_generation: state.generation, label_input_id: inputId,
+    object_kind: 'concept', object_id: state.conceptId, property: 'label',
+  };
+  assert.deepEqual(await state.send({ ...lifecycle, operation: 'start', request_id: 'label-start' }), {
+    type: 'changes-label-input-result', request_id: 'label-start', room_generation: state.generation,
+    label_input_id: inputId, status: 'ok',
+  });
+  const untouched = captureDocumentChanges(state.document);
+  assert.equal(untouched.revision, initial.revision);
+  assert.equal(untouched.changes.format_version, 3);
+  assert.deepEqual(untouched.changes.inputs, []);
+  for (const field of ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows']) {
+    assert.deepEqual(untouched.changes[field], []);
+  }
+  assert.deepEqual(state.journal.batches, []);
+
+  const vector = Y.encodeStateVector(state.client);
+  assert.equal(setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Miles Dewey Davis', schema), true);
+  const commandId = '3586eb7b-c258-4bcb-bf26-41f9dcd51280';
+  assert.deepEqual(await state.send({
+    type: 'changes-command', request_id: 'label-update', room_generation: state.generation,
+    command_id: commandId, command_kind: 'set-field', target_ids: [state.conceptId], label_input_id: inputId,
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  }), {
+    type: 'changes-command-result', request_id: 'label-update', room_generation: state.generation,
+    command_id: commandId, status: 'ok',
+  });
+  assert.equal(state.document.getMap('entities').get(state.conceptId), record);
+  assert.deepEqual(readGraphRecord(record), { ...before, label: 'Miles Dewey Davis' });
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), unchanged);
+  const edited = captureDocumentChanges(state.document);
+  assert.equal(edited.changes.format_version, 3);
+  assert.equal(Object.hasOwn(edited.changes, 'actions'), false);
+  assert.deepEqual(edited.changes.concepts, [{ concept_uuid: state.conceptId, label: 'Miles Dewey Davis' }]);
+  for (const field of ['arrows', 'wikis', 'deleted_concepts', 'deleted_arrows']) {
+    assert.deepEqual(edited.changes[field], []);
+  }
+  assert.deepEqual(edited.changes.inputs.map((input) => [input.kind, input.capture_ordinal]), [
+    ['label-input-start', 1], ['action', 2],
+  ]);
+  const [start, action] = edited.changes.inputs;
+  assert.equal(start.label_input_id, inputId);
+  assert.equal(start.room_generation, state.generation);
+  assert.deepEqual([start.object_kind, start.object_id, start.property], ['concept', state.conceptId, 'label']);
+  assert.equal(start.before, 'Miles Davis');
+  assert.equal(start.intervened_before_first_edit, false);
+  assert.deepEqual(start.actor, actor);
+  assert.deepEqual(action.actor, actor);
+  assert.equal(action.capture_id, start.capture_id);
+  assert.match(action.capture_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(action.label_input_id, inputId);
+  assert.equal(action.command_id, commandId);
+  assert.notEqual(action.action_id, commandId);
+  assert.match(action.action_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(Object.hasOwn(action, 'action_ordinal'), false);
+  assert.equal(action.command_kind, 'set-field');
+  assert.deepEqual(action.target_ids, [state.conceptId]);
+  assert.deepEqual(action.changes, [{
+    object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'label',
+    before: 'Miles Davis', after: 'Miles Dewey Davis',
+  }]);
+  assert.ok(Number.isFinite(Date.parse(start.occurred_at)));
+  assert.ok(Number.isFinite(Date.parse(action.occurred_at)));
+  const originalInputs = structuredClone(edited.changes.inputs);
+  state.appendGate.resolve();
+  const firstReceipt = await state.send({ type: 'accept', request_id: 'label-first-accept', room_generation: state.generation });
+  assert.equal(firstReceipt.status, 'ok');
+  assert.ok(firstReceipt.accepted_sequence > 0);
+  const acceptedEdit = state.journal.batches.find(({ changes }) => changes.inputs.some((input) => input.action_id === action.action_id));
+  assert.ok(acceptedEdit);
+  assert.deepEqual(acceptedEdit.changes.inputs, originalInputs);
+  const afterFirstAck = captureDocumentChanges(state.document);
+  assert.equal(afterFirstAck.revision, edited.revision);
+  assert.deepEqual(afterFirstAck.changes.inputs, []);
+
+  assert.deepEqual(await state.send({ ...lifecycle, operation: 'commit', request_id: 'label-commit' }), {
+    type: 'changes-label-input-result', request_id: 'label-commit', room_generation: state.generation,
+    label_input_id: inputId, status: 'ok',
+  });
+  const metadata = captureDocumentChanges(state.document);
+  assert.equal(metadata.revision, edited.revision);
+  assert.equal(metadata.changes.format_version, 3);
+  assert.equal(Object.hasOwn(metadata.changes, 'actions'), false);
+  for (const field of ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows']) {
+    assert.deepEqual(metadata.changes[field], []);
+  }
+  const [commit] = metadata.changes.inputs;
+  assert.equal(metadata.changes.inputs.length, 1);
+  assert.equal(commit.kind, 'label-input-commit');
+  assert.equal(commit.capture_id, start.capture_id);
+  assert.equal(commit.capture_ordinal, 3);
+  assert.equal(commit.label_input_id, inputId);
+  assert.equal(commit.room_generation, state.generation);
+  assert.deepEqual([commit.object_kind, commit.object_id, commit.property], ['concept', state.conceptId, 'label']);
+  assert.deepEqual(commit.actor, actor);
+  assert.ok(Number.isFinite(Date.parse(commit.occurred_at)));
+  assert.equal(Object.hasOwn(commit, 'action_id'), false);
+  assert.equal(Object.hasOwn(commit, 'command_id'), false);
+  assert.equal(Object.hasOwn(commit, 'changes'), false);
+  assert.deepEqual(readGraphRecord(record), { ...before, label: 'Miles Dewey Davis' });
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), unchanged);
+  const commitReceipt = await state.send({ type: 'accept', request_id: 'label-commit-accept', room_generation: state.generation });
+  assert.equal(commitReceipt.status, 'ok');
+  assert.ok(commitReceipt.accepted_sequence > firstReceipt.accepted_sequence);
+  const acceptedCommit = state.journal.batches.find(({ changes }) => changes.inputs.some((input) => input.kind === 'label-input-commit'));
+  assert.ok(acceptedCommit);
+  assert.deepEqual(acceptedCommit.changes.inputs, metadata.changes.inputs);
+  assert.deepEqual(acceptedEdit.changes.inputs, originalInputs);
+  const afterCommitAck = captureDocumentChanges(state.document);
+  assert.equal(afterCommitAck.revision, edited.revision);
+  assert.deepEqual(afterCommitAck.changes.inputs, []);
+  assert.deepEqual(await state.send({ ...lifecycle, operation: 'commit', request_id: 'label-commit' }), {
+    type: 'changes-label-input-result', request_id: 'label-commit', room_generation: state.generation,
+    label_input_id: inputId, status: 'ok',
+  });
+  const replayedCommit = captureDocumentChanges(state.document);
+  assert.equal(replayedCommit.revision, afterCommitAck.revision);
+  assert.deepEqual(replayedCommit.changes.inputs, []);
+  assert.deepEqual(replayedCommit.changes.concepts, []);
+  const replayReceipt = await state.send({ type: 'accept', request_id: 'label-replayed-commit-accept', room_generation: state.generation });
+  assert.equal(replayReceipt.status, 'ok');
+  assert.equal(replayReceipt.accepted_sequence, commitReceipt.accepted_sequence);
+  assert.deepEqual(readGraphRecord(record), { ...before, label: 'Miles Dewey Davis' });
+});
+
+
+test('authenticated label input cancellation freezes restoration and closure atomically', { timeout: 5_000 }, async (t) => {
+  const userId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const actor = { user_id: userId, name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' } };
+  const inputId = '4f0bdfab-311c-4455-8259-c8d871ad1280';
+  const firstStarted = Promise.withResolvers();
+  const firstGate = Promise.withResolvers();
+  const pairGate = Promise.withResolvers();
+  const state = await wrappedGraphCommandFixture(t, async () => ({
+    user_id: userId, kb_id: 'kb-id', username: 'Alice Vermeer', kb_slug: 'music',
+    schema_name: 'music', team_id: 'team-a', is_admin_context: false,
+  }), (_slug, _checkpoint, changes) => {
+    if (changes.inputs?.some((input) => input.kind === 'label-input-cancel' && input.label_input_id === inputId)) return pairGate.promise;
+    if (changes.inputs?.some((input) => input.kind === 'action' && input.label_input_id === inputId)) {
+      firstStarted.resolve();
+      return firstGate.promise;
+    }
+  });
+  const record = state.document.getMap('entities').get(state.conceptId);
+  const before = readGraphRecord(record);
+  const unchanged = readGraphRecord(state.document.getMap('entities').get(state.unchangedId));
+  const lifecycle = {
+    type: 'changes-label-input', room_generation: state.generation, label_input_id: inputId,
+    object_kind: 'concept', object_id: state.conceptId, property: 'label',
+  };
+  let firstAcceptance;
+  let observer;
+  try {
+    assert.equal((await state.send({ ...lifecycle, operation: 'start', request_id: 'atomic-cancel-start' })).status, 'ok');
+    const editVector = Y.encodeStateVector(state.client);
+    assert.equal(setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Miles Dewey Davis', schema), true);
+    const editCommand = '47a036d7-7463-442c-953c-bd4948611280';
+    assert.equal((await state.send({
+      type: 'changes-command', request_id: 'atomic-cancel-edit', room_generation: state.generation,
+      command_id: editCommand, command_kind: 'set-field', target_ids: [state.conceptId], label_input_id: inputId,
+      update: Buffer.from(Y.encodeStateAsUpdate(state.client, editVector)).toString('base64'),
+    })).status, 'ok');
+    const first = captureDocumentChanges(state.document);
+    assert.deepEqual(first.changes.inputs.map((input) => [input.kind, input.capture_ordinal]), [
+      ['label-input-start', 1], ['action', 2],
+    ]);
+    const originalInputs = structuredClone(first.changes.inputs);
+    const originalAction = first.changes.inputs[1];
+    assert.equal(originalAction.command_id, editCommand);
+    assert.equal(originalAction.label_input_id, inputId);
+    assert.deepEqual(originalAction.actor, actor);
+
+    const context = await state.runtime.server.configuration.onAuthenticate({
+      token: 'kb-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'label-cancel-renewal',
+      requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+    });
+    const replacement = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'label-cancel-renewal', context);
+    state.connections.push(replacement);
+    await state.runtime.server.configuration.connected({
+      context, documentName: 'kb-music', instance: state.runtime.server.hocuspocus,
+      socketId: 'label-cancel-renewal', connection: replacement,
+    });
+    const client = new Y.Doc();
+    state.clients.push(client);
+    Y.applyUpdate(client, Y.encodeStateAsUpdate(state.document));
+    firstAcceptance = state.send({ type: 'accept', request_id: 'atomic-cancel-first-prefix', room_generation: state.generation });
+    await firstStarted.promise;
+
+    const observations = [];
+    observer = () => {
+      if (record.get('label') === before.label) observations.push(captureDocumentChanges(state.document));
+    };
+    state.document.on('afterTransaction', observer);
+    const restoreVector = Y.encodeStateVector(client);
+    assert.equal(setGraphField(client.getMap('entities').get(state.conceptId), 'label', before.label, schema), true);
+    const restoreCommand = '79f49896-4f35-4b2e-bb7b-634123b01280';
+    const cancelFrame = {
+      ...lifecycle, operation: 'cancel', request_id: 'atomic-cancel', command_id: restoreCommand,
+      update: Buffer.from(Y.encodeStateAsUpdate(client, restoreVector)).toString('base64'),
+    };
+    const expectedReply = {
+      type: 'changes-label-input-result', request_id: 'atomic-cancel', room_generation: state.generation,
+      label_input_id: inputId, status: 'ok',
+    };
+    assert.deepEqual(await state.send(cancelFrame, replacement), expectedReply);
+    assert.equal(state.document.getMap('entities').get(state.conceptId), record);
+    assert.deepEqual(readGraphRecord(record), before);
+    assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), unchanged);
+    assert.ok(observations.length > 0, 'The restoration must pass through a real Yjs afterTransaction listener');
+    for (const observation of observations) {
+      assert.ok(Object.isFrozen(observation.changes.inputs));
+      const tail = observation.changes.inputs.filter((input) => input.capture_ordinal >= 3);
+      assert.deepEqual(tail.map((input) => [input.kind, input.capture_ordinal]), [
+        ['action', 3], ['label-input-cancel', 4],
+      ]);
+      assert.ok(tail.every((input) => Object.isFrozen(input)));
+    }
+    firstGate.resolve();
+    const firstReceipt = await firstAcceptance;
+    assert.equal(firstReceipt.status, 'ok');
+    assert.ok(firstReceipt.accepted_sequence > 0);
+    const pending = captureDocumentChanges(state.document);
+    assert.equal(pending.revision, first.revision + 1);
+    assert.equal(pending.changes.format_version, 3);
+    assert.equal(Object.hasOwn(pending.changes, 'actions'), false);
+    assert.deepEqual(pending.changes.concepts, [{ concept_uuid: state.conceptId, label: before.label }]);
+    assert.deepEqual(pending.changes.inputs.map((input) => [input.kind, input.capture_ordinal]), [
+      ['action', 3], ['label-input-cancel', 4],
+    ]);
+    const [restoration, cancel] = pending.changes.inputs;
+    assert.equal(restoration.capture_id, originalAction.capture_id);
+    assert.equal(restoration.label_input_id, inputId);
+    assert.equal(restoration.command_id, restoreCommand);
+    assert.notEqual(restoration.command_id, originalAction.command_id);
+    assert.notEqual(restoration.action_id, originalAction.action_id);
+    assert.notEqual(restoration.action_id, restoreCommand);
+    assert.match(restoration.action_id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.deepEqual(restoration.actor, actor);
+    assert.equal(restoration.command_kind, 'set-field');
+    assert.deepEqual(restoration.target_ids, [state.conceptId]);
+    assert.deepEqual(restoration.changes, [{
+      object_id: state.conceptId, object_kind: 'concept', label: 'Miles Dewey Davis', property: 'label',
+      before: 'Miles Dewey Davis', after: 'Miles Davis',
+    }]);
+    assert.equal(cancel.capture_id, originalAction.capture_id);
+    assert.equal(cancel.label_input_id, inputId);
+    assert.equal(cancel.room_generation, state.generation);
+    assert.deepEqual([cancel.object_kind, cancel.object_id, cancel.property], ['concept', state.conceptId, 'label']);
+    assert.deepEqual(cancel.actor, actor);
+    assert.deepEqual(cancel.restoration, { result: 'applied', action_id: restoration.action_id, value: 'Miles Davis' });
+    assert.ok(Number.isFinite(Date.parse(restoration.occurred_at)));
+    assert.ok(Number.isFinite(Date.parse(cancel.occurred_at)));
+    assert.equal(Object.hasOwn(restoration, 'action_ordinal'), false);
+    assert.equal(Object.hasOwn(cancel, 'action_id'), false);
+    const acceptedFirst = state.journal.batches.find(({ changes }) => changes.inputs.some((input) => input.action_id === originalAction.action_id));
+    assert.ok(acceptedFirst);
+    assert.deepEqual(acceptedFirst.changes.inputs, originalInputs);
+
+    pairGate.resolve();
+    const pairReceipt = await state.send({ type: 'accept', request_id: 'atomic-cancel-pair-accept', room_generation: state.generation }, replacement);
+    assert.equal(pairReceipt.status, 'ok');
+    assert.ok(pairReceipt.accepted_sequence > firstReceipt.accepted_sequence);
+    const acceptedPair = state.journal.batches.find(({ changes }) => changes.inputs.some((input) => input.action_id === restoration.action_id));
+    assert.ok(acceptedPair);
+    assert.deepEqual(acceptedPair.changes.inputs.filter((input) => input.capture_ordinal >= 3), pending.changes.inputs);
+    assert.deepEqual(acceptedPair.changes.concepts, [{ concept_uuid: state.conceptId, label: 'Miles Davis' }]);
+    const acknowledged = captureDocumentChanges(state.document);
+    assert.equal(acknowledged.revision, pending.revision);
+    assert.deepEqual(acknowledged.changes.inputs, []);
+    assert.deepEqual(acknowledged.changes.concepts, []);
+
+    assert.deepEqual(await state.send(cancelFrame, replacement), expectedReply);
+    const replayed = captureDocumentChanges(state.document);
+    assert.equal(replayed.revision, acknowledged.revision);
+    assert.deepEqual(replayed.changes.inputs, []);
+    for (const field of ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows']) assert.deepEqual(replayed.changes[field], []);
+    const replayReceipt = await state.send({ type: 'accept', request_id: 'atomic-cancel-replay-accept', room_generation: state.generation }, replacement);
+    assert.equal(replayReceipt.status, 'ok');
+    assert.equal(replayReceipt.accepted_sequence, pairReceipt.accepted_sequence);
+    assert.deepEqual(readGraphRecord(record), before);
+    assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), unchanged);
+  } finally {
+    if (observer) state.document.off('afterTransaction', observer);
+    firstGate.resolve();
+    pairGate.resolve();
+    if (firstAcceptance) await firstAcceptance;
+  }
+});
+
+async function startScopedLabelFixture(t, inputId, verifyToken) {
+  const state = await wrappedGraphCommandFixture(t, verifyToken);
+  const record = state.document.getMap('entities').get(state.conceptId);
+  const lifecycle = {
+    type: 'changes-label-input', room_generation: state.generation, label_input_id: inputId,
+    object_kind: 'concept', object_id: state.conceptId, property: 'label',
+  };
+  assert.deepEqual(await state.send({ ...lifecycle, operation: 'start', request_id: 'scoped-start' }), {
+    type: 'changes-label-input-result', request_id: 'scoped-start', room_generation: state.generation,
+    label_input_id: inputId, status: 'ok',
+  });
+  return { ...state, lifecycle, record, before: readGraphRecord(record),
+    unchanged: readGraphRecord(state.document.getMap('entities').get(state.unchangedId)) };
+}
+
+test('scoped label preflight accepts a string result after same-field intermediate tombstones', { timeout: 5_000 }, async (t) => {
+  const inputId = 'cf103629-67ac-4f5a-a6bc-a6f7ae171280';
+  const state = await startScopedLabelFixture(t, inputId);
+  const vector = Y.encodeStateVector(state.client);
+  state.client.transact(() => {
+    const record = state.client.getMap('entities').get(state.conceptId);
+    setGraphField(record, 'label', 'Intermediate label', schema);
+    setGraphField(record, 'label', 'Final valid label', schema);
+  });
+  const commandId = 'e7b7768f-22ee-487b-a091-7a3e6a7c1280';
+  const result = await state.send({
+    type: 'changes-command', request_id: 'net-label-string', room_generation: state.generation,
+    command_id: commandId, command_kind: 'set-field', target_ids: [state.conceptId], label_input_id: inputId,
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  });
+  assert.equal(result.status, 'ok');
+  assert.equal(state.document.getMap('entities').get(state.conceptId), state.record);
+  assert.deepEqual(readGraphRecord(state.record), { ...state.before, label: 'Final valid label' });
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), state.unchanged);
+  const captured = captureDocumentChanges(state.document);
+  assert.equal(captured.revision, 1);
+  assert.deepEqual(captured.changes.inputs.map((input) => input.kind), ['label-input-start', 'action']);
+  const action = captured.changes.inputs[1];
+  assert.equal(action.command_id, commandId);
+  assert.equal(action.label_input_id, inputId);
+  assert.deepEqual(action.changes, [{ object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis',
+    property: 'label', before: 'Miles Davis', after: 'Final valid label' }]);
+});
+
+test('scoped label preflight rejects removal of the string field before mutation', { timeout: 5_000 }, async (t) => {
+  const inputId = 'a5dfc124-96da-43d0-afc2-d0c2a2b91280';
+  const state = await startScopedLabelFixture(t, inputId);
+  const before = captureDocumentChanges(state.document);
+  const vector = Y.encodeStateVector(state.client);
+  state.client.getMap('entities').get(state.conceptId).delete('label');
+  const result = await state.send({
+    type: 'changes-command', request_id: 'remove-required-label', room_generation: state.generation,
+    command_id: 'b2b144c7-cdce-4588-84ae-0633978e1280', command_kind: 'set-field',
+    target_ids: [state.conceptId], label_input_id: inputId,
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  });
+  assert.equal(result.status, 'error');
+  assert.equal(result.errorCode, 'INVALID_REQUEST');
+  assert.equal(state.document.getMap('entities').get(state.conceptId), state.record);
+  assert.deepEqual(readGraphRecord(state.record), state.before);
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), state.unchanged);
+  const rejected = captureDocumentChanges(state.document);
+  assert.equal(rejected.revision, before.revision);
+  assert.deepEqual(rejected.changes.inputs, []);
+  assert.deepEqual(rejected.changes.concepts, []);
+});
+
+for (const variant of [
+  { name: 'accepted same-value attempt', prepare: 'return', attempted: true, result: 'unchanged', value: 'Miles Davis', ordinal: 4 },
+  { name: 'refused attempt with draft value', prepare: null, attempted: false, result: 'rejected', value: 'Draft label', ordinal: 3 },
+  { name: 'refused attempt at original value', prepare: 'return', attempted: false, result: 'rejected', value: 'Miles Davis', ordinal: 4 },
+  { name: 'refused attempt after target deletion', prepare: 'delete', attempted: false, result: 'rejected', value: null, ordinal: 4 },
+]) {
+  test(`label input metadata cancellation ${variant.name} closes without inventing a content action`, { timeout: 5_000 }, async (t) => {
+    const inputId = 'ad032b92-8a48-4357-b176-83e82e271280';
+    const state = await startScopedLabelFixture(t, inputId);
+    let vector = Y.encodeStateVector(state.client);
+    setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Draft label', schema);
+    assert.equal((await state.send({
+      type: 'changes-command', request_id: 'metadata-draft', room_generation: state.generation,
+      command_id: '53c4c4d6-d2f5-45a5-9be8-b862ee671280', command_kind: 'set-field',
+      target_ids: [state.conceptId], label_input_id: inputId,
+      update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+    })).status, 'ok');
+    state.appendGate.resolve();
+    const firstReceipt = await state.send({ type: 'accept', request_id: 'metadata-first-accept', room_generation: state.generation });
+    assert.equal(firstReceipt.status, 'ok');
+    if (variant.prepare) {
+      vector = Y.encodeStateVector(state.client);
+      if (variant.prepare === 'delete') state.client.getMap('entities').delete(state.conceptId);
+      else setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Miles Davis', schema);
+      assert.equal((await state.send({
+        type: 'changes-command', request_id: 'metadata-intervening-edit', room_generation: state.generation,
+        command_id: '4ad8677b-7908-41e3-8602-e395d2821280',
+        command_kind: variant.prepare === 'delete' ? 'delete' : 'set-field', target_ids: [state.conceptId],
+        update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+      })).status, 'ok');
+    }
+    const before = captureDocumentChanges(state.document);
+    const recordBefore = readGraphRecord(state.document.getMap('entities').get(state.conceptId));
+    const request = { ...state.lifecycle, operation: 'cancel', request_id: 'metadata-cancel' };
+    if (variant.attempted) {
+      const empty = new Y.Doc();
+      request.update = Buffer.from(Y.encodeStateAsUpdate(empty)).toString('base64');
+      empty.destroy();
+      request.command_id = 'f58c2f37-85ec-48a0-a227-a2e714a41280';
+    }
+    assert.deepEqual(await state.send(request), {
+      type: 'changes-label-input-result', request_id: request.request_id, room_generation: state.generation,
+      label_input_id: inputId, status: 'ok',
+    });
+    const closed = captureDocumentChanges(state.document);
+    assert.equal(closed.revision, before.revision);
+    assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.conceptId)), recordBefore);
+    assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), state.unchanged);
+    for (const field of ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows']) {
+      assert.deepEqual(closed.changes[field], before.changes[field]);
+    }
+    assert.deepEqual(closed.changes.inputs.slice(0, -1), before.changes.inputs);
+    const fact = closed.changes.inputs.at(-1);
+    assert.equal(fact.kind, 'label-input-cancel');
+    assert.equal(fact.label_input_id, inputId);
+    assert.equal(fact.capture_ordinal, variant.ordinal);
+    assert.equal(fact.actor.user_id, '1f50f919-6ef8-4673-b20e-21b92e311271');
+    assert.deepEqual(fact.restoration, { result: variant.result, action_id: null, value: variant.value });
+    assert.equal(Object.hasOwn(fact, 'command_id'), false);
+    const receipt = await state.send({ type: 'accept', request_id: 'metadata-close-accept', room_generation: state.generation });
+    assert.equal(receipt.status, 'ok');
+    assert.ok(receipt.accepted_sequence > firstReceipt.accepted_sequence);
+    assert.deepEqual(captureDocumentChanges(state.document).changes.inputs, []);
+    assert.equal((await state.send(request)).status, 'ok');
+    const replayed = captureDocumentChanges(state.document);
+    assert.equal(replayed.revision, before.revision);
+    assert.deepEqual(replayed.changes.inputs, []);
+    assert.deepEqual(replayed.changes.concepts, []);
+  });
+}
+
+test('deferred label input start retains another input equal-value cycle before its first edit', { timeout: 5_000 }, async (t) => {
+  const firstId = '31b12728-9bca-498c-9cbf-5b7b88481280';
+  const secondId = '3adf8025-1430-4dbb-8b9f-203ed0521280';
+  const state = await startScopedLabelFixture(t, firstId);
+  const second = { ...state.lifecycle, label_input_id: secondId };
+  assert.equal((await state.send({ ...second, operation: 'start', request_id: 'second-start' })).status, 'ok');
+  const setLabel = async (inputId, label, requestId, commandId) => {
+    const vector = Y.encodeStateVector(state.client);
+    setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', label, schema);
+    const response = await state.send({
+      type: 'changes-command', request_id: requestId, room_generation: state.generation,
+      command_id: commandId, command_kind: 'set-field', target_ids: [state.conceptId], label_input_id: inputId,
+      update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+    });
+    assert.equal(response.status, 'ok');
+  };
+  await setLabel(secondId, 'Another input draft', 'second-label-away', '34a3c311-e760-4678-8fb3-9f1521b31280');
+  await setLabel(secondId, 'Miles Davis', 'second-label-back', 'c2011edf-d5a5-4fe0-9874-0e4bf1441280');
+  assert.equal((await state.send({ ...second, operation: 'commit', request_id: 'second-commit' })).status, 'ok');
+  await setLabel(firstId, 'First input draft', 'first-label-edit', '583f43c3-cbd1-4cf6-9622-dc37dbf41280');
+  const captured = captureDocumentChanges(state.document);
+  assert.deepEqual(captured.changes.inputs.map((input) => [input.kind, input.capture_ordinal]), [
+    ['label-input-start', 1], ['action', 2], ['action', 3], ['label-input-commit', 4],
+    ['label-input-start', 5], ['action', 6],
+  ]);
+  const earlier = captured.changes.inputs[0];
+  const deferred = captured.changes.inputs[4];
+  assert.equal(earlier.label_input_id, secondId);
+  assert.equal(earlier.intervened_before_first_edit, false);
+  assert.equal(deferred.label_input_id, firstId);
+  assert.equal(deferred.before, 'Miles Davis');
+  assert.equal(deferred.intervened_before_first_edit, true);
+  assert.equal(deferred.capture_id, earlier.capture_id);
+  assert.equal(deferred.actor.user_id, earlier.actor.user_id);
+  assert.deepEqual(captured.changes.inputs[5].changes, [{
+    object_id: state.conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'label',
+    before: 'Miles Davis', after: 'First input draft',
+  }]);
+  assert.deepEqual(readGraphRecord(state.record), { ...state.before, label: 'First input draft' });
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), state.unchanged);
+});
+
+test('label input expiry uses its own latest edit and later restoration is fresh authorized content', { timeout: 5_000 }, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-08T12:00:00Z') });
+  const aliceId = '1f50f919-6ef8-4673-b20e-21b92e311271';
+  const bobId = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
+  const inputId = 'cad1bb82-c0bf-4f05-b3dd-5867d1221280';
+  const state = await startScopedLabelFixture(t, inputId, async (token) => ({
+    user_id: token === 'bob-token' ? bobId : aliceId, kb_id: 'kb-id',
+    username: token === 'bob-token' ? 'Bob Jansen' : 'Alice Vermeer',
+    kb_slug: 'music', schema_name: 'music', team_id: 'team-a', is_admin_context: false,
+  }));
+  const edit = async (label, requestId, commandId) => {
+    const vector = Y.encodeStateVector(state.client);
+    setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', label, schema);
+    assert.equal((await state.send({
+      type: 'changes-command', request_id: requestId, room_generation: state.generation,
+      command_id: commandId, command_kind: 'set-field', target_ids: [state.conceptId], label_input_id: inputId,
+      update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+    })).status, 'ok');
+  };
+  await edit('First input draft', 'expiry-first-edit', 'a0546cb6-a558-42b3-8e03-e0a783621280');
+  t.mock.timers.setTime(Date.parse('2026-11-09T12:00:00Z'));
+  await edit('Latest own draft', 'expiry-own-edit', '1be8ccb4-c0e2-4edb-bd2b-194bb9321280');
+  state.appendGate.resolve();
+  assert.equal((await state.send({ type: 'accept', request_id: 'expiry-accept', room_generation: state.generation })).status, 'ok');
+  t.mock.timers.setTime(Date.parse('2027-02-07T11:59:59.999Z'));
+  const context = await state.runtime.server.configuration.onAuthenticate({
+    token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'expiry-bob',
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2',
+      activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+  });
+  const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'),
+    state.document, 'expiry-bob', context);
+  state.connections.push(bob);
+  await state.runtime.server.configuration.connected({ context, documentName: 'kb-music',
+    instance: state.runtime.server.hocuspocus, socketId: 'expiry-bob', connection: bob });
+  const bobClient = new Y.Doc();
+  state.clients.push(bobClient);
+  Y.applyUpdate(bobClient, Y.encodeStateAsUpdate(state.document));
+  let vector = Y.encodeStateVector(bobClient);
+  setGraphPosition(bobClient.getMap('entities').get(state.conceptId), { x: 22, y: 34 });
+  assert.equal((await state.send({
+    type: 'changes-command', request_id: 'expiry-other-move', room_generation: state.generation,
+    command_id: '1239c28a-fb69-427a-b776-2b872a6d1280', command_kind: 'move', target_ids: [state.conceptId],
+    update: Buffer.from(Y.encodeStateAsUpdate(bobClient, vector)).toString('base64'),
+  }, bob)).status, 'ok');
+  vector = Y.encodeStateVector(bobClient);
+  setGraphField(bobClient.getMap('entities').get(state.conceptId), 'label', 'Fresh authorized label', schema);
+  const request = { ...state.lifecycle, operation: 'cancel', request_id: 'expiry-restoration',
+    command_id: 'fd620cc9-1e27-4900-bea2-017291f41280',
+    update: Buffer.from(Y.encodeStateAsUpdate(bobClient, vector)).toString('base64') };
+  const before = captureDocumentChanges(state.document);
+  const denied = await state.send(request, bob);
+  assert.equal(denied.status, 'error');
+  assert.equal(denied.errorCode, 'AUTHENTICATION_FAILED');
+  assert.equal(state.record.get('label'), 'Latest own draft');
+  assert.deepEqual(captureDocumentChanges(state.document).changes.inputs, before.changes.inputs);
+  t.mock.timers.setTime(Date.parse('2027-02-07T12:00:00Z'));
+  assert.equal((await state.send(request, bob)).status, 'ok');
+  const after = captureDocumentChanges(state.document);
+  assert.equal(after.revision, before.revision + 1);
+  assert.deepEqual(after.changes.inputs.slice(0, -1), before.changes.inputs);
+  const fresh = after.changes.inputs.at(-1);
+  assert.equal(fresh.kind, 'action');
+  assert.equal(fresh.capture_ordinal, 5);
+  assert.equal(fresh.actor.user_id, bobId);
+  assert.equal(fresh.command_id, request.command_id);
+  assert.equal(Object.hasOwn(fresh, 'label_input_id'), false);
+  assert.deepEqual(fresh.changes, [{ object_id: state.conceptId, object_kind: 'concept', label: 'Latest own draft',
+    property: 'label', before: 'Latest own draft', after: 'Fresh authorized label' }]);
+  assert.deepEqual(readGraphRecord(state.record), { ...state.before, label: 'Fresh authorized label', position_x: 22 });
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)), state.unchanged);
+});
+
+test('encoded label cancellation after concurrent deletion closes as rejected and preserves causal progress', { timeout: 5_000 }, async (t) => {
+  const inputId = 'd9164c79-65a4-452c-b41b-6c85c01a1280';
+  const state = await startScopedLabelFixture(t, inputId);
+  let vector = Y.encodeStateVector(state.client);
+  setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Accepted draft', schema);
+  assert.equal((await state.send({
+    type: 'changes-command', request_id: 'deleted-race-draft', room_generation: state.generation,
+    command_id: 'bd17b104-c6ba-46bd-99b5-01a014b41280', command_kind: 'set-field',
+    target_ids: [state.conceptId], label_input_id: inputId,
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  })).status, 'ok');
+  state.appendGate.resolve();
+  assert.equal((await state.send({ type: 'accept', request_id: 'deleted-race-accept', room_generation: state.generation })).status, 'ok');
+  vector = Y.encodeStateVector(state.client);
+  setGraphField(state.client.getMap('entities').get(state.conceptId), 'label', 'Miles Davis', schema);
+  const cancel = { ...state.lifecycle, operation: 'cancel', request_id: 'deleted-race-cancel',
+    command_id: 'fc88da73-2f9b-48d7-8a39-866f1e211280',
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64') };
+  const otherClient = new Y.Doc();
+  state.clients.push(otherClient);
+  Y.applyUpdate(otherClient, Y.encodeStateAsUpdate(state.document));
+  vector = Y.encodeStateVector(otherClient);
+  otherClient.getMap('entities').delete(state.conceptId);
+  assert.equal((await state.send({
+    type: 'changes-command', request_id: 'deleted-race-other-delete', room_generation: state.generation,
+    command_id: 'c6ec4347-e8c8-4b8c-a060-031156321280', command_kind: 'delete', target_ids: [state.conceptId],
+    update: Buffer.from(Y.encodeStateAsUpdate(otherClient, vector)).toString('base64'),
+  })).status, 'ok');
+  const before = captureDocumentChanges(state.document);
+  assert.equal(state.document.getMap('entities').has(state.conceptId), false);
+  assert.equal((await state.send(cancel)).status, 'ok');
+  const closed = captureDocumentChanges(state.document);
+  assert.equal(closed.revision, before.revision);
+  assert.deepEqual(closed.changes.inputs.slice(0, -1), before.changes.inputs);
+  const fact = closed.changes.inputs.at(-1);
+  assert.equal(fact.kind, 'label-input-cancel');
+  assert.deepEqual(fact.restoration, { result: 'rejected', action_id: null, value: null });
+  assert.deepEqual(closed.changes.deleted_concepts, [state.conceptId]);
+  assert.deepEqual(closed.changes.concepts, []);
+  vector = Y.encodeStateVector(state.client);
+  setGraphPosition(state.client.getMap('entities').get(state.unchangedId), { x: 110, y: 134 });
+  assert.equal((await state.send({
+    type: 'changes-command', request_id: 'deleted-race-next-command', room_generation: state.generation,
+    command_id: '1fe31289-9ae4-4792-a3db-c00667331280', command_kind: 'move', target_ids: [state.unchangedId],
+    update: Buffer.from(Y.encodeStateAsUpdate(state.client, vector)).toString('base64'),
+  })).status, 'ok');
+  assert.equal(state.document.getMap('entities').has(state.conceptId), false);
+  assert.deepEqual(readGraphRecord(state.document.getMap('entities').get(state.unchangedId)),
+    { ...state.unchanged, position_x: 110 });
+  assert.deepEqual(captureDocumentChanges(state.document).changes.inputs.map((input) => [input.kind, input.capture_ordinal]),
+    [['action', 3], ['label-input-cancel', 4], ['action', 5]]);
 });

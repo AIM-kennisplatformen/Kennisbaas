@@ -11,7 +11,7 @@ export function createJournalFake(backendClient, options = {}) {
     },
     async accept(kbSlug, base, changes) {
       await options.accept?.(kbSlug, base, changes);
-      const changed = ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows', 'actions']
+      const changed = ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows', 'actions', 'inputs']
         .some((key) => Array.isArray(changes[key]) && changes[key].length > 0);
       if (changed) {
         batches.push({ kbSlug, changes: structuredClone(changes) });

@@ -46,3 +46,12 @@ Feature: Changes reader
     Then the reader is loading rather than empty or unavailable
     When the held response returns a different immutable knowledgebase identity
     Then the foreign response is rejected rather than displayed as history or an empty result
+
+  Scenario: Active renames do not refetch every second after the movement deadline
+    Given Music has an active concept rename last edited forty seconds ago
+    When I open the current Changes reader
+    Then the recorded rename is still active
+    When one second passes without a content change
+    Then no premature history refresh has been requested
+    When the remaining reconciliation interval passes
+    Then one head and known-entry refresh preserve the active rename

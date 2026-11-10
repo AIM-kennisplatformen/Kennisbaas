@@ -17,9 +17,10 @@ import { createGraphCapacityGuard, MAX_GRAPH_RECORDS } from './graph-capacity.js
 
 const CONTROL_FRAME_BYTES = 16_384;
 const GRAPH_COMMAND_FRAME_BYTES = 64 * 1024 * 1024;
-const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update']);
+const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update', 'label_input_id']);
 const GRAPH_COMMAND_KINDS = new Set(['move', 'set-field', 'create', 'delete']);
 const COMMAND_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LABEL_INPUT_FIELDS = new Set(['type', 'operation', 'request_id', 'room_generation', 'label_input_id', 'object_kind', 'object_id', 'property', 'command_id', 'update']);
 
 function graphCommandDescriptor(request) {
   if (Object.keys(request).some((field) => !COMMAND_FIELDS.has(field))
@@ -29,13 +30,40 @@ function graphCommandDescriptor(request) {
     || !GRAPH_COMMAND_KINDS.has(request.command_kind)
     || !Array.isArray(request.target_ids) || request.target_ids.length === 0 || request.target_ids.length > MAX_GRAPH_RECORDS
     || request.target_ids.some((id) => typeof id !== 'string' || !id.trim())
-    || typeof request.update !== 'string' || request.update.length === 0) {
+    || typeof request.update !== 'string' || request.update.length === 0
+    || (Object.hasOwn(request, 'label_input_id') && (typeof request.label_input_id !== 'string' || !COMMAND_UUID.test(request.label_input_id)))) {
     throw acceptanceError('INVALID_REQUEST');
   }
   const targets = new Set(request.target_ids);
   if (targets.size !== request.target_ids.length) throw acceptanceError('INVALID_REQUEST');
   return Object.freeze({ command_id: request.command_id, command_kind: request.command_kind,
-    target_ids: Object.freeze([...targets].sort()) });
+    target_ids: Object.freeze([...targets].sort()),
+    ...(request.label_input_id === undefined ? {} : { label_input_id: request.label_input_id.toLowerCase() }) });
+}
+
+function labelInputDescriptor(request) {
+  if (Object.keys(request).some((field) => !LABEL_INPUT_FIELDS.has(field))
+    || !['start', 'commit', 'cancel'].includes(request.operation)
+    || typeof request.request_id !== 'string' || request.request_id.length === 0 || request.request_id.length > 128
+    || typeof request.room_generation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(request.room_generation)
+    || typeof request.label_input_id !== 'string' || !COMMAND_UUID.test(request.label_input_id)
+    || typeof request.object_id !== 'string' || !request.object_id.trim()
+    || !((request.object_kind === 'concept' && request.property === 'label')
+      || (request.object_kind === 'arrow' && ['label_forward', 'label_backward'].includes(request.property)))) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  const hasUpdate = Object.hasOwn(request, 'update');
+  const hasCommand = Object.hasOwn(request, 'command_id');
+  if (request.operation === 'cancel') {
+    if (hasUpdate !== hasCommand || (hasUpdate && (typeof request.update !== 'string' || request.update.length === 0
+      || typeof request.command_id !== 'string' || !COMMAND_UUID.test(request.command_id)))) throw acceptanceError('INVALID_REQUEST');
+  } else if (hasUpdate || hasCommand) throw acceptanceError('INVALID_REQUEST');
+  return Object.freeze({
+    operation: request.operation, label_input_id: request.label_input_id.toLowerCase(),
+    room_generation: request.room_generation, object_kind: request.object_kind,
+    object_id: request.object_id, property: request.property,
+    ...(hasCommand ? { command_id: request.command_id } : {}),
+  });
 }
 
 function decodeCommandUpdate(encoded) {
@@ -141,6 +169,19 @@ export function createRuntime({
     }
   }
 
+  function graphWriterContext(document, documentName, connection, context, generation) {
+    const current = connection?.context;
+    if (!context?.auth || context.auth.user_id !== current?.auth?.user_id
+      || context.auth.kb_id !== current?.auth?.kb_id
+      || current?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
+    if (connection.readOnly) throw acceptanceError('READ_ONLY');
+    if (generation !== current.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
+    if (!document.__actionCapture) throw acceptanceError('GRAPH_LOAD_FAILED');
+    const sync = { document, documentName, connection, context: current, type: 2 };
+    assertGraphWriter(sync);
+    return sync;
+  }
+
   function onStateless({ document, documentName, connection, context = connection?.context, payload }) {
     let request;
     let record;
@@ -150,22 +191,30 @@ export function createRuntime({
       if (typeof payload !== 'string' || payload.length > GRAPH_COMMAND_FRAME_BYTES
         || Buffer.byteLength(payload, 'utf8') > GRAPH_COMMAND_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
       request = JSON.parse(payload);
+      if (request?.type === 'changes-label-input') {
+        if ((request.operation !== 'cancel' || !Object.hasOwn(request, 'update'))
+          && Buffer.byteLength(payload, 'utf8') > CONTROL_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
+        const descriptor = labelInputDescriptor(request);
+        const sync = graphWriterContext(document, documentName, connection, context, request.room_generation);
+        if (descriptor.operation === 'start') document.__actionCapture.startLabelInput(connection, descriptor);
+        else if (descriptor.operation === 'commit') document.__actionCapture.commitLabelInput(connection, descriptor);
+        else if (Object.hasOwn(request, 'update')) {
+          const update = decodeCommandUpdate(request.update);
+          const decoded = graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
+          document.__actionCapture.cancelLabelInput(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin), decoded);
+        } else document.__actionCapture.cancelLabelInput(connection, descriptor);
+        respond({ type: 'changes-label-input-result', request_id: request.request_id,
+          room_generation: request.room_generation, label_input_id: descriptor.label_input_id, status: 'ok' });
+        return Promise.resolve();
+      }
       if (request?.type === 'changes-command') {
         const descriptor = graphCommandDescriptor(request);
-        const current = connection?.context;
-        if (!context?.auth || context.auth.user_id !== current?.auth?.user_id
-          || context.auth.kb_id !== current?.auth?.kb_id
-          || current?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
-        if (connection.readOnly) throw acceptanceError('READ_ONLY');
-        if (request.room_generation !== current.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
-        if (!document.__actionCapture) throw acceptanceError('GRAPH_LOAD_FAILED');
-        const sync = { document, documentName, connection, context: current, type: 2 };
-        assertGraphWriter(sync);
+        const sync = graphWriterContext(document, documentName, connection, context, request.room_generation);
         const update = decodeCommandUpdate(request.update);
-        graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
+        const decoded = graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
         // This branch stays synchronous inside the existing Connection frame
         // critical section. Processed means applied to Yjs, never durable save.
-        document.__actionCapture.applyCommand(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin));
+        document.__actionCapture.applyCommand(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin), decoded);
         respond({ type: 'changes-command-result', request_id: request.request_id,
           room_generation: request.room_generation, command_id: request.command_id, status: 'ok' });
         return Promise.resolve();
@@ -206,6 +255,15 @@ export function createRuntime({
       if (reserved) {
         record.statelessPending -= 1;
         record.protectedOperations -= 1;
+      }
+      if (request?.type === 'changes-label-input') {
+        respond({ type: 'changes-label-input-result',
+          request_id: typeof request.request_id === 'string' && request.request_id.length <= 128 ? request.request_id : undefined,
+          room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
+          label_input_id: typeof request.label_input_id === 'string' && COMMAND_UUID.test(request.label_input_id)
+            ? request.label_input_id.toLowerCase() : undefined,
+          status: 'error', errorCode: error?.reason ?? error?.code ?? 'INVALID_REQUEST' });
+        return Promise.resolve();
       }
       if (request?.type === 'changes-command') {
         respond({ type: 'changes-command-result',
@@ -532,6 +590,7 @@ export function createRuntime({
       drain: options.drain === true,
     }),
     roomRecords: roomRegistry.rooms,
+    isRoomLoading: roomRegistry.isLoading,
   });
   const healthServer = httpServerFactory(controlHandler);
 

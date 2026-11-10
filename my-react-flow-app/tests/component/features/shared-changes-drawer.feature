@@ -49,3 +49,37 @@ Feature: One shared Todo and Changes drawer
     Given Alice has a retained movement smaller than one thousandth of a canvas unit
     When I open Changes
     Then the concise movement amounts still convey the small nonzero result
+
+  Scenario: Short concept rename
+    Given Bob has Alice's retained short concept rename
+    When I open Changes
+    Then the saved old and new labels are readable without expanding
+
+  Scenario: Long concept rename
+    Given Bob has Alice's retained long concept rename
+    When I open Changes
+    Then long labels are summarized while the row is collapsed
+    When I expand the retained label change
+    Then both full label values appear beneath the row without a modal
+
+  Scenario: Forward arrow rename
+    Given Bob has Alice's retained forward arrow rename
+    When I open Changes
+    Then the forward label field and saved values are readable
+
+  Scenario: Backward arrow rename
+    Given Bob has Alice's retained backward arrow rename
+    When I open Changes
+    Then the backward label field and saved values are readable
+
+  Scenario: Cleared backward label
+    Given Bob has Alice's retained cleared backward label
+    When I open Changes
+    Then the cleared label is explicit without expanding
+
+  Scenario: Retained labels remain clear of the drawer handles
+    Given Bob has an unfinished concept and a retained directional rename
+    When I open Changes
+    Then the compact rename stays outside both drawer handles
+    When I expand the directional rename
+    Then its full saved values stay outside both drawer handles

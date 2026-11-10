@@ -31,6 +31,8 @@ class ActivityGroup(_Entity):
     activity_first_content_at: _FieldDescriptor[ActivityGroup, ActivityFirstContentAt, ActivityFirstContentAt, ActivityFirstContentAt]
     activity_group_id: _FieldDescriptor[ActivityGroup, ActivityGroupId, ActivityGroupId, ActivityGroupId]
     activity_kb_id: _FieldDescriptor[ActivityGroup, ActivityKbId, ActivityKbId, ActivityKbId]
+    activity_label_input_id: _FieldDescriptor[ActivityGroup, ActivityLabelInputId, tuple[ActivityLabelInputId, ...], Sequence[ActivityLabelInputId]]
+    activity_label_support_json: _FieldDescriptor[ActivityGroup, ActivityLabelSupportJson, ActivityLabelSupportJson | None, ActivityLabelSupportJson | None]
     activity_latest_content_at: _FieldDescriptor[ActivityGroup, ActivityLatestContentAt, ActivityLatestContentAt, ActivityLatestContentAt]
     activity_revision: _FieldDescriptor[ActivityGroup, ActivityRevision, ActivityRevision, ActivityRevision]
     activity_status: _FieldDescriptor[ActivityGroup, ActivityStatus, ActivityStatus, ActivityStatus]
@@ -38,13 +40,34 @@ class ActivityGroup(_Entity):
     activity_target_id: _FieldDescriptor[ActivityGroup, ActivityTargetId, tuple[ActivityTargetId, ...], Sequence[ActivityTargetId]]
     activity_targets_json: _FieldDescriptor[ActivityGroup, ActivityTargetsJson, ActivityTargetsJson, ActivityTargetsJson]
     activity_visible: _FieldDescriptor[ActivityGroup, ActivityVisible, ActivityVisible | None, ActivityVisible | None]
-    def __init__(self, *, activity_category: ActivityCategory, activity_command_kind: ActivityCommandKind, activity_content_sequence: ActivityContentSequence, activity_details_json: ActivityDetailsJson, activity_expires_at: ActivityExpiresAt, activity_first_content_at: ActivityFirstContentAt, activity_group_id: ActivityGroupId, activity_kb_id: ActivityKbId, activity_latest_content_at: ActivityLatestContentAt, activity_revision: ActivityRevision, activity_status: ActivityStatus, activity_summary: ActivitySummary, activity_target_id: Sequence[ActivityTargetId], activity_targets_json: ActivityTargetsJson, activity_visible: ActivityVisible | None = None) -> None:
+    def __init__(self, *, activity_category: ActivityCategory, activity_command_kind: ActivityCommandKind, activity_content_sequence: ActivityContentSequence, activity_details_json: ActivityDetailsJson, activity_expires_at: ActivityExpiresAt, activity_first_content_at: ActivityFirstContentAt, activity_group_id: ActivityGroupId, activity_kb_id: ActivityKbId, activity_label_input_id: Sequence[ActivityLabelInputId] = (), activity_label_support_json: ActivityLabelSupportJson | None = None, activity_latest_content_at: ActivityLatestContentAt, activity_revision: ActivityRevision, activity_status: ActivityStatus, activity_summary: ActivitySummary, activity_target_id: Sequence[ActivityTargetId], activity_targets_json: ActivityTargetsJson, activity_visible: ActivityVisible | None = None) -> None:
         ...
 
 class ActivityGroupRef(_Reference):
     @property
     def activity_group_id(self) -> ActivityGroupId: ...
     def __init__(self, iid: str, *, activity_group_id: ActivityGroupId) -> None:
+        ...
+
+class ActivityLabelInput(_Entity):
+    activity_capture_id: _FieldDescriptor[ActivityLabelInput, ActivityCaptureId, ActivityCaptureId, ActivityCaptureId]
+    activity_expires_at: _FieldDescriptor[ActivityLabelInput, ActivityExpiresAt, ActivityExpiresAt, ActivityExpiresAt]
+    activity_kb_id: _FieldDescriptor[ActivityLabelInput, ActivityKbId, ActivityKbId, ActivityKbId]
+    activity_label_input_id: _FieldDescriptor[ActivityLabelInput, ActivityLabelInputId, ActivityLabelInputId, ActivityLabelInputId]
+    activity_label_input_state_json: _FieldDescriptor[ActivityLabelInput, ActivityLabelInputStateJson, ActivityLabelInputStateJson, ActivityLabelInputStateJson]
+    activity_latest_content_at: _FieldDescriptor[ActivityLabelInput, ActivityLatestContentAt, ActivityLatestContentAt, ActivityLatestContentAt]
+    activity_object_kind: _FieldDescriptor[ActivityLabelInput, ActivityObjectKind, ActivityObjectKind, ActivityObjectKind]
+    activity_property: _FieldDescriptor[ActivityLabelInput, ActivityProperty, ActivityProperty, ActivityProperty]
+    activity_room_generation: _FieldDescriptor[ActivityLabelInput, ActivityRoomGeneration, ActivityRoomGeneration, ActivityRoomGeneration]
+    activity_target_id: _FieldDescriptor[ActivityLabelInput, ActivityTargetId, ActivityTargetId, ActivityTargetId]
+    activity_user_id: _FieldDescriptor[ActivityLabelInput, ActivityUserId, ActivityUserId, ActivityUserId]
+    def __init__(self, *, activity_capture_id: ActivityCaptureId, activity_expires_at: ActivityExpiresAt, activity_kb_id: ActivityKbId, activity_label_input_id: ActivityLabelInputId, activity_label_input_state_json: ActivityLabelInputStateJson, activity_latest_content_at: ActivityLatestContentAt, activity_object_kind: ActivityObjectKind, activity_property: ActivityProperty, activity_room_generation: ActivityRoomGeneration, activity_target_id: ActivityTargetId, activity_user_id: ActivityUserId) -> None:
+        ...
+
+class ActivityLabelInputRef(_Reference):
+    @property
+    def activity_label_input_id(self) -> ActivityLabelInputId: ...
+    def __init__(self, iid: str, *, activity_label_input_id: ActivityLabelInputId) -> None:
         ...
 
 class ActivityStream(_Entity):
@@ -193,6 +216,21 @@ class ActivityKbId(_Attribute):
     def value(self) -> str: ...
     def __init__(self, value: str) -> None: ...
 
+class ActivityLabelInputId(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
+class ActivityLabelInputStateJson(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
+class ActivityLabelSupportJson(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
 class ActivityLatestContentAt(_Attribute):
     @property
     def value(self) -> datetime: ...
@@ -203,10 +241,25 @@ class ActivityName(_Attribute):
     def value(self) -> str: ...
     def __init__(self, value: str) -> None: ...
 
+class ActivityObjectKind(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
+class ActivityProperty(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
+
 class ActivityRevision(_LongAttribute):
     @property
     def value(self) -> int: ...
     def __init__(self, value: int) -> None: ...
+
+class ActivityRoomGeneration(_Attribute):
+    @property
+    def value(self) -> str: ...
+    def __init__(self, value: str) -> None: ...
 
 class ActivityStatus(_Attribute):
     @property

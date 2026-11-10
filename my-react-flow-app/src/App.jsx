@@ -616,8 +616,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Geometry invalidates handles only on incident edges. Node/edge styles share
   // one distance map whose identity depends only on topology and the CCN id.
   const edges = useMemo(() => graphProjection.projectEdges(
-    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId,
-  ), [graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, topologyEdges]);
+    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId, editingEdgeId,
+  ), [editingEdgeId, graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, topologyEdges]);
 
   const measuredCcnIdRef = useRef(null);
   const pendingScaleIdsRef = useRef(new Set());

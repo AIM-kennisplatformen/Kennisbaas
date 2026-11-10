@@ -78,6 +78,10 @@ function installHandlers() {
     http.get('*/knowledgebases/music/changes', async ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
+      if (current.clockEntry && current.pending.length === 0) {
+        current.clockCounts.head += 1;
+        return HttpResponse.json(page([current.clockEntry]));
+      }
       const next = current.pending.shift();
       if (!next) throw new Error('The Changes reader made an unplanned history request');
       next.started.resolve();
@@ -93,6 +97,14 @@ function installHandlers() {
       const response = HttpResponse.json(next.body, { status: next.status });
       next.responded.resolve();
       return response;
+    }),
+    http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
+      if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
+      if (!current.clockEntry) return new HttpResponse(null, { status: 404 });
+      expect(new URL(request.url).searchParams.getAll('group_ids')).toEqual([current.clockEntry.group_id]);
+      current.clockCounts.known += 1;
+      current.clockRefreshed.resolve();
+      return HttpResponse.json({ kb_id: KB_ID, revision: 5, items: [current.clockEntry], missing_ids: [] });
     }),
   );
 }
@@ -286,5 +298,44 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     Then('the reader is loading rather than empty or unavailable', loading);
     When('the held response returns a different immutable knowledgebase identity', () => fixture.held.released.resolve());
     Then('the foreign response is rejected rather than displayed as history or an empty result', invalidHistory);
+  });
+  Scenario('Active renames do not refetch every second after the movement deadline', ({ Given, When, Then }) => {
+    Given('Music has an active concept rename last edited forty seconds ago', async () => {
+      const at = '2026-11-09T11:59:20Z';
+      const entry = movement(0);
+      const rename = { ...entry, category: 'rename', command_kind: 'set-field', status: 'active',
+        first_content_at: at, latest_content_at: at, summary: 'Renamed Miles Davis',
+        contributors: entry.contributors.map((actor) => ({ ...actor, first_content_at: at, latest_content_at: at })),
+        details: { changes: [{ ...entry.targets[0], property: 'label', before: 'Miles Davis', after: 'Miles Dewey Davis' }] },
+      };
+      await openFixture(page([rename]));
+      fixture.clockEntry = rename;
+      fixture.clockCounts = { head: 0, known: 0 };
+      fixture.clockRefreshed = Promise.withResolvers();
+      vi.useRealTimers();
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
+    });
+    When('I open the current Changes reader', openReader);
+    Then('the recorded rename is still active', async () => {
+      await expect.element(screen.getByRole('button', { name: 'Renamed Miles Davis', exact: true })).toBeVisible();
+      await expect.element(screen.getByText('Active', { exact: true })).toBeVisible();
+    });
+    When('one second passes without a content change', async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    Then('no premature history refresh has been requested', () => {
+      expect(fixture.clockCounts).toEqual({ head: 0, known: 0 });
+    });
+    When('the remaining reconciliation interval passes', async () => {
+      await vi.advanceTimersByTimeAsync(29_000);
+      await fixture.clockRefreshed.promise;
+    });
+    Then('one head and known-entry refresh preserve the active rename', async () => {
+      expect(fixture.clockCounts).toEqual({ head: 1, known: 1 });
+      await expect.element(screen.getByText('Active', { exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('button', { name: 'Renamed Miles Davis', exact: true })).toBeVisible();
+    });
   });
 });

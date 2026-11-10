@@ -62,7 +62,7 @@ export function createControlRequestHandler({
   documents, isReady, serviceToken, backendClient, verifyToken,
   acceptDocumentChanges, journalCoordinator,
   flushDeadlineMs = ROOM_STORE_SETTLE_TIMEOUT_MS, openRoom = null, evictRoom = null, roomRecords = null,
-  acquireMaintenance, releaseMaintenance, maintenanceOwnership,
+  acquireMaintenance, releaseMaintenance, maintenanceOwnership, isRoomLoading,
 }) {
   if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');
   if (typeof isReady !== 'function') throw new Error('isReady must be a function');
@@ -115,7 +115,7 @@ export function createControlRequestHandler({
       }
       try {
         const status = typeof backendClient.inspectStartup === 'function' ? await backendClient.inspectStartup(kbSlug) : null;
-        if (!Array.isArray(status?.supported_semantic_formats) || !status.supported_semantic_formats.includes(2)) {
+        if (!Array.isArray(status?.supported_semantic_formats) || !status.supported_semantic_formats.includes(3)) {
           writeJson(response, 409, { status: 'error', documentName, errorCode: RoomFailureReason.ACTIVITY_BACKEND_INCOMPATIBLE });
           return;
         }
@@ -131,6 +131,75 @@ export function createControlRequestHandler({
         writeJson(response, 503, { status: 'error', documentName,
           errorCode: error?.code === 'GRAPH_LOAD_FAILED' ? 'GRAPH_LOAD_FAILED' : 'STARTUP_STATUS_UNAVAILABLE' });
       }
+      return;
+    }
+
+    const retentionMatch = url.pathname.match(/^\/retention-barrier\/([^/]+)$/);
+    if (retentionMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      let documentName;
+      let slug;
+      let checkpoint;
+      try {
+        documentName = decodeURIComponent(retentionMatch[1]);
+        slug = getKnowledgebaseSlug(documentName);
+        checkpoint = await readJsonBody(request);
+        if (!checkpoint || typeof checkpoint !== 'object' || Array.isArray(checkpoint)
+          || Object.keys(checkpoint).some((key) => !['kb_id', 'data_epoch', 'applied_sequence'].includes(key))
+          || typeof checkpoint.kb_id !== 'string' || !checkpoint.kb_id.trim()
+          || typeof checkpoint.data_epoch !== 'string' || !checkpoint.data_epoch.trim()
+          || !Number.isSafeInteger(checkpoint.applied_sequence) || checkpoint.applied_sequence < 0) {
+          throw acceptanceError('INVALID_REQUEST');
+        }
+      } catch { writeJson(response, 400, { errorCode: 'INVALID_REQUEST' }); return; }
+      const document = documents.get(documentName);
+      const record = roomRecords?.get(documentName);
+      const generation = record?.generation;
+      const cutoff = new Date().toISOString();
+      const assertCurrent = () => {
+        if (!isReady() || typeof isRoomLoading !== 'function' || !roomRecords || isRoomLoading(documentName)
+          || documents.get(documentName) !== document || roomRecords.get(documentName) !== record
+          || record?.generation !== generation || record?.state === 'evicting') {
+          throw acceptanceError('STARTUP_STATUS_UNAVAILABLE');
+        }
+        if (maintenanceOwnership?.has(checkpoint.kb_id)
+          || [...(maintenanceOwnership?.values() ?? [])].some((owner) => owner.documentName === documentName)) {
+          throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+        }
+        if (Boolean(document) !== Boolean(record) || (document && (record.document !== document
+          || document.__graphLoadFailed || document.__graphLoadInvalid
+          || document.__journalCheckpoint?.kb_id !== checkpoint.kb_id
+          || document.__journalCheckpoint?.data_epoch !== checkpoint.data_epoch))) {
+          throw acceptanceError('CHECKPOINT_MISMATCH');
+        }
+      };
+      let protectedRecord = false;
+      try {
+        assertCurrent();
+        if (record) { record.protectedOperations += 1; protectedRecord = true; }
+        // Freeze a loaded room's prefix synchronously, before yielding. Cold
+        // rooms read only SQLite metadata; retention never hydrates a graph.
+        const acceptance = document ? acceptRevision({ documentName, document, assertCurrent }) : null;
+        const options = { allowMissing: true, slug };
+        const prefix = acceptance ? await acceptance
+          : await journalCoordinator.status(checkpoint.kb_id, checkpoint.data_epoch, options);
+        assertCurrent();
+        const sequence = prefix?.accepted_sequence ?? checkpoint.applied_sequence;
+        if (prefix && (prefix.kb_id !== checkpoint.kb_id || prefix.data_epoch !== checkpoint.data_epoch
+          || !Number.isSafeInteger(sequence) || sequence < checkpoint.applied_sequence)) {
+          throw acceptanceError('CHECKPOINT_MISMATCH');
+        }
+        if (prefix) {
+          await journalCoordinator.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, sequence, { timeoutMs: flushDeadlineMs });
+          const applied = await journalCoordinator.status(checkpoint.kb_id, checkpoint.data_epoch, options);
+          if (!applied || applied.kb_id !== checkpoint.kb_id || applied.data_epoch !== checkpoint.data_epoch
+            || applied.applied_sequence < sequence) throw acceptanceError('CHECKPOINT_MISMATCH');
+        }
+        assertCurrent();
+        writeJson(response, 200, { status: 'ok', kb_id: checkpoint.kb_id, data_epoch: checkpoint.data_epoch,
+          accepted_sequence: sequence, cutoff });
+      } catch (error) { operationFailure(response, error); }
+      finally { if (protectedRecord) record.protectedOperations -= 1; }
       return;
     }
 

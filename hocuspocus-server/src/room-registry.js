@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 export const GRAPH_RECORD_FORMAT = 2;
-export const ACTIVITY_CAPTURE_FORMAT = 1;
+export const ACTIVITY_CAPTURE_FORMAT = 2;
 
 const GENERATION_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const DEFAULT_IDLE_TTL_MS = 600_000;
@@ -505,6 +505,7 @@ export function createRoomRegistry({
 
   return {
     rooms,
+    isLoading: (documentName) => loadingRooms.has(documentName),
     finishLoading: (documentName) => loadingRooms.get(documentName)?.catch(() => undefined) ?? Promise.resolve(),
     openForStartup,
     authenticate,

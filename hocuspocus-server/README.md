@@ -181,13 +181,13 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `1` is separate from live graph format `2`. Startup
-advertises `activity_capture_format: 1`; browsers send `activityCaptureFormat=1`.
-Admission also checks the backend's support for durable semantic format `2`.
+Activity capture capability `2` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 2`; browsers send `activityCaptureFormat=2`.
+Admission also requires backend support for durable semantic format `3`.
 Missing or incompatible support blocks editing before synchronization. New
-semantic batches carry sparse graph/wiki content plus ordered attributed action
-inputs; legacy format-1 bytes, hashes and recovery remain unchanged. The SQLite
-journal schema remains version 2.
+semantic batches carry sparse graph/wiki content plus ordered attributed
+`inputs` with one monotonic `capture_ordinal`. Retained format-1/2 payload bytes,
+hashes and replay remain unchanged. The SQLite journal schema remains version 2.
 
 Guarded graph commands use one authenticated `changes-command` socket frame with
 `request_id`, `room_generation`, `command_id`, `command_kind`, `target_ids` and a
@@ -198,7 +198,18 @@ UUID are preserved. Compound graph effects can produce several action inputs
 sharing that execution UUID. A processed response is not durable acceptance.
 Raw wiki updates retain their Lexical binding origins.
 
-The browser keeps ordered raw predecessors and individual graph frames in a
+Live label inputs add a field-bound `label_input_id` to ordinary guarded commands.
+Authenticated `changes-label-input` frames start or commit that lifetime, or
+cancel it with the existing setter's restoration update and command UUID. The
+server derives actor, baseline and restoration result; clients supply none of
+those historical facts. The first effective edit makes its start durable.
+Restoration and cancellation are captured atomically. An accepted same-value
+attempt carries an empty update and creates no content action; a refused setter
+carries no update or command UUID and cannot retract accepted work. A completion
+reply confirms processing, not save. Metadata-only closure must still cross a
+new journal-acceptance boundary.
+
+The browser keeps ordered raw predecessors, graph frames and label lifecycle frames in a
 bounded document-owned queue. Same-account, same-generation provider replacement
 replays predecessors before dependent commands. Processed replies prune only
 covered predecessors; successful durable acceptance acknowledges only its
@@ -206,14 +217,23 @@ captured prefix, leaving newer input pending. Changing account or generation doe
 not upload the outgoing document's queue as another account's work. This does
 not promise recovery of unaccepted offline history after generation replacement.
 
+The service-only `POST /retention-barrier/kb-{slug}` drains a fixed accepted
+journal prefix and returns its identity, sequence and fixed cleanup cutoff.
+Loaded rooms freeze their pending input before waiting; unloaded rooms use only
+journal metadata, without hydrating graph content. The backend waits outside
+TypeDB locks, then verifies the same epoch and applied coverage before bounded
+input-support cleanup. An unavailable barrier defers that supporting-state
+expiry, not normal expired-feed hiding or recovery-payload retirement.
+
 Content, retained activity and the applied checkpoint commit together in TypeDB.
 Only successful projection publishes a content-free `changes-invalidated`
 signal; no retained rows are broadcast under cached socket authorization.
 Readers refetch through the currently authorized HTTP interface. Retained-feed
 expiry is backend-owned and independent of recovery-payload retirement. Follow
-[ADR-0004](../docs/adr/0004-retained-changes-projection.md) for the matched-image,
-schema-upgrade and human-review gates, including the separate pre-existing
-live-socket revocation release blocker.
+[ADR-0004](../docs/adr/0004-retained-changes-projection.md) and
+[ADR-0005](../docs/adr/0005-track-live-label-input-cancellation.md) for the
+matched-image, schema-upgrade and human-review gates, including the separate
+pre-existing live-socket revocation release blocker.
 
 
 ### Recovering interrupted maintenance

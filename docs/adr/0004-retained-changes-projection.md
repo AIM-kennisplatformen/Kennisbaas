@@ -22,6 +22,10 @@ Project content, grouped activity, capture-prefix deduplication and the applied 
 
 Retain activity groups and historical contributor snapshots in the knowledgebase database, separate from graph concepts and arrows. Keep content-order markers independent of room generations and journal epochs. Status-only updates do not advance content markers or extend expiry.
 
+Concept labels and both directional arrow-label fields reuse the same captured scalar values, projection transaction, retained entry schema and authorized feed. Successive saved edits by the same contributor to the same label field continue their group strictly before two minutes since its latest content edit, preserving its initial value and historical target. They do not create a separate label-history store or a duplicate wiki-title change.
+
+An effective label edit by another contributor completes only active rename groups for that same object and logical field. Contributor matching uses stable account IDs; the other arrow direction and unrelated properties do not interrupt a rename.
+
 A saved movement on another target completes the contributor's previous graph group. A definitive interruption removes a suppressed zero-net group's temporary details and contributor snapshots in the same projection transaction. Read-clock inactivity alone remains presentation metadata, not an irreversible grouping fence: an earlier captured qualifying action may still arrive late.
 
 Authorize each feed read against current account access and immutable knowledgebase identity. Live socket messages invalidate the feed without broadcasting retained rows; readers refetch through the authorized interface. Use bounded keyset pages without a total-result cutoff.

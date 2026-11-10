@@ -5,7 +5,7 @@ import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { formatTypeName } from '../utils/labelUtils';
-import { useEntityFieldMutation } from '../contexts/YjsContext';
+import { useEntityFieldMutation, useLabelInputMutations } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { useNodeMeasurementRefresh } from '../contexts/NodeMeasurementContext';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
@@ -55,6 +55,7 @@ export function CustomNode({ id, data, selected }) {
 
 const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const updateEntityField = useEntityFieldMutation();
+  const { startLabelInput, commitLabelInput, cancelLabelInput } = useLabelInputMutations();
   const { schema, getSubtitleAttributes } = useSchemaDiscovery();
   const requestMeasurement = useNodeMeasurementRefresh();
   const entity = useAtomValue(entityAtomFamily(String(id)));
@@ -68,6 +69,15 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const titleRef = useRef(null);
   // Store the title value at the moment editing started, for Escape revert
   const originalTitleRef = useRef('');
+  const labelInputRef = useRef(null);
+  const commitInputRef = useRef(commitLabelInput);
+  commitInputRef.current = commitLabelInput;
+
+  useEffect(() => () => {
+    const handle = labelInputRef.current;
+    labelInputRef.current = null;
+    if (handle) commitInputRef.current(handle);
+  }, [id]);
   const [isTruncated, setIsTruncated] = useState(false);
 
   const distance = data.distance ?? null;
@@ -124,12 +134,14 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   }, [entityTitle, isEditing]);
 
   const startEditing = useCallback(() => {
+    if (isEditing) return;
+    labelInputRef.current = startLabelInput({ objectKind: 'concept', objectId: String(id), property: 'label' });
     // Store current title for Escape revert
     originalTitleRef.current = entityTitle;
     setEditValue(entityTitle);
     editValueRef.current = entityTitle;
     setIsEditing(true);
-  }, [entityTitle]);
+  }, [entityTitle, id, isEditing, startLabelInput]);
 
   const exitEditMode = useCallback(() => {
     // If the user cleared the title, replace with placeholder
@@ -141,21 +153,28 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     }
     // Ensure the final value is persisted to Y.js before exiting.
     // This guards against the atom not having propagated the last keystroke yet.
-    updateEntityField(String(id), 'label', finalValue);
+    updateEntityField(String(id), 'label', finalValue, { labelInput: labelInputRef.current });
+    if (commitLabelInput(labelInputRef.current) === false) return false;
+    labelInputRef.current = null;
     setIsEditing(false);
-  }, [id, updateEntityField]);
+    return true;
+  }, [id, updateEntityField, commitLabelInput]);
 
   const revertEdit = useCallback(() => {
-    // Write the original value back to Y.js
-    updateEntityField(String(id), 'label', originalTitleRef.current);
+    const handle = labelInputRef.current;
+    if (cancelLabelInput(handle, () => (
+      updateEntityField(String(id), 'label', originalTitleRef.current, { labelInput: handle })
+    )) === false) return false;
+    labelInputRef.current = null;
     setEditValue(originalTitleRef.current);
     editValueRef.current = originalTitleRef.current;
     setIsEditing(false);
-  }, [id, updateEntityField]);
+    return true;
+  }, [id, updateEntityField, cancelLabelInput]);
 
   const handleChange = useCallback((e) => {
     const newValue = e.target.value;
-    if (updateEntityField(String(id), 'label', newValue) === false) return;
+    if (updateEntityField(String(id), 'label', newValue, { labelInput: labelInputRef.current }) === false) return;
     // Update local state immediately for instant input feedback
     setEditValue(newValue);
     editValueRef.current = newValue;

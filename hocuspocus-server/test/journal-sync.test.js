@@ -8,7 +8,7 @@ import { graphSchema, schemaBackend, entityRecord, edgeRecord } from './graph-fi
 
 const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch', applied_sequence: 0, applied_batch_id: null };
 const person = (id = 'one', values = {}) => ({ concept_uuid: id, type_name: 'person', label: 'Before', position_x: 1, position_y: 2, birth_year: 1950, ...values });
-const emptyChanges = { format_version: 2, concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [], actions: [] };
+const emptyChanges = { format_version: 3, concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [], inputs: [] };
 
 function createJournal({ graph = { concepts: [], arrows: [] }, accept } = {}) {
   const batches = [];
@@ -503,9 +503,9 @@ for (const failEarlier of [false, true]) {
 
     assert.equal(journal.batches.length, 3);
     const [a, b, c] = journal.batches;
-    assert.equal(a.format_version, 2);
-    assert.equal(b.format_version, 2);
-    assert.equal(c.format_version, 2);
+    assert.equal(a.format_version, 3);
+    assert.equal(b.format_version, 3);
+    assert.equal(c.format_version, 3);
     assert.deepEqual(a.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 34 }]);
     assert.deepEqual(b.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 34, label: 'Miles renamed' }]);
     assert.deepEqual(c.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
@@ -528,14 +528,14 @@ for (const failEarlier of [false, true]) {
       changes: [{ object_id: conceptId, object_kind: 'concept', label: 'Miles renamed', property: 'position',
         before: { x: 22, y: 34 }, after: { x: 37, y: 34 } }],
     };
-    assert.deepEqual(a.actions.map(describe), [expectedFirst]);
-    assert.deepEqual(b.actions.map(describe), [expectedFirst, expectedSecond]);
-    assert.deepEqual(c.actions.map(describe), [expectedThird]);
-    assert.deepEqual(a.actions[0], b.actions[0]);
-    assert.deepEqual(a.actions.map((action) => action.action_ordinal), [1]);
-    assert.deepEqual(b.actions.map((action) => action.action_ordinal), [1, 2]);
-    assert.deepEqual(c.actions.map((action) => action.action_ordinal), [3]);
-    const individual = [a.actions[0], b.actions[1], c.actions[0]];
+    assert.deepEqual(a.inputs.map(describe), [expectedFirst]);
+    assert.deepEqual(b.inputs.map(describe), [expectedFirst, expectedSecond]);
+    assert.deepEqual(c.inputs.map(describe), [expectedThird]);
+    assert.deepEqual(a.inputs[0], b.inputs[0]);
+    assert.deepEqual(a.inputs.map((action) => action.capture_ordinal), [1]);
+    assert.deepEqual(b.inputs.map((action) => action.capture_ordinal), [1, 2]);
+    assert.deepEqual(c.inputs.map((action) => action.capture_ordinal), [3]);
+    const individual = [a.inputs[0], b.inputs[1], c.inputs[0]];
     assert.equal(new Set(individual.map((action) => action.capture_id)).size, 1);
     assert.equal(new Set(individual.map((action) => action.action_id)).size, 3);
     assert.equal(new Set(individual.map((action) => action.command_id)).size, 3);
@@ -566,10 +566,10 @@ test('authenticated graph capture ignores technical replacements clears metadata
   document.transact(() => { assert.equal(replaceGraphType(entity, 'band', graphSchema), true); }, actor);
   const original = captureDocumentChanges(document).changes;
   assert.deepEqual(original.concepts, [{ concept_uuid: conceptId, type_name: 'band', birth_year: null }]);
-  assert.equal(original.actions.length, 1);
-  assert.equal(original.actions[0].actor.user_id, actorId);
-  assert.equal(original.actions[0].command_kind, 'set-field');
-  assert.deepEqual(original.actions[0].changes, [{
+  assert.equal(original.inputs.length, 1);
+  assert.equal(original.inputs[0].actor.user_id, actorId);
+  assert.equal(original.inputs[0].command_kind, 'set-field');
+  assert.deepEqual(original.inputs[0].changes, [{
     object_id: conceptId, object_kind: 'concept', label: 'Miles Davis', property: 'typed',
     before: { type_name: 'person', birth_year: 1950 }, after: { type_name: 'band' },
   }]);
@@ -601,10 +601,10 @@ test('authenticated graph capture ignores technical replacements clears metadata
   assert.equal(current.updated_at, '2026-11-08T12:00:00Z');
   const repeated = captureDocumentChanges(document).changes;
   assert.deepEqual(repeated.concepts, [{ concept_uuid: conceptId, type_name: 'band', birth_year: null }]);
-  assert.deepEqual(repeated.actions, original.actions);
-  assert.deepEqual(repeated.actions.map((action) => action.action_ordinal), [1]);
+  assert.deepEqual(repeated.inputs, original.inputs);
+  assert.deepEqual(repeated.inputs.map((action) => action.capture_ordinal), [1]);
   await accept();
-  assert.deepEqual(journal.batches[0].actions, original.actions);
+  assert.deepEqual(journal.batches[0].inputs, original.inputs);
 });
 
 
@@ -647,8 +647,8 @@ test('authenticated graph capture retains last historical deletion values after 
   assert.deepEqual(captured.wikis, []);
   assert.deepEqual(captured.deleted_concepts, [conceptId]);
   assert.deepEqual(captured.deleted_arrows, [edgeId]);
-  assert.deepEqual(captured.actions.map((action) => action.action_ordinal), [1, 2, 3, 4]);
-  const deletion = captured.actions[3];
+  assert.deepEqual(captured.inputs.map((action) => action.capture_ordinal), [1, 2, 3, 4]);
+  const deletion = captured.inputs[3];
   assert.equal(deletion.command_kind, 'delete');
   assert.equal(deletion.actor.user_id, actorId);
   assert.equal(deletion.actor.name, 'Alex Morgan');
@@ -665,11 +665,11 @@ test('authenticated graph capture retains last historical deletion values after 
       label_forward: 'performs with', label_backward: 'collaborates with', description: 'Shared performance.',
       flipped_direction: false, code: 'duet', tags: ['historic'] },
   });
-  const serialized = JSON.stringify(captured.actions);
+  const serialized = JSON.stringify(captured.inputs);
   assert.equal(serialized.includes('Sensitive current wiki'), false);
   for (const field of ['wiki_content', 'has_wiki', 'created_at', 'updated_at']) assert.equal(serialized.includes(`"${field}"`), false);
   await accept();
-  assert.deepEqual(journal.batches[0].actions, captured.actions);
+  assert.deepEqual(journal.batches[0].inputs, captured.inputs);
   assert.deepEqual(journal.batches[0].deleted_concepts, [conceptId]);
   assert.deepEqual(journal.batches[0].deleted_arrows, [edgeId]);
 });
@@ -687,8 +687,8 @@ test('authenticated capture records rendered initials as well-formed UTF-8 witho
   await accept();
   const batch = journal.batches[0];
   assert.deepEqual(batch.concepts, [{ concept_uuid: conceptId, position_x: 22, position_y: 25 }]);
-  const [action] = batch.actions;
-  assert.equal(batch.actions.length, 1);
+  const [action] = batch.inputs;
+  assert.equal(batch.inputs.length, 1);
   assert.equal(action.actor.user_id, actorId);
   assert.equal(action.actor.name, 'A😀lice');
   assert.equal(action.actor.avatar.initials, 'A�');

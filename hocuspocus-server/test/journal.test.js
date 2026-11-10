@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { createJournalCoordinator } from '../src/journal-coordinator.js';
+import { createRuntime } from '../src/runtime.js';
 import * as Y from 'yjs';
 import { Connection, Document, OutgoingMessage } from '@hocuspocus/server';
 import { createTypeDBSyncExtension, captureDocumentChanges } from '../src/extensions/typedb-sync.js';
@@ -307,6 +309,12 @@ test('version-one journals migrate without losing accepted values or immutable b
   assert.equal((await journal.recover('demand')).concepts[0].position_x, 42);
   assert.equal((await journal.accept('demand', checkpoint, { ...coordinate, batch_id: 'legacy' })).accepted_sequence, 1);
   assert.equal((await journal.status('kb-id', 'epoch-1')).retired_sequence, 0);
+  const inspected = new DatabaseSync(path, { readOnly: true });
+  try {
+    const row = inspected.prepare('SELECT payload,payload_hash FROM batches WHERE batch_id=?').get('legacy');
+    assert.equal(row.payload, payload);
+    assert.equal(row.payload_hash, createHash('sha256').update(payload).digest('hex'));
+  } finally { inspected.close(); }
 });
 
 test('caller-owned acquisition can be retried after restart without unfencing the stream', async (t) => {
@@ -442,7 +450,7 @@ test('real server sparse captures survive SQLite close and reopen with clears, t
 });
 
 
-test('captured action inputs survive real SQLite restart and reach the semantic format-two backend consumer', { timeout: 10_000 }, async (t) => {
+test('captured action inputs survive real SQLite restart and reach the semantic format-three backend consumer', { timeout: 10_000 }, async (t) => {
   const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
   const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
   let projectionAvailable = false;
@@ -456,7 +464,7 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
   const backendClient = {
     async fetchConceptTemplates() { return graphSchema; },
     async inspectStartup() {
-      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2] };
+      return { status: 'ok', has_graph_database: true, has_graph_data: true, supported_semantic_formats: [1, 2, 3] };
     },
     async fetchGraph() { return structuredClone(stored); },
     async applyDelta(_slug, batch) {
@@ -499,8 +507,8 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
   await connection.waitForPendingMessages();
   const captured = captureDocumentChanges(document).changes;
   assert.deepEqual(captured.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
-  assert.equal(captured.actions.length, 2);
-  assert.deepEqual(captured.actions.map((action) => ({
+  assert.equal(captured.inputs.length, 2);
+  assert.deepEqual(captured.inputs.map((action) => ({
     actor: action.actor.user_id, targets: action.target_ids, before: action.changes[0].before, after: action.changes[0].after,
   })), [
     { actor: actorId, targets: [conceptId], before: { x: 12, y: 34 }, after: { x: 22, y: 34 } },
@@ -516,23 +524,275 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
   projectionAvailable = true;
   const restarted = open();
   await restarted.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, 1);
-  assert.equal(receivedBatch.format_version, 2);
+  assert.equal(receivedBatch.format_version, 3);
   assert.equal(receivedBatch.kb_id, checkpoint.kb_id);
   assert.equal(receivedBatch.data_epoch, checkpoint.data_epoch);
   assert.equal(receivedBatch.sequence, 1);
   assert.equal(receivedBatch.batch_id, accepted.batch_id);
   assert.deepEqual(receivedBatch.concepts, [{ concept_uuid: conceptId, position_x: 37, position_y: 34 }]);
-  assert.deepEqual(receivedBatch.actions, captured.actions);
-  assert.equal(new Set(receivedBatch.actions.map((action) => action.action_id)).size, 2);
-  assert.equal(new Set(receivedBatch.actions.map((action) => action.command_id)).size, 2);
-  assert.deepEqual(receivedBatch.actions.map((action) => action.action_ordinal), [1, 2]);
-  assert.equal(receivedBatch.actions[0].actor.name, 'Hana de Vries');
-  assert.equal(receivedBatch.actions[0].actor.avatar.initials, 'Ha');
-  assert.equal(receivedBatch.actions[0].changes[0].label, 'Miles Davis');
+  assert.deepEqual(receivedBatch.inputs, captured.inputs);
+  assert.equal(new Set(receivedBatch.inputs.map((action) => action.action_id)).size, 2);
+  assert.equal(new Set(receivedBatch.inputs.map((action) => action.command_id)).size, 2);
+  assert.deepEqual(receivedBatch.inputs.map((action) => action.capture_ordinal), [1, 2]);
+  assert.equal(receivedBatch.inputs[0].actor.name, 'Hana de Vries');
+  assert.equal(receivedBatch.inputs[0].actor.avatar.initials, 'Ha');
+  assert.equal(receivedBatch.inputs[0].changes[0].label, 'Miles Davis');
   const recovered = await restarted.recover('music');
   assert.equal(recovered.accepted_sequence, 1);
   assert.deepEqual(recovered.concepts, [{ concept_uuid: conceptId, type_name: 'person', label: 'Miles Davis', description: 'Trumpeter.',
     position_x: 37, position_y: 34, birth_year: 1926, wiki_content: '# Jazz profile' }]);
   assert.equal(recovered.checkpoint.applied_sequence, 1);
   assert.equal(recovered.checkpoint.applied_batch_id, accepted.batch_id);
+});
+
+test('format-three lifecycle-only input survives SQLite restart and retires only after matched projection', { timeout: 10_000 }, async (t) => {
+  const unavailable = Promise.withResolvers();
+  let online = false;
+  let projected;
+  const stored = { concepts: [{ concept_uuid: 'a', label: 'Original', position_x: 1 }], arrows: [], checkpoint };
+  const { open, path } = await fixture(t, { backendClient: {
+    fetchGraph: async () => structuredClone(stored),
+    applyDelta: async (_slug, batch) => {
+      if (!online) { unavailable.resolve(); throw new Error('Projection is offline'); }
+      projected = structuredClone(batch);
+      stored.checkpoint = { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+        applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
+      return { checkpoint: stored.checkpoint };
+    },
+  } });
+  const changes = {
+    format_version: 3, batch_id: 'label-input-commit-only',
+    concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [],
+    inputs: [{ kind: 'label-input-commit', capture_id: '22f4481d-2494-4f17-aa5f-5b35fd4d6128', capture_ordinal: 3,
+      actor: { user_id: 'aa4a5c7f-afd0-460b-8edc-5489c1ac0128', name: 'Alice Vermeer',
+        avatar: { initials: 'Al', color: '#14B8A6' } }, occurred_at: '2026-11-09T12:00:00.000Z',
+      label_input_id: '5ba0385d-55c2-474b-8122-f392bffe0128', room_generation: 'A'.repeat(32),
+      object_id: 'a', object_kind: 'concept', property: 'label' }],
+  };
+  const first = open();
+  const receipt = await first.accept('demand', checkpoint, changes);
+  assert.equal(receipt.accepted_sequence, 1);
+  assert.equal(receipt.applied_sequence, 0);
+  await unavailable.promise;
+  await first.close();
+  const readPayload = () => {
+    const database = new DatabaseSync(path, { readOnly: true });
+    try { return database.prepare('SELECT payload,bytes,payload_hash FROM batches WHERE batch_id=?').get(changes.batch_id); }
+    finally { database.close(); }
+  };
+  const saved = readPayload();
+  const accepted = JSON.parse(saved.payload);
+  assert.equal(accepted.format_version, 3);
+  assert.equal(Object.hasOwn(accepted, 'actions'), false);
+  assert.deepEqual(accepted.inputs, changes.inputs);
+  assert.equal(saved.bytes, Buffer.byteLength(saved.payload));
+  assert.equal(saved.payload_hash, createHash('sha256').update(saved.payload).digest('hex'));
+  const restarted = open();
+  const recovered = await restarted.recover('demand');
+  assert.deepEqual(recovered.concepts, stored.concepts);
+  assert.equal(recovered.accepted_sequence, 1);
+  assert.equal(recovered.checkpoint.applied_sequence, 0);
+  assert.deepEqual(readPayload(), saved);
+  const retry = await restarted.accept('demand', checkpoint, changes);
+  assert.equal(retry.accepted_sequence, 1);
+  assert.equal(retry.batch_id, receipt.batch_id);
+  assert.deepEqual(readPayload(), saved);
+  online = true;
+  await restarted.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, 1);
+  assert.deepEqual(projected, accepted);
+  const retired = readPayload();
+  assert.equal(retired.payload, '');
+  assert.equal(retired.bytes, 0);
+  assert.equal(retired.payload_hash, saved.payload_hash);
+  assert.equal((await restarted.status(checkpoint.kb_id, checkpoint.data_epoch)).retired_sequence, 1);
+});
+
+test('accepted format-two payload bytes and hashes remain immutable under the format-three reader', async (t) => {
+  const { open, path } = await fixture(t);
+  const legacy = new DatabaseSync(path);
+  legacy.exec(`
+    CREATE TABLE journal_meta (version INTEGER NOT NULL);
+    INSERT INTO journal_meta VALUES (2);
+    CREATE TABLE streams (kb_id TEXT, data_epoch TEXT, slug TEXT, accepted_sequence INTEGER,
+      applied_sequence INTEGER, accepted_at TEXT, retired_sequence INTEGER, PRIMARY KEY (kb_id,data_epoch));
+    CREATE TABLE batches (kb_id TEXT, data_epoch TEXT, sequence INTEGER, batch_id TEXT UNIQUE,
+      payload TEXT, bytes INTEGER, accepted_at TEXT, payload_hash TEXT, PRIMARY KEY (kb_id,data_epoch,sequence));
+  `);
+  const payload = JSON.stringify({ format_version: 2, kb_id: 'kb-id', data_epoch: 'epoch-1', batch_id: 'legacy-format-two',
+    concepts: [{ concept_uuid: 'a', position_x: 42 }], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [],
+    actions: [], sequence: 1 });
+  const hash = createHash('sha256').update(payload).digest('hex');
+  legacy.prepare('INSERT INTO streams VALUES (?,?,?,?,?,?,?)')
+    .run('kb-id', 'epoch-1', 'demand', 1, 0, '2026-11-09T12:00:00Z', 0);
+  legacy.prepare('INSERT INTO batches VALUES (?,?,?,?,?,?,?,?)')
+    .run('kb-id', 'epoch-1', 1, 'legacy-format-two', payload, Buffer.byteLength(payload), '2026-11-09T12:00:00Z', hash);
+  legacy.close();
+  const journal = open();
+  const recovered = await journal.recover('demand');
+  assert.deepEqual(recovered.concepts, [{ concept_uuid: 'a', label: 'Original', position_x: 42 }]);
+  assert.equal(recovered.accepted_sequence, 1);
+  const retry = await journal.accept('demand', checkpoint, {
+    ...coordinate, format_version: 2, batch_id: 'legacy-format-two', actions: [],
+  });
+  assert.equal(retry.accepted_sequence, 1);
+  assert.equal(retry.batch_id, 'legacy-format-two');
+  await journal.close();
+  const inspected = new DatabaseSync(path, { readOnly: true });
+  try {
+    const row = inspected.prepare('SELECT payload,bytes,payload_hash FROM batches WHERE batch_id=?').get('legacy-format-two');
+    assert.equal(row.payload, payload);
+    assert.equal(row.bytes, Buffer.byteLength(payload));
+    assert.equal(row.payload_hash, hash);
+    assert.equal(inspected.prepare('SELECT version FROM journal_meta').get().version, 2);
+  } finally { inspected.close(); }
+});
+
+for (const variant of [
+  { name: 'legacy-one inputs', metadata: { format_version: 1, inputs: [] } },
+  { name: 'legacy-two inputs', metadata: { format_version: 2, actions: [], inputs: [] } },
+  { name: 'format-three actions', metadata: { format_version: 3, actions: [], inputs: [] } },
+  { name: 'format-three missing inputs', metadata: { format_version: 3 } },
+  { name: 'format-three non-array inputs', metadata: { format_version: 3, inputs: {} } },
+]) {
+  test(`invalid semantic metadata ${variant.name} cannot acknowledge or change content`, async (t) => {
+    const { open } = await fixture(t);
+    const journal = open();
+    await journal.accept('demand', checkpoint, { ...coordinate, batch_id: 'valid-baseline' });
+    const before = await journal.status(checkpoint.kb_id, checkpoint.data_epoch);
+    await assert.rejects(journal.accept('demand', checkpoint, {
+      ...coordinate, concepts: [{ concept_uuid: 'a', position_x: 99 }],
+      batch_id: 'invalid-metadata', ...variant.metadata,
+    }));
+    assert.deepEqual(await journal.status(checkpoint.kb_id, checkpoint.data_epoch), before);
+    assert.deepEqual((await journal.recover('demand')).concepts,
+      [{ concept_uuid: 'a', label: 'Original', position_x: 42 }]);
+  });
+}
+
+test('retention barrier drains a fixed accepted prefix without loading an unloaded graph', { timeout: 10_000 }, async (t) => {
+  const cutoff = '2026-11-08T12:00:00.000Z';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(cutoff) });
+  const firstProjection = Promise.withResolvers();
+  const laterProjection = Promise.withResolvers();
+  const statusRead = Promise.withResolvers();
+  t.after(() => { firstProjection.resolve(); laterProjection.resolve(); });
+  let graphFetches = 0;
+  const backendClient = {
+    async fetchGraph() { graphFetches += 1; throw new Error('Retention must not fetch graph content'); },
+    async applyDelta(_slug, batch) {
+      await (batch.sequence === 1 ? firstProjection.promise : laterProjection.promise);
+      return { checkpoint: { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+        applied_sequence: batch.sequence, applied_batch_id: batch.batch_id } };
+    },
+  };
+  const { open } = await fixture(t, { backendClient });
+  const journal = open();
+  await journal.accept('demand', checkpoint, { ...coordinate, batch_id: 'retention-prefix' });
+  let control;
+  const runtime = createRuntime({
+    backendClient, journalCoordinator: { ...journal,
+      async status(...args) { const value = await journal.status(...args); statusRead.resolve(value); return value; },
+    },
+    roomIdleMaxWarmDocuments: 2, serviceToken: 'service-token',
+    verifyToken: async () => { throw new Error('Retention is not a KB-entry operation'); },
+    httpServerFactory: (handler) => { control = handler; return { listening: false }; },
+  });
+  t.after(() => runtime.close());
+  runtime.setReady();
+  const request = async (token) => {
+    let status;
+    let body;
+    const payload = Buffer.from(JSON.stringify({ kb_id: checkpoint.kb_id,
+      data_epoch: checkpoint.data_epoch, applied_sequence: 0 }));
+    await control({ url: '/retention-barrier/kb-demand', method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      async *[Symbol.asyncIterator]() { yield payload; },
+    }, { writeHead(value) { status = value; }, end(value) { body = JSON.parse(value); } });
+    return { status, body };
+  };
+  assert.equal((await request('kb-token')).status, 401);
+  let settled = false;
+  const barrier = request('service-token').then((value) => { settled = true; return value; });
+  const prefix = await Promise.race([statusRead.promise, barrier.then((value) => {
+    assert.fail(`Retention returned HTTP ${value.status} before draining the pending prefix`);
+  })]);
+  assert.equal(prefix.accepted_sequence, 1);
+  assert.equal(settled, false);
+  t.mock.timers.setTime(Date.parse(cutoff) + 1_000);
+  const later = await journal.accept('demand', checkpoint, {
+    ...coordinate, concepts: [{ concept_uuid: 'a', position_x: 99 }], batch_id: 'after-retention-cutoff',
+  });
+  assert.equal(later.accepted_sequence, 2);
+  firstProjection.resolve();
+  const result = await barrier;
+  assert.equal(result.status, 200);
+  assert.equal(result.body.status, 'ok');
+  assert.equal(result.body.kb_id, checkpoint.kb_id);
+  assert.equal(result.body.data_epoch, checkpoint.data_epoch);
+  assert.equal(result.body.accepted_sequence, 1);
+  assert.equal(result.body.cutoff, cutoff);
+  assert.equal((await journal.status(checkpoint.kb_id, checkpoint.data_epoch)).applied_sequence, 1);
+  assert.equal(graphFetches, 0);
+  assert.equal(runtime.server.hocuspocus.documents.size, 0);
+});
+
+test('retention barrier accepts a fully seeded warm room whose initial graph was missing', { timeout: 10_000 }, async (t) => {
+  let runtime;
+  t.after(() => runtime?.close());
+  let graphFetches = 0;
+  const projected = [];
+  const backendClient = {
+    async inspectStartup() { return { has_graph_database: true, has_graph_data: false, supported_semantic_formats: [1, 2, 3] }; },
+    async fetchConceptTemplates() { return { ...graphSchema, schema_name: 'music' }; },
+    async fetchGraph() { graphFetches += 1; return { concepts: [], arrows: [], wikis: [], checkpoint }; },
+    async applyDelta(_slug, batch) {
+      projected.push(batch);
+      return { checkpoint: { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+        applied_sequence: batch.sequence, applied_batch_id: batch.batch_id } };
+    },
+  };
+  const { open } = await fixture(t, { backendClient });
+  const journal = open();
+  let control;
+  runtime = createRuntime({
+    backendClient, journalCoordinator: journal, serviceToken: 'service-token',
+    roomIdleMaxWarmDocuments: 2,
+    seedDataBySchema: new Map([['music', { entities: [{ concept_uuid: 'a', type_name: 'person',
+      label: 'Seeded current concept', description: '', position_x: 1, position_y: 2 }], edges: [], wikis: [] }]]),
+    verifyToken: async () => ({ user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', kb_id: checkpoint.kb_id,
+      username: 'Alice', kb_slug: 'demand', schema_name: 'music', team_id: 'team', is_admin_context: false }),
+    httpServerFactory: (handler) => { control = handler; return { listening: false }; },
+  });
+  runtime.setReady();
+  const request = async (url, method, value, token = 'service-token') => {
+    let status;
+    let body;
+    await control({ url, method, headers: { authorization: `Bearer ${token}` },
+      async *[Symbol.asyncIterator]() { if (value) yield Buffer.from(JSON.stringify(value)); },
+    }, { writeHead(code) { status = code; }, end(value) { body = JSON.parse(value); } });
+    return { status, body };
+  };
+  const startup = await request('/startup-status/kb-demand', 'GET', null, 'kb-token');
+  assert.equal(startup.status, 200);
+  assert.equal(startup.body.loadState, 'missing');
+  const document = runtime.server.hocuspocus.documents.get('kb-demand');
+  assert.equal(readGraphRecord(document.getMap('entities').get('a')).label, 'Seeded current concept');
+  const accepted = await journal.status(checkpoint.kb_id, checkpoint.data_epoch);
+  await journal.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, accepted.accepted_sequence);
+  const payload = { kb_id: checkpoint.kb_id, data_epoch: checkpoint.data_epoch,
+    applied_sequence: accepted.accepted_sequence };
+  const result = await request('/retention-barrier/kb-demand', 'POST', payload);
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.accepted_sequence, accepted.accepted_sequence);
+  assert.equal((await journal.status(checkpoint.kb_id, checkpoint.data_epoch)).applied_sequence, accepted.accepted_sequence);
+  assert.equal(graphFetches, 1);
+  assert.equal(projected[0].concepts[0].label, 'Seeded current concept');
+  assert.equal(runtime.server.hocuspocus.documents.get('kb-demand'), document);
+  const foreign = await request('/retention-barrier/kb-demand', 'POST', { ...payload, data_epoch: 'foreign-epoch' });
+  assert.equal(foreign.body.errorCode, 'CHECKPOINT_MISMATCH');
+  document.__graphLoadInvalid = true;
+  try {
+    const invalid = await request('/retention-barrier/kb-demand', 'POST', payload);
+    assert.equal(invalid.body.errorCode, 'CHECKPOINT_MISMATCH');
+  } finally { document.__graphLoadInvalid = false; }
 });

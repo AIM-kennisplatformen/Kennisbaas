@@ -129,7 +129,7 @@ export function SharedDrawer({ onSelectNode }) {
               {activeTab === 'todo' ? `${count} node${count !== 1 ? 's' : ''} need${count === 1 ? 's' : ''} attention` : 'Activity from the last 90 days'}
             </p>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className={cn('min-h-0 flex-1 overflow-y-auto', activeTab === 'changes' && 'pr-8')}>
             {activeTab === 'todo' ? unfinishedNodes.map(({ entity, issues }) => (
               <TodoItem key={entity.concept_uuid} entity={entity} issues={issues} schema={schema} onClick={selectTodo} />
             )) : canRead ? (

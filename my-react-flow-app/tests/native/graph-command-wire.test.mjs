@@ -60,7 +60,7 @@ async function fixture(t) {
   await page.route('**/startup-status/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization', 'access-control-allow-methods': 'GET, OPTIONS' },
-    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 1 }),
+    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 2 }),
   }));
   await page.goto(`http://127.0.0.1:${http.address().port}/__command-wire-test.html`);
   await Promise.race([
@@ -398,4 +398,198 @@ test('guarded command causal replay preserves wiki predecessors and separate gra
 
 test('guarded command causal credential renewal preserves wiki predecessors before separate graph effects', { timeout: 30_000 }, async (t) => {
   await assertCausalReplay(t, true);
+});
+
+test('label input wire keeps metadata-only commit unconfirmed until processing and acceptance', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  await page.evaluate(() => window.commandWire.allowAcceptance(true));
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Live label draft')), true);
+  let snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const [start] = snapshot.frames.filter((entry) => entry.kind === 'label-input');
+  assert.equal(start.payload.operation, 'start');
+  assert.equal(start.payload.room_generation, generation);
+  assert.equal(start.payload.object_kind, 'concept');
+  assert.equal(start.payload.object_id, firstId);
+  assert.equal(start.payload.property, 'label');
+  assert.equal(Object.hasOwn(start.payload, 'actor'), false);
+  assert.equal(Object.hasOwn(start.payload, 'before'), false);
+  const commands = commandFrames(snapshot);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].payload.command_kind, 'set-field');
+  assert.equal(commands[0].payload.label_input_id, start.payload.label_input_id);
+  assert.notEqual(commands[0].payload.command_id, start.payload.label_input_id);
+  assert.deepEqual(commands[0].payload.target_ids, [firstId]);
+  assert.equal(snapshot.local.label, 'Live label draft');
+  assert.equal(snapshot.first.label, 'Live label draft');
+  assert.deepEqual(snapshot.origins, [true]);
+  await page.evaluate(() => { window.commandWire.askToSave(); });
+  await page.evaluate(() => window.commandWire.processed());
+  await page.waitForFunction(() => window.commandWire.snapshot().confirmSettled
+    && window.commandWire.snapshot().persistence === 'accepted');
+  snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const acceptedRequests = snapshot.frames.filter((entry) => entry.kind === 'accept').length;
+  const origins = snapshot.origins;
+  await page.evaluate(() => window.commandWire.allowAcceptance(false));
+  assert.equal(await page.evaluate(() => window.commandWire.commitLabelInput()), true);
+  await page.waitForFunction(() => window.commandWire.snapshot().persistence === 'unconfirmed', null, { timeout: 5_000 });
+  snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const lifecycle = snapshot.frames.filter((entry) => entry.kind === 'label-input');
+  assert.deepEqual(lifecycle.map((entry) => entry.payload.operation), ['start', 'commit']);
+  assert.equal(lifecycle[1].payload.label_input_id, start.payload.label_input_id);
+  assert.equal(Object.hasOwn(lifecycle[1].payload, 'update'), false);
+  assert.equal(Object.hasOwn(lifecycle[1].payload, 'command_id'), false);
+  assert.deepEqual(snapshot.origins, origins);
+  assert.equal(snapshot.first.label, 'Live label draft');
+  assert.equal(snapshot.local.label, 'Live label draft');
+  await page.evaluate(() => { window.commandWire.askToSave(); });
+  snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(snapshot.confirmSettled, false);
+  assert.equal(snapshot.frames.filter((entry) => entry.kind === 'accept').length, acceptedRequests);
+  await page.evaluate(() => window.commandWire.processed());
+  await page.waitForFunction((count) => window.commandWire.snapshot().frames.filter((entry) => entry.kind === 'accept').length > count,
+    acceptedRequests);
+  snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(snapshot.confirmSettled, false);
+  assert.notEqual(snapshot.persistence, 'accepted');
+  assert.deepEqual(snapshot.origins, origins);
+  assert.equal(snapshot.first.label, 'Live label draft');
+  assert.deepEqual(pageErrors, []);
+});
+
+test('label input cancel wire carries one actual restoration without losing its original binding', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Temporary label')), true);
+  const before = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(before.first.label, 'Temporary label');
+  assert.equal(await page.evaluate(() => window.commandWire.cancelLabelInput()), true);
+  const snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const lifecycle = snapshot.frames.filter((entry) => entry.kind === 'label-input');
+  assert.deepEqual(lifecycle.map((entry) => entry.payload.operation), ['start', 'cancel']);
+  const cancel = lifecycle[1].payload;
+  assert.equal(cancel.label_input_id, lifecycle[0].payload.label_input_id);
+  assert.equal(cancel.room_generation, generation);
+  assert.equal(typeof cancel.update, 'string');
+  assert.equal(typeof cancel.command_id, 'string');
+  assert.notEqual(cancel.command_id, commandFrames(before)[0].payload.command_id);
+  assert.equal(Object.hasOwn(cancel, 'restoration'), false);
+  assert.equal(Object.hasOwn(cancel, 'before'), false);
+  assert.equal(commandFrames(snapshot).length, 1);
+  assert.deepEqual(snapshot.origins, [...before.origins, true]);
+  const rawUpdates = (value) => value.frames.filter((entry) => entry.kind === 'sync' && entry.subtype === sync.messageYjsUpdate).length;
+  assert.equal(rawUpdates(snapshot), rawUpdates(before));
+  assert.deepEqual(snapshot.local, { ...before.local, label: 'Miles Davis' });
+  assert.deepEqual(snapshot.first, { ...before.first, label: 'Miles Davis' });
+  assert.deepEqual(snapshot.second, before.second);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Rejected after closing')), false);
+  assert.deepEqual((await page.evaluate(() => window.commandWire.snapshot())).local, snapshot.local);
+  assert.deepEqual(pageErrors, []);
+});
+
+test('label input cancel wire represents an accepted same-value setter without a fake content mutation', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Temporary label')), true);
+  assert.equal(await page.evaluate(() => window.commandWire.returnLabelWithoutInput()), true);
+  const before = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(before.first.label, 'Miles Davis');
+  assert.equal(await page.evaluate(() => window.commandWire.cancelLabelInput()), true);
+  const snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const cancel = snapshot.frames.filter((entry) => entry.kind === 'label-input').at(-1).payload;
+  assert.equal(cancel.operation, 'cancel');
+  assert.equal(typeof cancel.command_id, 'string');
+  const decoded = Y.decodeUpdate(Buffer.from(cancel.update, 'base64'));
+  assert.deepEqual(decoded.structs, []);
+  assert.equal(decoded.ds.clients.size, 0);
+  assert.deepEqual(snapshot.origins, before.origins);
+  assert.deepEqual(snapshot.local, before.local);
+  assert.deepEqual(snapshot.first, before.first);
+  assert.equal(commandFrames(snapshot).length, commandFrames(before).length);
+  assert.deepEqual(pageErrors, []);
+});
+
+test('label input cancel wire preserves a refused setter and does not recreate a deleted target', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Temporary label')), true);
+  await page.evaluate(() => window.commandWire.deleteRemoteLabelTarget());
+  await page.waitForFunction(() => window.commandWire.snapshot().local === null);
+  const before = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(before.first, null);
+  assert.equal(await page.evaluate(() => window.commandWire.cancelLabelInput()), true);
+  const snapshot = await page.evaluate(() => window.commandWire.snapshot());
+  const cancel = snapshot.frames.filter((entry) => entry.kind === 'label-input').at(-1).payload;
+  assert.equal(cancel.operation, 'cancel');
+  assert.equal(Object.hasOwn(cancel, 'update'), false);
+  assert.equal(Object.hasOwn(cancel, 'command_id'), false);
+  assert.deepEqual(snapshot.origins, before.origins);
+  assert.equal(snapshot.local, null);
+  assert.equal(snapshot.first, null);
+  assert.deepEqual(snapshot.second, before.second);
+  assert.equal(commandFrames(snapshot).length, commandFrames(before).length);
+  assert.deepEqual(pageErrors, []);
+});
+
+test('label input ownership preserves the same input and executions across same-account credential renewal', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  await page.evaluate(() => window.commandWire.dropUpdates(true));
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Renewed account draft')), true);
+  const outgoing = await page.evaluate(() => window.commandWire.snapshot());
+  const originalStart = outgoing.frames.find((entry) => entry.kind === 'label-input').payload;
+  const originalCommand = commandFrames(outgoing)[0].payload;
+  assert.equal(outgoing.first.label, 'Miles Davis');
+  await page.evaluate(() => {
+    window.commandWire.dropUpdates(false);
+    window.commandWire.replaceCredential('same-account');
+  });
+  await page.waitForFunction(() => window.commandWire.credentialReplaced());
+  let renewed = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(renewed.sameDocument, true);
+  assert.equal(renewed.first.label, 'Renewed account draft');
+  assert.equal(renewed.local.label, 'Renewed account draft');
+  const replayedStart = renewed.frames.find((entry) => entry.socket === renewed.socket && entry.kind === 'label-input').payload;
+  assert.deepEqual(replayedStart, originalStart);
+  assert.deepEqual(commandFrames(renewed)[0].payload, originalCommand);
+  assert.equal(await page.evaluate(() => window.commandWire.commitLabelInput()), true);
+  renewed = await page.evaluate(() => window.commandWire.snapshot());
+  const commits = renewed.frames.filter((entry) => entry.socket === renewed.socket && entry.kind === 'label-input'
+    && entry.payload.operation === 'commit');
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].payload.label_input_id, originalStart.label_input_id);
+  assert.equal(renewed.first.label, 'Renewed account draft');
+  assert.equal(renewed.local.label, 'Renewed account draft');
+  assert.deepEqual(pageErrors, []);
+});
+
+test('label input ownership refuses wrong fields and cannot mutate or upload its outgoing scope as another account', { timeout: 30_000 }, async (t) => {
+  const { page, pageErrors } = await fixture(t);
+  await page.evaluate(() => window.commandWire.dropUpdates(true));
+  assert.equal(await page.evaluate(() => window.commandWire.startLabelInput()), true);
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Outgoing input draft')), true);
+  const outgoing = await page.evaluate(() => window.commandWire.snapshot());
+  assert.deepEqual(await page.evaluate(() => window.commandWire.wrongLabelInputWrites()), { property: false, target: false });
+  const guarded = await page.evaluate(() => window.commandWire.snapshot());
+  assert.deepEqual(guarded.local, outgoing.local);
+  assert.deepEqual(guarded.second, outgoing.second);
+  assert.deepEqual(guarded.frames, outgoing.frames);
+  await page.evaluate(() => {
+    window.commandWire.dropUpdates(false);
+    window.commandWire.replaceCredential('different-account');
+  });
+  await page.waitForFunction(() => window.commandWire.credentialReplaced());
+  let current = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(current.sameDocument, false);
+  assert.equal(current.outgoing.label, 'Outgoing input draft');
+  assert.equal(current.first.label, 'Miles Davis');
+  assert.equal(current.local.label, 'Miles Davis');
+  assert.equal(await page.evaluate(() => window.commandWire.updateLabelInput('Wrong account write')), false);
+  assert.equal(await page.evaluate(() => window.commandWire.commitLabelInput()), false);
+  current = await page.evaluate(() => window.commandWire.snapshot());
+  assert.equal(current.local.label, 'Miles Davis');
+  assert.equal(current.first.label, 'Miles Davis');
+  assert.deepEqual(commandFrames(current), []);
+  assert.deepEqual(current.frames.filter((entry) => entry.socket === current.socket && entry.kind === 'label-input'), []);
+  assert.deepEqual(pageErrors, []);
 });

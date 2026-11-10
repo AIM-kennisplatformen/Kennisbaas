@@ -20,8 +20,11 @@ const ALICE_ID = '1f50f919-6ef8-4673-b20e-21b92e311271';
 const BOB_ID = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
 const MILES_ID = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
 const NINA_ID = '8e7b41f6-20e6-4053-8655-f9fe96b21270';
+const ARROW_ID = '01960000-0000-7000-8000-000000000002';
 const CONTENT_AT = '2026-11-08T12:00:00Z';
 const LATEST_CONTENT_AT = '2026-11-08T12:00:20Z';
+const LONG_OLD_LABEL = `Miles Davis — ${'a detailed historical artist name '.repeat(8).trim()}`;
+const LONG_NEW_LABEL = `Miles Dewey Davis — ${'an updated artist and collaboration name '.repeat(8).trim()}`;
 const retainedFeed = {
   kb_id: KB_ID,
   revision: 7,
@@ -53,6 +56,35 @@ function groupedMovement(values) {
     contributors: original.contributors.map((contributor) => ({ ...contributor, latest_content_at: LATEST_CONTENT_AT })),
     details: { changes: [{ ...original.details.changes[0], ...values }] },
   }] };
+}
+
+function conceptRenameFeed(before, after) {
+  return { ...retainedFeed, items: [{
+    ...retainedFeed.items[0], category: 'rename', command_kind: 'set-field',
+    targets: [{ object_id: MILES_ID, object_kind: 'concept', label: before }],
+    summary: `Renamed ${before}`,
+    details: { changes: [{
+      object_id: MILES_ID, object_kind: 'concept', label: before, property: 'label', before, after,
+    }] },
+  }] };
+}
+
+function arrowRenameFeed(property, before, after) {
+  const feed = conceptRenameFeed(before, after);
+  const original = feed.items[0];
+  return { ...feed, items: [{
+    ...original,
+    targets: [{ object_id: ARROW_ID, object_kind: 'arrow', label: before }],
+    details: { changes: [{ ...original.details.changes[0], object_id: ARROW_ID, object_kind: 'arrow', property }] },
+  }] };
+}
+
+async function readableArrowRename(direction) {
+  const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+  await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(row).toHaveTextContent(new RegExp(direction, 'i'));
+  await expect.element(row).toHaveTextContent('works with');
+  await expect.element(row.getByText('collaborates with', { exact: false })).toBeVisible();
 }
 let screen;
 let onSelectNode;
@@ -276,5 +308,87 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     })));
     When('I open Changes', () => changesHandle().click());
     Then('the concise movement amounts still convey the small nonzero result', () => conciseMovement(0.00013618307692307695, 0.0000933826813186813, 9));
+  });
+
+  Scenario('Short concept rename', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained short concept rename", () => openWorkspace(false, conceptRenameFeed('Miles Davis', 'Miles Dewey Davis')));
+    When('I open Changes', () => changesHandle().click());
+    Then('the saved old and new labels are readable without expanding', async () => {
+      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
+      await expect.element(row).toHaveTextContent('Miles Davis');
+      await expect.element(row.getByText('Miles Dewey Davis', { exact: false })).toBeVisible();
+      await expect.element(row.getByRole('img', { name: 'Alice Vermeer', exact: true })).toBeVisible();
+      await expect.element(row).not.toHaveTextContent('Miles Davis — current title');
+    });
+  });
+
+  Scenario('Long concept rename', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained long concept rename", () => openWorkspace(false, conceptRenameFeed(LONG_OLD_LABEL, LONG_NEW_LABEL)));
+    When('I open Changes', () => changesHandle().click());
+    Then('long labels are summarized while the row is collapsed', async () => {
+      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
+      await expect.element(row).not.toHaveTextContent(LONG_OLD_LABEL);
+      await expect.element(row).not.toHaveTextContent(LONG_NEW_LABEL);
+      await expect.element(row).toHaveTextContent(/renam/i);
+    });
+    When('I expand the retained label change', () => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').getByRole('button', { expanded: false }).click());
+    Then('both full label values appear beneath the row without a modal', async () => {
+      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+      await expect.element(row.getByRole('button', { expanded: true })).toHaveAttribute('aria-expanded', 'true');
+      const before = row.getByText(LONG_OLD_LABEL, { exact: true }).elements()[0];
+      const after = row.getByText(LONG_NEW_LABEL, { exact: true });
+      await expect.element(before).toBeVisible();
+      await expect.element(after).toBeVisible();
+      expect(before.textContent).toBe(LONG_OLD_LABEL);
+      expect(after.element().textContent).toBe(LONG_NEW_LABEL);
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Forward arrow rename', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained forward arrow rename", () => openWorkspace(false, arrowRenameFeed('label_forward', 'works with', 'collaborates with')));
+    When('I open Changes', () => changesHandle().click());
+    Then('the forward label field and saved values are readable', () => readableArrowRename('forward'));
+  });
+
+  Scenario('Backward arrow rename', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained backward arrow rename", () => openWorkspace(false, arrowRenameFeed('label_backward', 'works with', 'collaborates with')));
+    When('I open Changes', () => changesHandle().click());
+    Then('the backward label field and saved values are readable', () => readableArrowRename('backward'));
+  });
+
+  Scenario('Cleared backward label', ({ Given, When, Then }) => {
+    Given("Bob has Alice's retained cleared backward label", () => openWorkspace(false, arrowRenameFeed('label_backward', 'works with', '')));
+    When('I open Changes', () => changesHandle().click());
+    Then('the cleared label is explicit without expanding', async () => {
+      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
+      await expect.element(row).toHaveTextContent(/backward/i);
+      await expect.element(row).toHaveTextContent('works with');
+      await expect.element(row).toHaveTextContent(/\b(?:empty|cleared|no label)\b/i);
+    });
+  });
+  Scenario('Retained labels remain clear of the drawer handles', ({ Given, When, Then }) => {
+    const clearOfHandles = async () => {
+      const history = screen.getByRole('list', { name: 'Retained changes', exact: true });
+      await expect.element(history).toBeVisible();
+      await expect.poll(() => {
+        const right = history.element().getBoundingClientRect().right;
+        const left = Math.min(todoHandle().element().getBoundingClientRect().left, changesHandle().element().getBoundingClientRect().left);
+        return right <= left;
+      }).toBe(true);
+    };
+    Given('Bob has an unfinished concept and a retained directional rename', () => openWorkspace(true,
+      arrowRenameFeed('label_backward', 'has member', 'Hosts performer · backward smoke')));
+    When('I open Changes', () => changesHandle().click());
+    Then('the compact rename stays outside both drawer handles', clearOfHandles);
+    When('I expand the directional rename', () => screen.getByRole('button', { name: 'Renamed backward arrow label', exact: true }).click());
+    Then('its full saved values stay outside both drawer handles', async () => {
+      await clearOfHandles();
+      await expect.element(screen.getByText('has member', { exact: true }).elements()[0]).toBeVisible();
+      await expect.element(screen.getByText('Hosts performer · backward smoke', { exact: true })).toBeVisible();
+    });
   });
 });

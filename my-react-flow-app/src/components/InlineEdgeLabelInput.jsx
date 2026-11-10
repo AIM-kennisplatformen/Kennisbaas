@@ -51,22 +51,27 @@ function getEdgeLabelScreenRect(edgeId) {
  * @param {function} [props.onTabComplete] - Called after Tab chain completes (clears compound state)
  */
 export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNodeId, onTabComplete }) {
-  const { updateEdgeField, edgesMap } = useYjs();
+  const { updateEdgeField, edgesMap, startLabelInput, commitLabelInput, cancelLabelInput } = useYjs();
   const { flowToScreenPosition } = useReactFlow();
 
   // Local edit value for instant feedback
   const [editValue, setEditValue] = useState('');
   const editValueRef = useRef('');
   const originalValueRef = useRef('');
+  const labelFieldRef = useRef(null);
+  const labelInputRef = useRef(null);
+  const commitInputRef = useRef(commitLabelInput);
+  commitInputRef.current = commitLabelInput;
   const inputRef = useRef(null);
   // Track the edgeId we've initialised for, so the init effect runs once per edit session
   const initialisedForEdgeRef = useRef(null);
   const [screenPos, setScreenPos] = useState({ x: 0, y: 0 });
 
-  // Story 014: Determine which label field to edit based on flipped_direction
+  // Direction selects the field only when this particular input opens.
   const edgeData = edgeId && edgesMap ? readGraphRecord(edgesMap.get(String(edgeId))) : null;
   const isFlipped = edgeData?.flipped_direction === true;
-  const activeLabelField = isFlipped ? 'label_backward' : 'label_forward';
+  const activeLabelField = initialisedForEdgeRef.current === edgeId && labelFieldRef.current
+    ? labelFieldRef.current : isFlipped ? 'label_backward' : 'label_forward';
 
   // Resolve the edge data from the Y.js map (reading the direction-appropriate label)
   const currentLabelFromYjs =
@@ -114,6 +119,8 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     if (!edgeId || edgeId === initialisedForEdgeRef.current) return;
 
     initialisedForEdgeRef.current = edgeId;
+    labelFieldRef.current = activeLabelField;
+    labelInputRef.current = startLabelInput({ objectKind: 'arrow', objectId: String(edgeId), property: activeLabelField });
     const label = currentLabelFromYjs;
     originalValueRef.current = label;
     setEditValue(label);
@@ -133,11 +140,13 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only on edgeId change
   }, [edgeId]);
 
-  // Reset initialisation tracker when editing ends
-  useEffect(() => {
-    if (!edgeId) {
-      initialisedForEdgeRef.current = null;
-    }
+  // Switching objects or unmounting keeps the value, just like click-away.
+  useEffect(() => () => {
+    const handle = labelInputRef.current;
+    labelInputRef.current = null;
+    if (handle) commitInputRef.current(handle);
+    initialisedForEdgeRef.current = null;
+    labelFieldRef.current = null;
   }, [edgeId]);
 
   // --- Hide the default React Flow label while editing (AC visual) ---
@@ -163,24 +172,32 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
       const isEmpty = editValueRef.current.trim() === '';
       const finalValue = (isEmpty && activeLabelField === 'label_forward') ? '????' : editValueRef.current;
       editValueRef.current = finalValue;
-      updateEdgeField(String(edgeId), activeLabelField, finalValue);
+      updateEdgeField(String(edgeId), activeLabelField, finalValue, { labelInput: labelInputRef.current });
+      if (commitLabelInput(labelInputRef.current) === false) return false;
+      labelInputRef.current = null;
     }
     onClose();
-  }, [edgeId, updateEdgeField, onClose, activeLabelField]);
+    return true;
+  }, [edgeId, updateEdgeField, commitLabelInput, onClose, activeLabelField]);
 
   const revertEdit = useCallback(() => {
     if (edgeId) {
-      updateEdgeField(String(edgeId), activeLabelField, originalValueRef.current);
+      const handle = labelInputRef.current;
+      if (cancelLabelInput(handle, () => (
+        updateEdgeField(String(edgeId), activeLabelField, originalValueRef.current, { labelInput: handle })
+      )) === false) return false;
+      labelInputRef.current = null;
     }
     setEditValue(originalValueRef.current);
     editValueRef.current = originalValueRef.current;
     onClose();
-  }, [edgeId, updateEdgeField, onClose, activeLabelField]);
+    return true;
+  }, [edgeId, updateEdgeField, cancelLabelInput, onClose, activeLabelField]);
 
   const handleChange = useCallback(
     (e) => {
       const newValue = e.target.value;
-      if (edgeId && updateEdgeField(String(edgeId), activeLabelField, newValue) === false) return;
+      if (edgeId && updateEdgeField(String(edgeId), activeLabelField, newValue, { labelInput: labelInputRef.current }) === false) return;
       setEditValue(newValue);
       editValueRef.current = newValue;
     },
@@ -196,7 +213,7 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
         exitEditMode();
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        exitEditMode();
+        if (exitEditMode() === false) return;
         if (tabFocusNodeId) {
           // Story 010 AC-4: compound creation — Tab moves focus to the new node's title
           setTimeout(() => {

@@ -14,7 +14,7 @@ from type_bridge.crud.formatting import format_value
 from type_bridge.session import TransactionContext
 from typedb.driver import TransactionType
 
-from app.models.changes import CapturedAction
+from app.models.changes import CapturedAction, parse_activity_inputs
 from app.services.changes import ChangesService
 from app.models.schemas import (
     FieldSpec,
@@ -259,13 +259,18 @@ class GraphService:
 
     def apply_delta(self, batch: dict[str, Any]) -> dict[str, Any]:
         started = perf_counter()
-        if batch.get("format_version") not in (1, 2):
+        if batch.get("format_version") not in (1, 2, 3):
             raise ValueError("Unsupported delta format version")
         if batch["format_version"] == 1 and "actions" in batch:
             raise ValueError("Legacy deltas cannot contain activity actions")
         if batch["format_version"] == 2 and not isinstance(batch.get("actions"), list):
             raise ValueError("Semantic deltas require an ordered actions array")
+        if batch["format_version"] < 3 and "inputs" in batch:
+            raise ValueError("Ordered activity inputs require semantic format 3")
+        if batch["format_version"] == 3 and ("actions" in batch or not isinstance(batch.get("inputs"), list)):
+            raise ValueError("Semantic format 3 requires inputs instead of actions")
         actions = [CapturedAction.model_validate(action) for action in batch.get("actions", [])]
+        inputs = parse_activity_inputs(batch["inputs"]) if batch["format_version"] == 3 else []
         if batch.get("kb_id") != self.kb_id:
             raise GraphStreamConflict("KB_ID_MISMATCH")
         sequence = batch.get("sequence")
@@ -283,7 +288,7 @@ class GraphService:
             raise ValueError("An arrow cannot be changed and deleted in one batch")
         self.ensure_stream()
         applied_cls = self.schema.package.GraphAppliedBatch
-        activity = ChangesService(self.db, self.schema_name, self.kb_id) if batch["format_version"] == 2 else None
+        activity = ChangesService(self.db, self.schema_name, self.kb_id) if batch["format_version"] in (2, 3) else None
         activity_revision = None
         with self._stream_lock():
             mutation_started = perf_counter()
@@ -344,8 +349,11 @@ class GraphService:
                         )[0]["count"]["value"]
                         if count > MAX_GRAPH_RECORDS:
                             raise GraphCapacityExceeded()
-                    if actions and activity is not None:
-                        activity_revision = activity.project(tx, actions)
+                    if activity is not None:
+                        if batch["format_version"] == 3:
+                            activity_revision = activity.project_inputs(tx, inputs)
+                        elif actions:
+                            activity_revision = activity.project(tx, actions)
                     self._replace_attributes(stream, {"applied_sequence": sequence, "applied_batch_id": batch["batch_id"]})
                     self._manager(applied_cls).insert(applied_cls(**self._wrap_values(applied_cls, {
                         "applied_batch_id": batch["batch_id"],

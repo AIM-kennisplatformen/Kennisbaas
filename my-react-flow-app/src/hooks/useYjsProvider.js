@@ -24,7 +24,7 @@ const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
 const ACCEPTANCE_TIMEOUT_MS = 10_000;
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
 export const GRAPH_RECORD_FORMAT = 2;
-export const ACTIVITY_CAPTURE_FORMAT = 1;
+export const ACTIVITY_CAPTURE_FORMAT = 2;
 
 export const ConnectionState = Object.freeze({
   DISCONNECTED: 'disconnected',
@@ -825,6 +825,13 @@ export function useYjsProvider({
             if (!graphOwnerIsCurrent(owner)) return;
             setInputCapacityAvailable(available);
             if (!available && syncedRef.current) confirmationScheduleRef.current?.(0);
+          },
+          onDurableInput: () => {
+            if (!graphOwnerIsCurrent(owner) || documentRef.current !== selectedDocument
+              || generationRef.current !== startupStatus.room_generation) return;
+            documentVersionRef.current += 1;
+            dispatchSession({ type: 'local_mutation', documentVersion: documentVersionRef.current });
+            if (syncedRef.current) confirmationScheduleRef.current?.(graphTransportRef.current?.handle.hasCapacity() === false ? 0 : undefined);
           },
         }),
       };

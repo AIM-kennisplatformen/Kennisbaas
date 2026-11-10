@@ -66,8 +66,8 @@ function validateUpdate(document, payload, requireCausalDependencies) {
   if (!document.store.pendingStructs) {
     // Every added map key needs at least one struct. Ordinary edits do not
     // clone the document, including position/wiki edits at the capacity limit.
-    if (count + structs.length <= MAX_GRAPH_RECORDS) return;
-    if (!structs.some((item) => mayAddRecord(document, item))) return;
+    if (count + structs.length <= MAX_GRAPH_RECORDS) return decoded;
+    if (!structs.some((item) => mayAddRecord(document, item))) return decoded;
   }
   // Only potentially overflowing additions (or unresolved dependencies) need
   // exact CRDT evaluation. This also permits same-update delete + replacement.
@@ -78,6 +78,7 @@ function validateUpdate(document, payload, requireCausalDependencies) {
     Y.applyUpdate(candidate, Y.encodeStateAsUpdate(document));
     Y.applyUpdate(candidate, payload);
     assertGraphCapacity(candidate.getMap('entities').size + candidate.getMap('edges').size);
+    return decoded;
   } finally {
     candidate.destroy();
   }
@@ -101,7 +102,7 @@ export function createGraphCapacityGuard() {
       releases.delete(connection);
     },
     beforeSync({ document, type, payload, requireCausalDependencies = false }) {
-      if (type === 1 || type === 2) validateUpdate(document, payload, requireCausalDependencies);
+      if (type === 1 || type === 2) return validateUpdate(document, payload, requireCausalDependencies);
     },
   };
 }

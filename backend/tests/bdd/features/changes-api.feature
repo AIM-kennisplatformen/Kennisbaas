@@ -10,6 +10,288 @@ Feature: Retained knowledgebase Changes
     Then the movement and its activity are accepted at the next checkpoint
     And the authorized reader sees Alice Vermeer's movement of "Miles Davis" from (12, 34) to (37, 25) with displacement (25, -9)
 
+  Scenario: Read a retained concept rename without changing its position or wiki
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
+    And the concept has saved wiki content "A jazz trumpeter."
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's saved "concept label"
+    Then the renamed concept "Miles Dewey Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees Alice Vermeer's concept rename from "Miles Davis" to "Miles Dewey Davis"
+
+  Scenario: Cancel a live concept label input after the rename window has elapsed
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 121 seconds
+    And the authorized reader sees the open input's rename completed by the read clock alone
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the canceled input's draft activity is absent without phantom contributors or unrelated content loss
+
+  Scenario: Cancel a later live label input without removing its earlier committed rename
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service commits Alice's current label input without a content action
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice's open concept label input from "Miles Dewey Davis" to "Miles Dewey Davis III"
+    And the authorized reader sees the later input continue the committed rename group
+    And the Changes clock advances by 121 seconds
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Dewey Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And cancellation preserves the original committed rename values and markers without input support
+
+  Scenario Outline: Cancel only the open input around another contributor's same-field edits
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And Bob makes a "<case>" same-field intervention in the open input
+    And the authorized reader records Bob's intervening contribution identity
+    And the Changes clock advances by 1 seconds
+    And Alice cancels the open input after the "<case>" intervention
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader preserves Bob's "<case>" contribution and only Alice's actual restoration
+
+    Examples:
+      | case             |
+      | applied          |
+      | value-cycle/noop |
+
+  Scenario: Cancel one of two same-account label inputs after a value cycle
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And Alice keeps the current open label input as "first"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice's open concept label input from "Miles Dewey Davis" to "Miles Dewey Davis III"
+    And the authorized reader sees both same-account inputs sharing the original rename group
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service commits Alice's current label input without a content action
+    And the Changes clock advances by 1 seconds
+    And Alice resumes label input "first" from "Miles Dewey Davis III" to "Miles Dewey Davis"
+    Then the renamed concept "Miles Dewey Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    When the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader retains the second input's committed baseline and the first input's actual restoration
+
+  Scenario Outline: Finalize an edited label input without a successful restoration
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And the edited label target is "<target>" before finalization
+    And the Changes clock advances by 5 seconds
+    And the trusted collaboration service finalizes the input with "<completion>" and no successful restoration
+    Then finalization preserves the accepted rename and the "<target>" target state without private input support
+
+    Examples:
+      | completion | target  |
+      | commit     | present |
+      | rejected   | present |
+      | rejected   | deleted |
+
+  Scenario: Replay label input batches and an overlapping capture prefix without duplicate activity
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the collaboration service freezes the current format-3 batch as "start"
+    And the collaboration service retries format-3 batch "start" without changing current content or activity
+    And the Changes clock advances by 1 seconds
+    And the collaboration service projects a new cancellation tail after the accepted start prefix
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees the original concept rename absent from the feed and known-ID refresh
+    When the collaboration service freezes the current format-3 batch as "cancel"
+    And the collaboration service retries format-3 batch "cancel" without changing current content or activity
+    And the collaboration service retries format-3 batch "start" without changing current content or activity
+    Then only the new cancellation tail has advanced durable activity input ordering
+
+  Scenario Outline: Reject an invalid live input binding without applying any part of its batch
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And the collaboration service attempts a graph and wiki batch with an invalid "<binding>" input binding
+    Then the authoritative input rejection returns 422 and preserves the complete pre-batch state
+    When the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees the original concept rename absent from the feed and known-ID refresh
+
+    Examples:
+      | binding     |
+      | contributor |
+      | field       |
+      | generation  |
+
+  Scenario: Expire input support on its own edit clock before a late Escape
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And Alice keeps the current open label input as "old"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 10 seconds
+    And Alice resumes label input "old" from "Miles Dewey Davis" to "Miles Dewey Davis III"
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice's open concept label input from "Miles Dewey Davis III" to "Miles Davis Quartet"
+    And the Changes clock reads "2027-02-05T12:00:00Z"
+    And Alice saves an unrelated movement while the label inputs stay open
+    And the Changes clock reads "2027-02-06T12:00:09.999999Z"
+    And the authorized reader checks the older input's own ninety-day deadline
+    And the trusted collaboration service commits Alice's current label input without a content action
+    And the authorized reader checks the older input's own ninety-day deadline
+    And the Changes clock reads "2027-02-06T12:00:10Z"
+    And the backend sweeps expired input support in the inactive knowledgebase with batches of one
+    Then the older input support is physically expired while its retained rename survives
+    When the Changes clock reads "2027-02-06T12:00:10.500000Z"
+    And Alice returns to label input "old" without editing
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (22, 34) with unchanged wiki "A jazz trumpeter."
+    And the late Escape is fresh attributed content without resurrecting expired input support
+
+  Scenario: Finalize a superseded input only after its accepted source tail is projected
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And Alice keeps the current open label input as "old"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the collaboration service freezes the current format-3 batch as "old-start"
+    And the Changes clock advances by 1 seconds
+    And the collaboration service retries format-3 batch "old-start" without changing current content or activity
+    And the backend sweeps support while the capture source is unchanged
+    And the Changes clock advances by 1 seconds
+    And Alice resumes label input "old" from "Miles Dewey Davis" to "Miles Dewey Davis III"
+    And the authorized reader records the accepted old-source label tail
+    And the Changes clock advances by 1 seconds
+    And a replacement capture source begins at ordinal one with a saved movement
+    And the backend sweeps superseded input support in bounded inactive-knowledgebase batches
+    Then source finalization preserves the accepted label tail without new label content markers
+    When the Changes clock advances by 1 seconds
+    And the superseded source attempts its next restoration and cancellation
+    Then the obsolete-source write is atomically rejected without changing retained activity or current content
+    And the renamed concept "Miles Dewey Davis III" is checkpointed at (22, 34) with unchanged wiki "A jazz trumpeter."
+
+  Scenario Outline: Group saved concept renames strictly before the two-minute deadline
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
+    And the concept has saved wiki content "A jazz trumpeter."
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by <seconds> seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis III"
+    Then the renamed concept "Miles Dewey Davis III" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees "<grouping>" with exact concept rename values and contribution markers
+
+    Examples:
+      | seconds | grouping             |
+      | 119.999 | one continuing group |
+      | 120     | two separate groups  |
+      | 120.001 | two separate groups  |
+
+  Scenario: Suppress a saved net-zero concept rename and revive its original group
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
+    And the concept has saved wiki content "A jazz trumpeter."
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 5 seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Davis"
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees the original concept rename absent from the feed and known-ID refresh
+    When the Changes clock advances by 5 seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis III"
+    Then the renamed concept "Miles Dewey Davis III" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees the original concept rename group revived with exact values and contribution markers
+
+  Scenario Outline: Fence concept renames only for another contributor editing the same field
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
+    And the concept has saved wiki content "A jazz trumpeter."
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And Bob saves an intervening "<edit>" before Alice resumes the concept rename
+    And the authorized reader records Bob's intervening contribution identity
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis III"
+    Then the renamed concept "Miles Dewey Davis III" is checkpointed at (<x>, 34) with unchanged wiki "A jazz trumpeter."
+    And the authorized reader sees exact author-specific rename boundaries after Bob's "<edit>"
+
+    Examples:
+      | edit               | x  |
+      | same label         | 12 |
+      | unrelated position | 22 |
+
+  Scenario Outline: A contributor's saved work elsewhere ends their concept rename group
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis"
+    And the authorized reader records the first concept rename group's identity and contribution markers
+    And the Changes clock advances by 1 seconds
+    And Alice saves an intervening "<edit>" before resuming the concept rename
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis III"
+    Then the renamed concept "Miles Dewey Davis III" is checkpointed at (<x>, 34) with unchanged wiki "<wiki>"
+    And the authorized reader sees two exact Miles rename groups and Nina named "<other_label>"
+
+    Examples:
+      | edit                | x  | wiki                          | other_label      |
+      | movement            | 22 | A jazz trumpeter.             | Nina Simone      |
+      | wiki content        | 12 | A jazz trumpeter and composer. | Nina Simone     |
+      | other concept label | 12 | A jazz trumpeter.             | Nina Simone Ross |
+
+  Scenario Outline: Retain either directional arrow rename alongside an independent concept move
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's arrow field "<field>" from "<before>" to "<after>" alongside a concept move
+    Then the saved arrow field "<field>" is "<after>" while "<other_field>" remains "<other_label>" with both endpoints and wikis preserved
+    And the authorized reader sees Alice Vermeer's exact arrow rename of "<field>" from "<before>" to "<after>"
+
+    Examples:
+      | field          | before          | after             | other_field    | other_label     |
+      | label_forward  | performs with   | records with      | label_backward | plays alongside |
+      | label_backward | plays alongside | is accompanied by | label_forward  | performs with   |
+
+  Scenario: Editing the opposite arrow direction ends the contributor's previous rename group
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice Vermeer's arrow field "label_forward" from "performs with" to "records with"
+    And the authorized reader records the latest arrow rename as "first"
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's arrow field "label_backward" from "plays alongside" to "was recorded by"
+    And the authorized reader records the latest arrow rename as "middle"
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's arrow field "label_forward" from "records with" to "tours with"
+    Then the authorized reader sees three exact arrow rename groups around the opposite direction edit
+    And the saved arrow retains forward "tours with" and backward "was recorded by" without changing its endpoints
+
   Scenario Outline: Group consecutive movements strictly before the inactivity deadline
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
@@ -82,7 +364,7 @@ Feature: Retained knowledgebase Changes
     And the authorized reader records the latest movement as "first"
     And the Changes clock advances by 1 seconds
     And Alice saves a "<edit>" before moving again
-    And the authorized reader confirms label "<label>" and wiki "<wiki>" without an extra activity row
+    And the authorized reader confirms label "<label>" and wiki "<wiki>" while preserving the recorded movement
     And the Changes clock advances by 1 seconds
     And the trusted collaboration service projects Alice Vermeer's completed movement to (37, 34)
     Then the authorized reader sees distinct movements around the saved edit with latest historical label "<label>"
@@ -284,7 +566,7 @@ Feature: Retained knowledgebase Changes
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     And concept "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270" named "Miles Davis" is stored at (12, 34)
     When the trusted collaboration service inspects the real knowledgebase startup status
-    Then the backend advertises semantic projection formats 1 and 2 for that existing graph
+    Then the backend advertises semantic projection formats 1, 2 and 3 for that existing graph
 
   Scenario: Mixed wiki command persists its typed graph effect and interrupts movement atomically
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -303,3 +585,28 @@ Feature: Retained knowledgebase Changes
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     When Alice and the authorized reader each enter the same knowledgebase
     Then each entry response identifies that exact registry knowledgebase and its own verified account
+
+  Scenario: A journal-delayed input edit renews correlation from its actual capture time
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the Changes clock reads "2027-02-06T12:00:01Z"
+    And the trusted collaboration service projects Alice's scoped label correction to "Miles Dewey Davis III" captured at "2027-02-06T11:59:59Z"
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the journal-delayed input leaves no retained provisional concept rename
+
+  Scenario: Input expiry cleanup drains an accepted renewal before removing supporting state
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the trusted collaboration service projects Alice's open concept label input from "Miles Davis" to "Miles Dewey Davis"
+    And the Changes clock reads "2027-02-06T11:59:59Z"
+    And the journal accepts Alice's scoped correction to "Miles Dewey Davis III" without projecting it yet
+    And the Changes clock reads "2027-02-06T12:00:01Z"
+    And input expiry cleanup runs while that accepted renewal is still unprojected
+    And the accepted input renewal finishes projection
+    And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
+    Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
+    And the journal-delayed input leaves no retained provisional concept rename

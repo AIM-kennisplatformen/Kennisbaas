@@ -1,4 +1,4 @@
-Feature: Field-grained collaborative concept editing
+Feature: Field-grained collaborative graph editing
   Scenario: A draft cannot enter a replaced concept type even when its name returns
     Given the musician properties are open with a focused birth year
     When another collaborator changes the type to band and back to musician
@@ -14,3 +14,34 @@ Feature: Field-grained collaborative concept editing
     Given the musician properties are open while editing is paused
     When I replace the birth year with another value
     Then the original birth year remains visible and stored
+
+  Scenario: An open arrow label input keeps its original field when the displayed direction changes
+    Given the forward arrow label input is open
+    When another collaborator flips the arrow and changes its backward label
+    And I continue editing the original forward label
+    Then only the forward label changes and the remote direction and backward label survive
+    When I cancel the still-open arrow label input with Escape
+    Then the original forward label is restored without changing the remote backward label or direction
+
+  Scenario Outline: A refused label completion remains available for retry
+    Given a "<surface>" label input contains a live provisional label
+    When collaboration refuses completion and I "<operation>" the input
+    Then the same input remains open with its live provisional label
+    When collaboration accepts completion and I retry "<operation>"
+    Then the input closes with the "<outcome>" collaborative label
+
+    Examples:
+      | surface | operation | outcome  |
+      | canvas  | commit    | draft    |
+      | canvas  | cancel    | original |
+      | detail  | commit    | draft    |
+      | detail  | cancel    | original |
+      | arrow   | commit    | draft    |
+      | arrow   | cancel    | original |
+
+  Scenario: Rapid arrow label typing remains live and cancellable
+    Given the forward arrow label input is open
+    When I replace the label with a long draft using native keystrokes without pauses
+    Then the complete draft remains editable and stored on the forward field
+    When I cancel the rapid draft with Escape
+    Then the original forward label and independent backward label remain stored

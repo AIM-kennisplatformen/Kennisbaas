@@ -64,11 +64,11 @@ export function trackDocumentChanges(document, templateFor = makeTemplateResolve
   document.__dirtyArrowVersions = new Map();
   document.__dirtyWikiRootVersions = new Map();
   document.__wikiRegistryClears = new Map();
-  const actions = document.__actionCapture = createGraphActionCapture(document);
+  const activity = document.__actionCapture = createGraphActionCapture(document);
   const changedTransactions = new WeakSet();
   const observeRecords = (name, versions) => observeGraphRecords(
     document, name, versions, (transaction) => changedTransactions.add(transaction), isIgnoredTransaction,
-    (transaction) => actions.begin(transaction),
+    (transaction) => activity.begin(transaction),
   );
   const detachConcepts = observeRecords('entities', document.__dirtyConceptVersions);
   const detachArrows = observeRecords('edges', document.__dirtyArrowVersions);
@@ -97,7 +97,7 @@ export function trackDocumentChanges(document, templateFor = makeTemplateResolve
       && markdownEqualsTemplate(markdown, templateFor(entity.get('typed')?.get('type_name')));
     wikiFingerprints.set(id, { sha256: next, allowTemplateBootstrap: previous.allowTemplateBootstrap && markdown === '' });
     if (ignored || previous.sha256 === next || (!roots.has(id) && !deleted.has(id)) || bootstrap) return;
-    const captureChange = actions.begin(transaction);
+    const captureChange = activity.begin(transaction);
     captureChange?.({
       object_id: id, object_kind: 'wiki', label: String(entity.get('label') ?? ''), property: 'content',
       before: { sha256: previous.sha256 }, after: { sha256: next },
@@ -146,7 +146,7 @@ export function trackDocumentChanges(document, templateFor = makeTemplateResolve
       refreshWikiFingerprint(id, transaction, roots, deleted, ignored);
     }
     if (ignored) return;
-    actions.finish(transaction);
+    activity.finish(transaction);
     if (roots.size || changedTransactions.has(transaction)) document.__contentRevision += 1;
   };
   document.on('afterTransaction', afterTransaction);
@@ -401,9 +401,9 @@ function freezePayload(value) {
 export function captureDocumentChanges(document) {
   const concepts = captureGraphRecords(document, 'entities', document.__dirtyConceptVersions, 'concept_uuid');
   const arrows = captureGraphRecords(document, 'edges', document.__dirtyArrowVersions, 'arrow_uuid', new Set(concepts.deleted));
-  const actionTokens = document.__actionCapture.capture();
-  const versions = { concepts: concepts.tokens, arrows: arrows.tokens, wikis: new Map(document.__dirtyWikiRootVersions), actions: actionTokens };
-  const changes = { format_version: 2, concepts: concepts.values, arrows: arrows.values, wikis: [], deleted_concepts: concepts.deleted, deleted_arrows: arrows.deleted, actions: actionTokens };
+  const inputTokens = document.__actionCapture.capture();
+  const versions = { concepts: concepts.tokens, arrows: arrows.tokens, wikis: new Map(document.__dirtyWikiRootVersions), inputs: inputTokens };
+  const changes = { format_version: 3, concepts: concepts.values, arrows: arrows.values, wikis: [], deleted_concepts: concepts.deleted, deleted_arrows: arrows.deleted, inputs: inputTokens };
   const wikiStartedAt = performance.now();
   for (const [id] of versions.wikis) {
     // Only affected roots are serialized. Registry removal explicitly clears.
@@ -447,7 +447,7 @@ export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnaps
       const receipt = await journalCoordinator.accept(getKnowledgebaseSlug(documentName), captured.checkpoint, captured.changes);
       acknowledgeGraphRecords(document.__dirtyConceptVersions, captured.versions.concepts);
       acknowledgeGraphRecords(document.__dirtyArrowVersions, captured.versions.arrows);
-      document.__actionCapture.acknowledge(captured.versions.actions);
+      document.__actionCapture.acknowledge(captured.versions.inputs);
       for (const [id, version] of captured.versions.wikis) {
         if (document.__dirtyWikiRootVersions.get(id) === version) document.__dirtyWikiRootVersions.delete(id);
       }

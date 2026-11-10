@@ -34,6 +34,8 @@ Client command kinds and targets are semantic hints, not authority. Server captu
 
 Unreceived local Yjs update bytes and graph command frames share a bounded, document-owned causal queue. Same-account/same-generation provider renewal retains raw predecessors ahead of dependent command frames; account or generation replacement retires them. Processed command replies cover only their preceding raw prefix, and durable receipts prune only the captured acceptance prefix, including wiki-only edits. Newer input remains queued; binding/provider origins are never serialized.
 
+Label input lifetimes are explicit; values alone cannot distinguish Escape from an intentional rename back. When changing label widgets, lifecycle transport or cancellation, follow [ADR-0005](../docs/adr/0005-track-live-label-input-cancellation.md). Keep one opaque handle per opened input, tag immediate scalar writes, and close through commit or the existing guarded Escape setter. Arrow inputs keep the exact forward/backward field selected at opening. Metadata-only closure still needs new durable acceptance; a content-only cached receipt cannot confirm it.
+
 **Entity updates go through the guarded collaborative mutation context:**
 ```javascript
 const updateEntityField = useEntityFieldMutation();
@@ -60,9 +62,9 @@ After startup, inspect a flat record with `window.graphRecords.readGraphRecord(w
 ### Key Patterns
 
 - **Headless Layout Computation:** Cytoscape.js runs in `utils/cytoscapeLayout.js` purely for position math. React Flow handles all DOM rendering.
-- **Graph projection:** `utils/graphProjection.js` owns one cache per canvas/document. Unchanged nodes and data retain their references. Source-coordinate changes update only their records, preserving unrelated local drags, measured dimensions and subtitle freshness.
+- **Graph projection:** `utils/graphProjection.js` owns one cache per canvas/document. Unchanged nodes and data retain their references. Source-coordinate changes update only their records, preserving unrelated local drags, measured dimensions and subtitle freshness. While an inline arrow editor is open, keep its hidden SVG label stable to avoid per-keystroke label measurement feedback; shared data and the editor stay live, and closing reveals the latest directional label.
 - **Topology and geometry:** Distances depend on membership, endpoints and the CCN, not coordinates. Geometry-only updates choose handles only for incident edges; unchanged handles retain the rendered-edge array. `useGraphBounds` maintains exact measured extrema and selection count with `graphGeometryIndex`, rather than scanning every footprint during pointer movement.
-- **Card subscriptions:** CustomNode reads its entity atom and `useEntityFieldMutation`, not the broad collaboration context. Supply both contexts through `YjsProvider`. Save receipts and awareness must not rerender every card; editing/grace or identity changes still replace the guarded mutation operation. DetailPanel retains entity/wiki-link subscriptions but does not receive new props for unrelated local movement.
+- **Card subscriptions:** CustomNode reads its entity atom, `useEntityFieldMutation` and `useLabelInputMutations`, not the broad collaboration context. `YjsProvider` supplies stable narrow operation contexts. Save receipts and awareness must not rerender every card; editing/grace or identity changes still replace the guarded mutation operations. DetailPanel retains entity/wiki-link subscriptions but does not receive new props for unrelated local movement.
 - **Offscreen dimensions:** Keep viewport culling disabled until offscreen subtitle edits can refresh dimensions, handles and freshness without mounting the card. Stored measurements alone became stale in the Phase 3 trial.
 - **Animation System:** `useFlowAnimation.js` interpolates positions with cubic ease-out, terminates at <0.5px movement for snap effect.
 - **Node Scaling:** CSS transforms (`scale(1.3)`) for selected nodes, NOT dimension changes. Maintains handle accuracy.
@@ -89,7 +91,7 @@ src/
 │   ├── DetailPanel.jsx           # Slide-out wiki viewer (subscribes to selected entity)
 │   ├── MarkdownEditor.jsx        # Lexical editor with WikiLink support
 │   ├── SharedDrawer.jsx          # One Todo/Changes panel controller
-│   ├── ChangesPanel.jsx          # Account/KB-scoped retained movement reader
+│   ├── ChangesPanel.jsx          # Account/KB-scoped retained movement and rename reader
 │   └── ui/                       # shadcn/ui components (Radix-based)
 ├── hooks/
 │   ├── useFlowAnimation.js       # Animation loop & layout transitions

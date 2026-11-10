@@ -14,6 +14,7 @@ import { SharedDrawer } from '@/components/SharedDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { YjsProvider } from '@/contexts/YjsContext';
+import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
 import {
   edgesDataAtom,
   entityAtomFamily,
@@ -24,7 +25,7 @@ import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
-import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, replaceGraphType } from '@/yjs/graphRecords';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import schema from '../../fixtures/musicSchema.json';
 
 const DEFAULT_ENTITIES = [
@@ -124,6 +125,8 @@ export function GraphWorkspace({
     onDocumentReady(ydoc);
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
+  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput } =
+    useGraphYjsBinding(ydoc, userMutationGuard, schema);
 
   const yjs = useMemo(() => {
     const publishEntity = (id) => {
@@ -157,8 +160,13 @@ export function GraphWorkspace({
       editBlockAt: collaborationSession.editBlockAt,
       userMutationGuard,
       canUserMutate: editingState !== CollaborationEditing.BLOCKED,
+      startLabelInput,
+      commitLabelInput,
+      cancelLabelInput,
       updateEntityField(id, field, value, options) {
-        return mutateEntity(id, (record) => setGraphField(record, field, value, schema, options));
+        const accepted = writeEntityField(id, field, value, options);
+        if (accepted) publishEntity(String(id));
+        return accepted;
       },
       updateEntityType(id, typeName, initialValues) {
         return mutateEntity(id, (record) => replaceGraphType(record, typeName, schema, initialValues));
@@ -167,7 +175,8 @@ export function GraphWorkspace({
         return ydoc.getMap('entities').get(String(id))?.get('typed') ?? null;
       },
     };
-  }, [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store, userMutationGuard, ydoc]);
+  }, [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store,
+    userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput]);
 
   const addEdge = ({ targetId }) => {
     let result = null;

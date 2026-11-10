@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Provider, createStore } from 'jotai';
 import { ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import { expect, test } from 'vitest';
@@ -6,6 +6,10 @@ import { render } from 'vitest-browser-react';
 import { CustomNode } from '@/components/CustomNode';
 import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { YjsProvider } from '@/contexts/YjsContext';
+import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
+import { createEntityRecord } from '@/yjs/graphRecords';
+import * as Y from 'yjs';
+import schema from '../fixtures/musicSchema.json';
 import { entityAtomFamily } from '@/store/knowledgeGraphAtoms';
 import '@xyflow/react/dist/style.css';
 
@@ -17,9 +21,22 @@ function Harness({ store }) {
   const [status, setStatus] = useState('unconfirmed');
   const [blocked, setBlocked] = useState(false);
   const [flowNodes, setFlowNodes] = useState(nodes);
-  const updateEntityField = useMemo(() => (id, field, value) => {
-    if (!blocked) store.set(entityAtomFamily(id), { ...store.get(entityAtomFamily(id)), [field]: value });
-  }, [blocked, store]);
+  const document = useMemo(() => {
+    const doc = new Y.Doc();
+    doc.getMap('entities').set('card', createEntityRecord({
+      concept_uuid: 'card', type_name: 'musician', label: 'Title', has_wiki: true,
+    }, schema));
+    return doc;
+  }, []);
+  useEffect(() => () => document.destroy(), [document]);
+  const guard = useCallback((mutation) => (blocked ? false : mutation()), [blocked]);
+  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput } =
+    useGraphYjsBinding(document, guard, schema);
+  const updateEntityField = useCallback((id, field, value, options) => {
+    const accepted = writeEntityField(id, field, value, options);
+    if (accepted) store.set(entityAtomFamily(id), { ...store.get(entityAtomFamily(id)), [field]: value });
+    return accepted;
+  }, [writeEntityField, store]);
   return <Provider store={store}>
     <button onClick={() => setStatus('accepted')}>Accept save</button>
     <button onClick={() => setBlocked(true)}>Block edits</button>
@@ -27,7 +44,7 @@ function Harness({ store }) {
     <button onClick={() => setFlowNodes((current) => current.map((node) => ({ ...node, data: { ...node.data, distance: 2 } })))}>Make distant</button>
     <button onClick={() => setFlowNodes((current) => current.map((node) => ({ ...node, selected: true })))}>Select card</button>
     <output>{status}</output>
-    <YjsProvider value={{ updateEntityField, persistenceState: status }}>
+    <YjsProvider value={{ updateEntityField, startLabelInput, commitLabelInput, cancelLabelInput, persistenceState: status }}>
       <ReactFlowProvider><NodeMeasurementProvider>
         <div style={{ width: 600, height: 300 }}><ReactFlow
           nodes={flowNodes} nodeTypes={nodeTypes} zoomOnDoubleClick={false}

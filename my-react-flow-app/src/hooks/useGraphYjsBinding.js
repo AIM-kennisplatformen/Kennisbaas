@@ -8,7 +8,9 @@ import {
 } from '../store/knowledgeGraphAtoms';
 import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
-import { runGraphCommand } from '../collaboration/graphCommands';
+import {
+  cancelGraphLabelInput, commitGraphLabelInput, isGraphLabelInputCurrent, runGraphCommand, startGraphLabelInput,
+} from '../collaboration/graphCommands';
 import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 import {
   createEntityRecord, createEdgeRecord, readGraphRecord, getChangedRecordIds,
@@ -49,6 +51,23 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     apply();
     return accepted;
   }, [ydoc, userMutationGuard]);
+
+  const runControl = useCallback((operation) => {
+    if (!ydoc) return false;
+    let result = false;
+    const apply = () => { result = operation(); return result; };
+    if (typeof userMutationGuard === 'function') return userMutationGuard(apply) === false ? false : result;
+    return apply();
+  }, [ydoc, userMutationGuard]);
+  const startLabelInput = useCallback((target) => (
+    runControl(() => startGraphLabelInput(ydoc, target)) || null
+  ), [ydoc, runControl]);
+  const commitLabelInput = useCallback((handle) => (
+    runControl(() => commitGraphLabelInput(ydoc, handle)) === true
+  ), [ydoc, runControl]);
+  const cancelLabelInput = useCallback((handle, restore) => (
+    cancelGraphLabelInput(ydoc, handle, restore)
+  ), [ydoc]);
 
   const { entitiesMap, entityIdsArray, edgesMap } = useMemo(() => ydoc ? {
     entitiesMap: ydoc.getMap('entities'),
@@ -110,7 +129,10 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     return true;
   }, [ydoc, entitiesMap, entityIdsArray, edgesMap, schema]);
 
-  const updateField = useCallback((map, id, field, value, options) => {
+  const updateField = useCallback((objectKind, map, id, field, value, options) => {
+    const scoped = options != null && Object.hasOwn(options, 'labelInput');
+    if (scoped && (typeof value !== 'string'
+      || !isGraphLabelInputCurrent(ydoc, options.labelInput, objectKind, id, field))) return false;
     let effective = false;
     return mutate(() => {
       const record = map?.get(String(id));
@@ -118,8 +140,11 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       const accepted = setGraphField(record, field, value, schema, options);
       effective = accepted && !Object.is(before, fieldValue(record, field));
       return accepted;
-    }, undefined, { kind: 'set-field', targets: [String(id)], isEffective: () => effective });
-  }, [mutate, schema]);
+    }, undefined, {
+      kind: 'set-field', targets: [String(id)], isEffective: () => effective,
+      ...(scoped ? { labelInput: options.labelInput, objectKind, property: field } : {}),
+    });
+  }, [ydoc, mutate, schema]);
   const updateType = useCallback((map, id, typeName, initialValues) => {
     let effective = false;
     return mutate(() => {
@@ -131,8 +156,8 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       return accepted;
     }, undefined, { kind: 'set-field', targets: [String(id)], isEffective: () => effective });
   }, [mutate, schema]);
-  const updateEntityField = useCallback((id, field, value, options) => updateField(entitiesMap, id, field, value, options), [entitiesMap, updateField]);
-  const updateEdgeField = useCallback((id, field, value, options) => updateField(edgesMap, id, field, value, options), [edgesMap, updateField]);
+  const updateEntityField = useCallback((id, field, value, options) => updateField('concept', entitiesMap, id, field, value, options), [entitiesMap, updateField]);
+  const updateEdgeField = useCallback((id, field, value, options) => updateField('arrow', edgesMap, id, field, value, options), [edgesMap, updateField]);
   const updateEntityType = useCallback((id, typeName, initialValues) => updateType(entitiesMap, id, typeName, initialValues), [entitiesMap, updateType]);
   const updateEdgeType = useCallback((id, typeName, initialValues) => updateType(edgesMap, id, typeName, initialValues), [edgesMap, updateType]);
   const getEntityTypedScope = useCallback((id) => entitiesMap?.get(String(id))?.get('typed') ?? null, [entitiesMap]);
@@ -209,6 +234,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
 
   return {
     capacityError, initializeYjs,
+    startLabelInput, commitLabelInput, cancelLabelInput,
     updateEntityField, updateEntityType, getEntityTypedScope,
     updateEntityPosition, syncAllPositions, createEntity, deleteEntity, deleteEntities,
     createEdge, createEntityAndEdge, deleteEdge, updateEdgeField, updateEdgeType, getEdgeTypedScope,

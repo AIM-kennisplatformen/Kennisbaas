@@ -105,12 +105,14 @@ def real_backend_state(
     for module in (auth, admin, teams):
         monkeypatch.setattr(module, "email_service", email)
 
-    def maintenance_control(
-        slug: str, action: str, payload: dict[str, str],
-    ) -> dict[str, object]:
-        return {"ownership_id": payload["ownership_id"]} if action == "acquire" else {}
+    post_control = stream_maintenance._post_control
 
-    monkeypatch.setattr(stream_maintenance, "_control", maintenance_control)
+    def maintenance_control(path: str, payload: dict[str, object]) -> dict[str, object]:
+        if path.startswith("/maintenance/kb-"):
+            return {"ownership_id": payload["ownership_id"]} if path.endswith("/acquire") else {}
+        return post_control(path, payload)
+
+    monkeypatch.setattr(stream_maintenance, "_post_control", maintenance_control)
     monkeypatch.setattr(kbs, "_unload_room", lambda _slug: None)
 
     app = FastAPI()

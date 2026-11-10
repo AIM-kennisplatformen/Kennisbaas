@@ -7,7 +7,12 @@ Feature: Matching Changes capture before collaborative editing
     And no connection or retry loop can bypass that version block
 
   Scenario: A different Changes capture format blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 2
+    Given the collaboration service advertises graph format 2 and Changes capture format 3
+    Then editing is paused for a matching-version update without a retry control
+    And no connection or retry loop can bypass that version block
+
+  Scenario: Legacy action-only Changes capture blocks startup
+    Given the collaboration service advertises graph format 2 and Changes capture format 1
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
@@ -17,8 +22,8 @@ Feature: Matching Changes capture before collaborative editing
     And no connection or retry loop can bypass that version block
 
   Scenario: Matching Changes capture permits normal ready editing
-    Given graph format 2 and Changes capture format 1 open the shared graph
-    Then the ready connection sends activity capture format 1 independently of graph format 2
+    Given graph format 2 and Changes capture format 2 open the shared graph
+    Then the ready connection sends activity capture format 2 independently of graph format 2
     And a real guarded concept label edit updates the shared document
 
   Scenario: Capture authentication denial permanently pauses an open editor
@@ -36,6 +41,6 @@ Feature: Matching Changes capture before collaborative editing
     And late callbacks and reconnect attempts cannot reopen editing
 
   Scenario: Graph format mismatch keeps priority over capture mismatch
-    Given both graph format 1 and Changes capture format 2 are incompatible
+    Given both graph format 1 and Changes capture format 3 are incompatible
     Then the existing graph-version block takes priority over Changes capture
     And no connection or retry loop can bypass that version block

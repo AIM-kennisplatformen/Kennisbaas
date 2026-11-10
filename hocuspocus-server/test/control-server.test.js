@@ -10,7 +10,7 @@ async function mountControl(t, overrides = {}) {
   const state = { ready: overrides.ready ?? true };
   const handler = createControlRequestHandler({
     documents: overrides.documents ?? new Map(), isReady: () => state.ready, serviceToken: 'service-token',
-    backendClient: { async inspectStartup() { return { has_graph_data: true, supported_semantic_formats: [1, 2] }; } },
+    backendClient: { async inspectStartup() { return { has_graph_data: true, supported_semantic_formats: [1, 2, 3] }; } },
     verifyToken: async (token) => {
       if (token !== 'kb-token') throw new Error('invalid');
       return { user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', kb_id: 'kb-id', username: 'alice',

@@ -122,7 +122,7 @@ test('v4 store runner retains a failed room and retries its captured changes', a
     assert.deepEqual(capturedChanges[1].concepts, capturedChanges[0].concepts);
     assert.equal(document.__storeFailed, false);
     await extension.acceptDocumentChanges(document.name, document);
-    assert.deepEqual(capturedChanges[2], { format_version: 2, concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [], actions: [] });
+    assert.deepEqual(capturedChanges[2], { format_version: 3, concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [], inputs: [] });
   } finally {
     console.error = previousError;
     instance.documents.delete(document.name);

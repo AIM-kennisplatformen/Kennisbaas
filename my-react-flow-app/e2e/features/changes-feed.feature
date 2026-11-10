@@ -1,9 +1,9 @@
 @changes-feed @multi-user @serial
-Feature: Retained movement transport
+Feature: Retained graph change transport
 
   Scenario: Live movement history
     Given Alice and Bob share the accepted Music seed graph for Changes
-    And Bob opens latest Changes before Alice moves a concept
+    And Bob opens latest Changes before Alice edits
     When Alice completes a real concept drag and durably accepts it
     Then Bob sees Alice's exact retained movement live without reopening Changes
     When Bob reloads and reopens Changes from application-owned entry state
@@ -20,3 +20,15 @@ Feature: Retained movement transport
     When the journal retires the accepted movement payload
     And Bob reloads and reopens Changes from application-owned entry state
     Then the same retained movement and graph values remain readable
+
+  Scenario: Live concept input cancellation preserves the committed rename
+    Given Alice and Bob share the accepted Music seed graph for Changes
+    And Bob opens latest Changes before Alice edits
+    When Alice saves the canvas concept title as "Saved concept label"
+    Then Bob sees the committed concept rename live
+    When Alice leaves a live detail-title draft "Provisional concept label"
+    Then Bob sees the provisional concept rename without reopening Changes
+    When Alice cancels the detail-title draft with Escape
+    Then Bob sees the original committed rename markers restored without a draft entry
+    When Bob reloads and reopens Changes from application-owned entry state
+    Then the same committed concept rename and unchanged wiki survive reload

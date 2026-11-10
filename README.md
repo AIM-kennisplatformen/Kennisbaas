@@ -11,6 +11,14 @@ Three branches can be of interest:
 
 The primary application is located in the [`my-react-flow-app`](my-react-flow-app/) directory. This is an interactive knowledge graph visualization tool built with React Flow.
 
+### Changes
+
+Open **Changes** in the shared Todo/Changes drawer to catch up on retained concept movements and concept or directional arrow label renames. Entries show recorded contributors and before/after values; long labels expand inline. Ordinary renames by the same contributor on the same field group while successive edits are less than two minutes apart. Movement uses a thirty-second window.
+
+Labels still update live as you type. Enter, Tab or click-away keeps an input; Escape restores its starting value and retracts only that input's provisional rename activity, preserving earlier committed changes and other contributors' work. A restoration that overwrites somebody else's saved value remains a newly attributed edit.
+
+Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Read access always follows current knowledgebase authorization.
+
 ### Getting Started
 
 To run the React Flow application:

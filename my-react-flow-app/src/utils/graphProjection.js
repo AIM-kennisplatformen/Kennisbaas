@@ -113,6 +113,7 @@ export function createGraphProjection() {
   let renderedTopology;
   let renderedDistances;
   let renderedCcnId;
+  let renderedEditingEdgeId;
 
   function prepare(inputs) {
     const { entities, graphEdges, schema, schemaReady, graphSubset, getEntityStyle, getSubtitleAttributes } = inputs;
@@ -265,7 +266,7 @@ export function createGraphProjection() {
     return distances;
   }
 
-  function projectEdges(input, nodes, nodeDistances, selectedId) {
+  function projectEdges(input, nodes, nodeDistances, selectedId, editingEdgeId = null) {
     if (incidentTopology !== input.topologyEdges) {
       incidentEdges = new Map();
       for (const edge of input.topologyEdges) {
@@ -298,7 +299,7 @@ export function createGraphProjection() {
     // unless a chosen handle actually changes. Published arrays stay immutable.
     if (!membershipChanged && renderedSourceEdges === input.normalizedGraphEdges
       && renderedTopology === input.topologyEdges && renderedDistances === nodeDistances
-      && renderedCcnId === selectedId) {
+      && renderedCcnId === selectedId && renderedEditingEdgeId === editingEdgeId) {
       let nextEdges = renderedEdges;
       for (const id of dirtyHandles) {
         const previous = renderedRecords.get(id);
@@ -330,7 +331,10 @@ export function createGraphProjection() {
       const connected = sourceDistance === 0 || targetDistance === 0;
       const distant = selectedId != null && sourceDistance > 1 && targetDistance > 1;
       const flipped = edge.flipped_direction === true;
-      const label = flipped ? (edge.label_backward || '') : (edge.label_forward || '');
+      // The inline input owns the live text while this SVG label is hidden.
+      // Keep its display value stable instead of remeasuring every keystroke.
+      const label = edge.id === editingEdgeId && previous ? previous.rendered.label
+        : flipped ? (edge.label_backward || '') : (edge.label_forward || '');
       let rendered = previous?.rendered;
       if (endpointsChanged || previous.connected !== connected || previous.distant !== distant
         || previous.flipped !== flipped || rendered.label !== label
@@ -372,6 +376,7 @@ export function createGraphProjection() {
     renderedTopology = input.topologyEdges;
     renderedDistances = nodeDistances;
     renderedCcnId = selectedId;
+    renderedEditingEdgeId = editingEdgeId;
     return renderedEdges;
   }
 

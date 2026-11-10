@@ -42,6 +42,7 @@ export function DetailPanel({
   const [titleEditValue, setTitleEditValue] = useState('');
   const titleEditRef = useRef(''); // mirrors titleEditValue for use in callbacks
   const titleOriginalRef = useRef(''); // value at focus time for Escape revert
+  const labelInputRef = useRef(null);
   const titleInputRef = useRef(null);
   const panelRef = useRef(null);
   const fieldRefs = useRef({});
@@ -54,7 +55,9 @@ export function DetailPanel({
   const getDefaultPanelWidth = () => getDefaultDetailPanelWidth(window.innerWidth);
 
   // Y.js operations - writes go through Y.js, which syncs to Jotai
-  const { updateEntityField, getEntityTypedScope } = useYjs();
+  const { updateEntityField, getEntityTypedScope, startLabelInput, commitLabelInput, cancelLabelInput } = useYjs();
+  const commitInputRef = useRef(commitLabelInput);
+  commitInputRef.current = commitLabelInput;
   const { schema, graphSubset, getSchemaForType } = useSchemaDiscovery();
 
   // Jotai atoms - read-only subscription for fine-grained updates
@@ -146,12 +149,14 @@ export function DetailPanel({
 
   // --- Inline title editing handlers (hooks must be before early return) ---
   const startTitleEdit = useCallback(() => {
+    if (isTitleEditing) return;
+    labelInputRef.current = startLabelInput({ objectKind: 'concept', objectId: String(nodeId), property: 'label' });
     const currentLabel = entity?.label || nodeTitle || '';
     titleOriginalRef.current = currentLabel;
     setTitleEditValue(currentLabel);
     titleEditRef.current = currentLabel;
     setIsTitleEditing(true);
-  }, [entity?.label, nodeTitle]);
+  }, [entity?.label, nodeTitle, nodeId, isTitleEditing, startLabelInput]);
 
   const exitTitleEdit = useCallback(() => {
     // If the user cleared the title, replace with placeholder
@@ -162,20 +167,28 @@ export function DetailPanel({
       titleEditRef.current = finalValue;
     }
     // Ensure final value is persisted
-    updateEntityField(String(nodeId), 'label', finalValue);
+    updateEntityField(String(nodeId), 'label', finalValue, { labelInput: labelInputRef.current });
+    if (commitLabelInput(labelInputRef.current) === false) return false;
+    labelInputRef.current = null;
     setIsTitleEditing(false);
-  }, [nodeId, updateEntityField]);
+    return true;
+  }, [nodeId, updateEntityField, commitLabelInput]);
 
   const revertTitleEdit = useCallback(() => {
-    updateEntityField(String(nodeId), 'label', titleOriginalRef.current);
+    const handle = labelInputRef.current;
+    if (cancelLabelInput(handle, () => (
+      updateEntityField(String(nodeId), 'label', titleOriginalRef.current, { labelInput: handle })
+    )) === false) return false;
+    labelInputRef.current = null;
     setTitleEditValue(titleOriginalRef.current);
     titleEditRef.current = titleOriginalRef.current;
     setIsTitleEditing(false);
-  }, [nodeId, updateEntityField]);
+    return true;
+  }, [nodeId, updateEntityField, cancelLabelInput]);
 
   const handleTitleChange = useCallback((e) => {
     const newValue = e.target.value;
-    if (updateEntityField(String(nodeId), 'label', newValue) === false) return;
+    if (updateEntityField(String(nodeId), 'label', newValue, { labelInput: labelInputRef.current }) === false) return;
     setTitleEditValue(newValue);
     titleEditRef.current = newValue;
   }, [nodeId, updateEntityField]);
@@ -189,7 +202,7 @@ export function DetailPanel({
       // #18 AC-7: Escape here reverts the typed title (the keystrokes already
       // reached Y.js) and closes the panel, so one Escape undoes the edit and
       // the focus context in a single gesture.
-      revertTitleEdit();
+      if (revertTitleEdit() === false) return;
       onClose?.();
     } else if (e.key === 'Tab') {
       e.preventDefault();
@@ -208,6 +221,11 @@ export function DetailPanel({
   // Reset title editing when node changes
   useEffect(() => {
     setIsTitleEditing(false);
+    return () => {
+      const handle = labelInputRef.current;
+      labelInputRef.current = null;
+      if (handle) commitInputRef.current(handle);
+    };
   }, [nodeId]);
 
   useEffect(() => {

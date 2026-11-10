@@ -138,8 +138,8 @@ export function createJournalCoordinator({
   });
   void startup.catch(() => {});
 
-  async function status(kbId, epoch) {
-    return await call('status', { kb_id: kbId, data_epoch: epoch });
+  async function status(kbId, epoch, { allowMissing = false, slug } = {}) {
+    return await call('status', { kb_id: kbId, data_epoch: epoch, allowMissing, slug });
   }
   async function waitForApplied(kbId, epoch, sequence, { timeoutMs = 30_000 } = {}) {
     await startup;

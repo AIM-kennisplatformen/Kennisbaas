@@ -16,9 +16,22 @@ function directionalDisplacement(point) {
   return parts.length > 0 ? `${parts.join(' · ')} canvas units` : 'No net movement';
 }
 
-const MovementEntry = memo(function MovementEntry({ entry }) {
+const INLINE_RENAME_LIMIT = 80;
+const RENAME_SUMMARIES = {
+  label: 'Renamed concept',
+  label_forward: 'Renamed forward arrow label',
+  label_backward: 'Renamed backward arrow label',
+};
+const displayLabelValue = (value) => value === '' ? '(empty)' : value;
+
+const GraphEntry = memo(function GraphEntry({ entry }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
+  const isRename = entry.category === 'rename';
+  const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
+  const summary = isRename && (longLabels || entry.details.changes[0].object_kind === 'arrow')
+    ? RENAME_SUMMARIES[entry.details.changes[0].property]
+    : entry.summary;
   return (
     <li className="border-b border-gray-700 last:border-b-0">
       <div className="px-4 pt-4 space-y-2">
@@ -47,14 +60,16 @@ const MovementEntry = memo(function MovementEntry({ entry }) {
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-start justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-white hover:bg-gray-700/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
       >
-        <span className="min-w-0 break-words">{entry.summary}</span>
+        <span className="min-w-0 break-words">{summary}</span>
         {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
       </button>
       <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
         {entry.details.changes.map((change) => (
           <p key={change.object_id} className="break-words">
-            {entry.details.changes.length > 1 && <span className="font-medium">{change.label}: </span>}
-            {directionalDisplacement(change.displacement)}
+            {!isRename && entry.details.changes.length > 1 && <span className="font-medium">{change.label}: </span>}
+            {isRename
+              ? longLabels ? 'Long label change' : <>{displayLabelValue(change.before)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {displayLabelValue(change.after)}</>
+              : directionalDisplacement(change.displacement)}
           </p>
         ))}
       </div>
@@ -65,11 +80,13 @@ const MovementEntry = memo(function MovementEntry({ entry }) {
               <p className="mb-2 break-words font-medium">{change.label}</p>
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
                 <dt className="text-gray-400">Before</dt>
-                <dd className="break-words font-mono tabular-nums">{coordinates(change.before)}</dd>
+                <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.before) : coordinates(change.before)}</dd>
                 <dt className="text-gray-400">After</dt>
-                <dd className="break-words font-mono tabular-nums">{coordinates(change.after)}</dd>
-                <dt className="text-gray-400">Net movement</dt>
-                <dd className="break-words font-mono tabular-nums">{displacement(change.displacement)}</dd>
+                <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.after) : coordinates(change.after)}</dd>
+                {!isRename && <>
+                  <dt className="text-gray-400">Net movement</dt>
+                  <dd className="break-words font-mono tabular-nums">{displacement(change.displacement)}</dd>
+                </>}
               </dl>
             </div>
           ))}
@@ -268,7 +285,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
     let delay = 30_000;
     for (const entry of current.items) {
       delay = Math.min(delay, Math.max(1_000, Date.parse(entry.expires_at) - now));
-      if (entry.status === 'active') delay = Math.min(delay, Math.max(1_000, Date.parse(entry.latest_content_at) + 30_000 - now));
+      if (entry.status === 'active') delay = Math.min(delay, Math.max(1_000, Date.parse(entry.latest_content_at) + (entry.category === 'rename' ? 120_000 : 30_000) - now));
     }
     const timer = setTimeout(refresh, delay);
     return () => clearTimeout(timer);
@@ -288,7 +305,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
   return (
     <>
       {current.items.length > 0 ? (
-        <ol aria-label="Retained changes">{current.items.map((entry) => <MovementEntry key={entry.group_id} entry={entry} />)}</ol>
+        <ol aria-label="Retained changes">{current.items.map((entry) => <GraphEntry key={entry.group_id} entry={entry} />)}</ol>
       ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
       {current.refreshError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">

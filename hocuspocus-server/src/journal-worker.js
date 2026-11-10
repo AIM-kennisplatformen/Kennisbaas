@@ -64,9 +64,13 @@ const CONTENT_FIELDS = ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'dele
 function semanticFormat(value, allowUnversioned = false) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid semantic batch');
   const version = allowUnversioned && value.format_version === undefined ? 1 : value.format_version;
-  if (version !== 1 && version !== 2) throw new Error('Unsupported semantic batch format');
+  if (version !== 1 && version !== 2 && version !== 3) throw new Error('Unsupported semantic batch format');
   if (version === 1 && Object.hasOwn(value, 'actions')) throw new Error('Legacy semantic batches cannot contain actions');
+  if (version < 3 && Object.hasOwn(value, 'inputs')) throw new Error('Ordered inputs require semantic format 3');
   if (version === 2 && !Array.isArray(value.actions)) throw new Error('Semantic format 2 requires ordered actions');
+  if (version === 3 && (Object.hasOwn(value, 'actions') || !Array.isArray(value.inputs))) {
+    throw new Error('Semantic format 3 requires ordered inputs instead of actions');
+  }
   return version;
 }
 
@@ -142,6 +146,8 @@ function execute(op, args) {
           deleted_arrows: changes.deleted_arrows ?? [],
         };
         if (version === 2) normalized.actions = changes.actions;
+        // Append new metadata without changing legacy property order or hashes.
+        if (version === 3) normalized.inputs = changes.inputs;
         validateContentCollections(normalized);
         const previous = db.prepare('SELECT * FROM batches WHERE batch_id=?').get(batchId);
         if (previous) {
@@ -152,7 +158,8 @@ function execute(op, args) {
           return { ...receipt(stream, previous), append_ms: performance.now() - started };
         }
         const hasChanges = CONTENT_FIELDS.some((key) => normalized[key].length > 0)
-          || (version === 2 && normalized.actions.length > 0);
+          || (version === 2 && normalized.actions.length > 0)
+          || (version === 3 && normalized.inputs.length > 0);
         if (!hasChanges) {
           db.exec('COMMIT');
           return { ...receipt(stream), append_ms: performance.now() - started };
@@ -191,8 +198,20 @@ function execute(op, args) {
       return { ...receipt(stream), tail: tailQuery.all(stream.kb_id, stream.data_epoch, args.checkpoint.applied_sequence).map((row) => parseStoredBatch(row.payload)) };
     }
     case 'status': {
+      if (args.slug !== undefined) assertNotMaintained(args.slug, args.kb_id);
       const stream = streamQuery.get(args.kb_id, args.data_epoch);
-      if (!stream) throw new Error('Unknown journal stream');
+      if (!stream) {
+        if (args.allowMissing === true && typeof args.slug === 'string') {
+          if (db.prepare('SELECT 1 FROM streams WHERE kb_id=? OR slug=?').get(args.kb_id, args.slug)) {
+            throw Object.assign(new Error('Journal identity does not match the retention checkpoint'), { code: 'CHECKPOINT_MISMATCH' });
+          }
+          return null;
+        }
+        throw new Error('Unknown journal stream');
+      }
+      if (args.slug !== undefined && stream.slug !== args.slug) {
+        throw Object.assign(new Error('Journal knowledgebase slug does not match'), { code: 'CHECKPOINT_MISMATCH' });
+      }
       return receipt(stream);
     }
     case 'pending':
