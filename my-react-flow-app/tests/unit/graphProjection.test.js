@@ -327,6 +327,39 @@ describe('topology-only distances and rendered edge derivation', () => {
     expect(unrelatedEndpointReads).toBe(0);
   });
 
+  it('retains view-only arrow selection through geometry and current-data updates and clears the old selection', () => {
+    const cache = createGraphProjection();
+    const entities = [entity('a', 0, 0), entity('b', 300, 0), entity('c', 600, 0), entity('d', 900, 0)];
+    const ab = arrow('ab', 'a', 'b'), bc = arrow('bc', 'b', 'c'), cd = arrow('cd', 'c', 'd');
+    const graphEdges = [ab, bc, cd];
+    const before = structuredClone({ entities, graphEdges });
+    const input = sources(cache, entities, graphEdges);
+    const first = render(cache, input);
+    const selected = cache.projectEdges(input, first.nodes, first.distances, null, null, 'ab');
+    expect(selected.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(selected[2]).toBe(first.edges[2]);
+    expect(first.edges.filter((edge) => edge.selected)).toEqual([]);
+
+    const movedNodes = applyNodeChanges([{ type: 'position', id: 'a', position: { x: 300, y: -200 }, dragging: true }], first.nodes);
+    const moved = cache.projectEdges(input, movedNodes, first.distances, null, null, 'ab');
+    expect(moved.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(moved[2]).toBe(selected[2]);
+
+    const currentInput = sources(cache, entities, [ab, { ...bc, label_forward: 'Current arrow label' }, cd]);
+    const currentNodes = cache.projectNodes(currentInput, movedNodes, onSubtitleMeasured);
+    const distances = cache.getDistances(currentInput, null);
+    const current = cache.projectEdges(currentInput, currentNodes, distances, null, null, 'ab');
+    expect(current.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(current[1].label).toBe('Current arrow label');
+    const next = cache.projectEdges(currentInput, currentNodes, distances, null, null, 'bc');
+    expect(next.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['bc']);
+    expect(next[2]).toBe(current[2]);
+    const cleared = cache.projectEdges(currentInput, currentNodes, distances, null, null, null);
+    expect(cleared.filter((edge) => edge.selected)).toEqual([]);
+    expect(cache.projectEdges(currentInput, currentNodes, distances, null, null, null)).toBe(cleared);
+    expect({ entities, graphEdges }).toEqual(before);
+  });
+
   it('uses measured card boundaries rather than fixed dimensions for closest handle choice', () => {
     expect(getEdgeHandles({ position: { x: 300, y: -200 }, measured: { width: 160, height: 400 } },
       { position: { x: 300, y: 0 }, measured: { width: 160, height: 80 } }))

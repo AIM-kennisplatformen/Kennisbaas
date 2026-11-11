@@ -282,6 +282,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const dragTargetsRef = useRef(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedArrow, setSelectedArrow] = useState(null);
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
@@ -343,7 +344,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, getNodes, getNode, getEdge, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const {
     schema,
     loading: schemaLoading,
@@ -469,6 +470,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     subtitleSchemaKey,
     subtitleMeasurementKeysById,
   } = projectionSnapshot;
+  const navigationOwner = JSON.stringify([entryContext?.kbId, entryContext?.accountId]);
+  const arrowIds = useMemo(() => new Set(topologyEdges.map((edge) => edge.id)), [topologyEdges]);
+  const navigationTargets = useMemo(() => ({ conceptIds: visibleEntityIds, arrowIds }), [arrowIds, visibleEntityIds]);
+  const selectedArrowId = selectedArrow?.owner === navigationOwner && arrowIds.has(selectedArrow.id) ? selectedArrow.id : null;
   const selectedNodeId = selectedNode?.id == null ? null : String(selectedNode.id);
   const nodeDistances = useMemo(() => graphProjection.getDistances(
     { topologyNodes, topologyEdges }, selectedNodeId,
@@ -617,8 +622,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Geometry invalidates handles only on incident edges. Node/edge styles share
   // one distance map whose identity depends only on topology and the CCN id.
   const edges = useMemo(() => graphProjection.projectEdges(
-    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId, editingEdgeId,
-  ), [editingEdgeId, graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, topologyEdges]);
+    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId, editingEdgeId, selectedArrowId,
+  ), [editingEdgeId, graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, selectedArrowId, topologyEdges]);
 
   const measuredCcnIdRef = useRef(null);
   const pendingScaleIdsRef = useRef(new Set());
@@ -668,6 +673,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // touching the CCN. Shared by the Escape shortcut and the canvas context menu's
   // "Deselect N concepts" item. (#17 AC-6/7/11)
   const deselectAllNodes = useCallback(() => {
+    setSelectedArrow(null);
     setNodes((ns) => (ns.some((n) => n.selected)
       ? ns.map((n) => (n.selected ? { ...n, selected: false } : n))
       : ns));
@@ -699,6 +705,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   
   const onNodesChange = useCallback(
     (changes) => {
+      if (changes.some((change) => change.type === 'select' && change.selected)) setSelectedArrow(null);
       setNodes((nodesSnapshot) => {
         let filteredChanges = changes;
         
@@ -879,11 +886,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   );
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((change) => {
+      if (change.type === 'select') {
+        setSelectedArrow((current) => change.selected ? { owner: navigationOwner, id: change.id }
+          : current?.id === change.id ? null : current);
+      }
       if (change.type === 'remove') {
         deleteEdge(change.id);
       }
     });
-  }, [deleteEdge]);
+  }, [deleteEdge, navigationOwner]);
 
   const onConnect = useCallback((params) => {
     // Mark that a valid connection was completed (so onConnectEnd knows not to act)
@@ -1628,14 +1639,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   ]);
 
   const clearCcn = useCallback(({ clearNodeSelection = true } = {}) => {
-    // Keep the reconciliation baselines in lockstep with imperative clears.
-    // Otherwise Back to the just-cleared node route can look like "no route
-    // transition" to URL→CCN and leave the panel closed.
+    // Clear the local CCN baseline, but retain the last observed route until
+    // navigation commits. Otherwise an intermediate render with the old node
+    // route mistakes it for Back, re-focuses that node and clears arrow selection.
     prevCcnIdRef.current = null;
-    prevRouteIdRef.current = null;
     hasAppliedInitialRouteRef.current = true;
     if (routeTeamSlug) navigate(`/kb/${encodeURIComponent(routeTeamSlug)}`);
     setSelectedNode(null);
+    setSelectedArrow(null);
     if (clearNodeSelection) {
       setNodes((curr) => applyNodeSelection(curr));
     }
@@ -2024,6 +2035,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // looks identical to a click-driven one.
   const focusNodeId = useCallback((targetNode) => {
     if (!targetNode) return;
+    setSelectedArrow(null);
     setNodes((curr) => applyNodeSelection(curr, targetNode.id));
     setSelectedNode(targetNode);
     const newViewport = calculateViewportForSelection(
@@ -2036,6 +2048,32 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     );
     setViewport(newViewport, { duration: 500, easing: (t) => t * (2 - t) });
   }, [getNodes, normalizedGraphEdges, getViewport, setViewport]);
+
+  // History provides identities only. Resolve again against today's visible
+  // projection and React Flow's current indexed records, never historical labels.
+  const handleChangeSelect = useCallback(({ kbId, accountId, objectKind, objectId }) => {
+    const entry = getCurrentEntry(routeTeamSlug);
+    if (entry?.kbId !== kbId || entry.accountId !== accountId || getStoredUserSession()?.userId !== accountId
+      || entryContext?.kbId !== kbId || entryContext.accountId !== accountId) return false;
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+    if (objectKind === 'arrow') {
+      const edge = navigationTargets.arrowIds.has(objectId) ? getEdge(objectId) : null;
+      if (!edge || !getNode(edge.source) || !getNode(edge.target)) return false;
+      clearCcn();
+      setSelectedArrow({ owner: navigationOwner, id: objectId });
+      fitView({ nodes: [{ id: edge.source }, { id: edge.target }], padding: 0.3, duration: 500, minZoom: 0 });
+    } else if (objectKind === 'concept' || objectKind === 'wiki') {
+      const node = navigationTargets.conceptIds.has(objectId) ? getNode(objectId) : null;
+      if (!node) return false;
+      setFieldToHighlight(null);
+      focusNodeId(node);
+    } else return false;
+    return true;
+  }, [clearCcn, entryContext, fitView, focusNodeId, getEdge, getNode, navigationOwner, navigationTargets, routeTeamSlug]);
 
   // Story 031 (CCN→URL): when the CCN changes locally (node click, wiki-link
   // navigation) reflect it in the URL so each focus is its own browser-history
@@ -2294,6 +2332,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
+    setSelectedArrow(null);
     const liveNodes = getNodes();
     const targetNode = liveNodes.find(n => n.id === String(nodeId));
     if (targetNode) {
@@ -2456,7 +2495,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
         {/* One owner for the Todo and retained Changes panels. */}
-        <MemoSharedDrawer onSelectNode={handleTodoSelect} />
+        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (

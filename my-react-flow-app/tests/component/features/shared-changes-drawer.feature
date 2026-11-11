@@ -195,3 +195,65 @@ Feature: One shared Todo and Changes drawer
     When Bob's saved contribution refreshes that same wiki group
     Then the one existing row names Alice and Bob and shows the latest writing time
     And the wiki row offers no session state word counts or text-comparison controls
+
+  Scenario Outline: Separate current-object navigation returns to the established surface
+    Given Bob has retained "<kind>" history and its current graph object
+    When I open Changes
+    And I expand that navigation entry inline
+    Then expansion keeps the drawer open without selecting or installing historical values
+    When I use the separate Go to object action
+    Then Changes closes and the exact current "<kind>" is revealed
+    And browsing and revealing have not changed graph or wiki content
+
+    Examples:
+      | kind    |
+      | concept |
+      | wiki    |
+      | arrow   |
+
+  Scenario Outline: Navigate a surviving identity after live projection replacement
+    Given Bob has retained concept history and its current graph object
+    When I open Changes
+    And I expand that navigation entry inline
+    And the current graph receives "<replacement>"
+    Then the inline values still describe the recorded historical edit
+    When I use the separate Go to object action
+    Then Changes closes and the exact current concept is revealed
+    And browsing and revealing have not changed graph or wiki content
+
+    Examples:
+      | replacement          |
+      | a typed-map replacement |
+      | a reconstructed room |
+
+  Scenario: Bulk details navigate each surviving target independently
+    Given Bob has one retained bulk movement with two surviving current concepts
+    When I open Changes
+    And I expand that navigation entry inline
+    Then each surviving affected concept offers its own Go to object action
+    When I go to the second affected concept
+    Then Changes closes and only the second current concept is selected
+    And browsing and revealing have not changed graph or wiki content
+
+  Scenario Outline: Current availability and projection both fence navigation
+    Given Bob has retained history whose target is "<state>" despite a live namesake
+    When I open Changes
+    And I expand that navigation entry inline
+    Then historical details remain readable without an enabled Go to object action
+    And browsing and revealing have not changed graph or wiki content
+
+    Examples:
+      | state             |
+      | deleted           |
+      | inaccessible      |
+      | outside the visible projection |
+
+  Scenario: Read-only current inspection does not unblock editing
+    Given Bob has retained concept history in a format-blocked current graph
+    When I open Changes
+    And I expand that navigation entry inline
+    And I use the separate Go to object action
+    Then Changes closes and the exact current concept is revealed
+    When I try to delete the revealed current concept
+    Then the blocked concept and wiki remain unchanged
+

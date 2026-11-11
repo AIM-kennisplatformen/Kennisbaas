@@ -79,7 +79,7 @@ function DrawerHandle({ active, label, children, onClick, panelId, buttonRef }) 
 }
 
 /** A single controller and panel for unfinished work and retained activity. */
-export function SharedDrawer({ onSelectNode }) {
+export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) {
   const [activeTab, setActiveTab] = useState(null);
   const { unfinishedNodes, count } = useUnfinishedNodes();
   const { schema } = useSchemaDiscovery();
@@ -90,23 +90,37 @@ export function SharedDrawer({ onSelectNode }) {
   const headingId = useId();
   const todoHandle = useRef(null);
   const changesHandle = useRef(null);
+  const scrollRef = useRef(null);
+  const readerRef = useRef(null);
+  const readingCacheRef = useRef(null);
   const open = activeTab !== null;
   const canRead = context?.kbId && context.accountId && account?.userId
     && context.accountId === account.userId && entry?.kbId === context.kbId
     && entry.accountId === context.accountId;
+  const identity = canRead ? JSON.stringify([context.kbId, context.accountId]) : null;
+  if (readingCacheRef.current?.identity !== identity) readingCacheRef.current = { identity };
 
   useEffect(() => {
     if (count === 0) setActiveTab((current) => current === 'todo' ? null : current);
   }, [count]);
 
-  const toggle = (tab) => setActiveTab((current) => current === tab ? null : tab);
+  const toggle = (tab) => {
+    if (activeTab === 'changes') readerRef.current?.capture();
+    setActiveTab((current) => current === tab ? null : tab);
+  };
   const close = () => {
+    if (activeTab === 'changes') readerRef.current?.capture();
     (activeTab === 'todo' ? todoHandle.current : changesHandle.current)?.focus();
     setActiveTab(null);
   };
   const selectTodo = (nodeId, field) => {
     onSelectNode?.(nodeId, field);
     close();
+  };
+  const selectChange = (target) => {
+    if (!canRead || !onGoToObject?.(target)) return false;
+    close();
+    return true;
   };
 
   return (
@@ -129,11 +143,13 @@ export function SharedDrawer({ onSelectNode }) {
               {activeTab === 'todo' ? `${count} node${count !== 1 ? 's' : ''} need${count === 1 ? 's' : ''} attention` : 'Activity from the last 90 days'}
             </p>
           </div>
-          <div className={cn('min-h-0 flex-1 overflow-y-auto', activeTab === 'changes' && 'pr-8')}>
+          <div ref={scrollRef} style={activeTab === 'changes' ? { overflowAnchor: 'none' } : undefined}
+            className={cn('min-h-0 flex-1 overflow-y-auto', activeTab === 'changes' && 'pr-8')}>
             {activeTab === 'todo' ? unfinishedNodes.map(({ entity, issues }) => (
               <TodoItem key={entity.concept_uuid} entity={entity} issues={issues} schema={schema} onClick={selectTodo} />
             )) : canRead ? (
-              <ChangesPanel key={`${context.kbId}:${context.accountId}`} kbId={context.kbId} accountId={context.accountId} kbSlug={context.kbSlug} token={account.token} />
+              <ChangesPanel key={`${context.kbId}:${context.accountId}`} kbId={context.kbId} accountId={context.accountId} kbSlug={context.kbSlug} token={account.token}
+                cache={readingCacheRef.current} scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={selectChange} />
             ) : <p role="status" className="p-4 text-sm text-gray-300">Opening knowledgebase…</p>}
           </div>
         </aside>

@@ -79,6 +79,7 @@ type ChangesState = {
   correctedBirthYear?: number;
   directionArrow?: Record<string, unknown>;
   savedProperties?: Partial<Record<SavedProperty['category'], SavedProperty>>;
+  inspectionBefore?: { graph: StructuredGraphPayload; feed: Feed };
   selectedBefore?: YjsEntity[];
   selectedAfter?: Point[];
   bulkMovement?: Movement;
@@ -851,6 +852,62 @@ Then('the same property direction and type records and current graph survive rel
     expect(retainedContent(entries[0])).toEqual(retainedContent(expected));
   }
   await assertSavedPropertyGraph(state);
+});
+
+When('Bob follows the retained arrow from an open current concept', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const direction = state.savedProperties?.direction;
+  if (!direction || !state.directionArrow) throw new Error('No retained arrow is available for current-object navigation');
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.bob.kbSlug, resolveHocuspocusServiceToken());
+  expect(saved.status).toBe(200);
+  state.inspectionBefore = { graph: saved.json, feed: await history(state.bob) };
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
+  await state.bob.graphPage.clickNodeByLabel(state.before.label);
+  await expect(state.bob.graphPage.detailPanel).toHaveAttribute('data-node-id', state.before.concept_uuid);
+  await expect.poll(() => new URL(state.bob.page.url()).pathname)
+    .toBe(`/kb/${state.bob.kbSlug}/node/${state.before.concept_uuid}`);
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  const row = state.bob.page.locator(`[data-change-group-id="${direction.group_id}"]`);
+  const summary = row.getByRole('button', { name: direction.summary, exact: true });
+  if (await summary.getAttribute('aria-expanded') !== 'true') await summary.click();
+  await row.getByRole('button', { name: `Go to object: ${direction.targets[0].label}`, exact: true }).click();
+});
+Then('the current arrow remains selected after Changes and the concept panel close', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.directionArrow) throw new Error('No current arrow was revealed');
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(`/kb/${state.bob.kbSlug}`);
+  await state.bob.graphPage.waitForViewportStable();
+  await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
+  await expect(state.bob.graphPage.detailPanel).toBeHidden();
+  await expect(state.bob.page.getByTestId(`rf__edge-${state.directionArrow.arrow_uuid}`)).toHaveClass(/\bselected\b/);
+  await expect(state.bob.graphPage.getNodeById(String(state.directionArrow.source_concept_uuid))).toBeInViewport();
+  await expect(state.bob.graphPage.getNodeById(String(state.directionArrow.target_concept_uuid))).toBeInViewport();
+});
+When('Bob goes back after revealing the retained arrow', async ({ scenarioKey }) => {
+  await stateFor(scenarioKey).bob.page.goBack();
+});
+Then('the original current concept is restored by browser history', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  await expect.poll(() => new URL(state.bob.page.url()).pathname)
+    .toBe(`/kb/${state.bob.kbSlug}/node/${state.before.concept_uuid}`);
+  await expect(state.bob.graphPage.detailPanel).toHaveAttribute('data-node-id', state.before.concept_uuid);
+  await expect(state.bob.graphPage.getNodeById(state.before.concept_uuid)).toHaveClass(/\bselected\b/);
+});
+When('Bob goes forward after returning to the current concept', async ({ scenarioKey }) => {
+  await stateFor(scenarioKey).bob.page.goForward();
+});
+Then('the graph root is shown without changing saved content or retained activity', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.inspectionBefore) throw new Error('No pre-navigation content snapshot was recorded');
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(`/kb/${state.bob.kbSlug}`);
+  await expect(state.bob.graphPage.detailPanel).toBeHidden();
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.bob.kbSlug, resolveHocuspocusServiceToken());
+  expect(saved.status).toBe(200);
+  expect(saved.json).toEqual(state.inspectionBefore.graph);
+  const feed = await history(state.bob);
+  expect(feed.revision).toBe(state.inspectionBefore.feed.revision);
+  expect(feed.items.map(retainedContent)).toEqual(state.inspectionBefore.feed.items.map(retainedContent));
 });
 
 function expectBulkMovement(entry: Movement, state: ChangesState): void {

@@ -54,6 +54,12 @@ Feature: Retained graph change transport
     Then Bob sees one atomic type replacement with the old subtype values
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same property direction and type records and current graph survive reload
+    When Bob follows the retained arrow from an open current concept
+    Then the current arrow remains selected after Changes and the concept panel close
+    When Bob goes back after revealing the retained arrow
+    Then the original current concept is restored by browser history
+    When Bob goes forward after returning to the current concept
+    Then the graph root is shown without changing saved content or retained activity
 
   Scenario: Live selected movement retains both saved positions
     Given Alice and Bob share the accepted Music seed graph for Changes

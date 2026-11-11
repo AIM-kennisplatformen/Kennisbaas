@@ -114,6 +114,7 @@ export function createGraphProjection() {
   let renderedDistances;
   let renderedCcnId;
   let renderedEditingEdgeId;
+  let renderedSelectedEdgeId;
 
   function prepare(inputs) {
     const { entities, graphEdges, schema, schemaReady, graphSubset, getEntityStyle, getSubtitleAttributes } = inputs;
@@ -266,7 +267,7 @@ export function createGraphProjection() {
     return distances;
   }
 
-  function projectEdges(input, nodes, nodeDistances, selectedId, editingEdgeId = null) {
+  function projectEdges(input, nodes, nodeDistances, selectedId, editingEdgeId = null, selectedEdgeId = null) {
     if (incidentTopology !== input.topologyEdges) {
       incidentEdges = new Map();
       for (const edge of input.topologyEdges) {
@@ -299,7 +300,7 @@ export function createGraphProjection() {
     // unless a chosen handle actually changes. Published arrays stay immutable.
     if (!membershipChanged && renderedSourceEdges === input.normalizedGraphEdges
       && renderedTopology === input.topologyEdges && renderedDistances === nodeDistances
-      && renderedCcnId === selectedId && renderedEditingEdgeId === editingEdgeId) {
+      && renderedCcnId === selectedId && renderedEditingEdgeId === editingEdgeId && renderedSelectedEdgeId === selectedEdgeId) {
       let nextEdges = renderedEdges;
       for (const id of dirtyHandles) {
         const previous = renderedRecords.get(id);
@@ -337,12 +338,13 @@ export function createGraphProjection() {
         : flipped ? (edge.label_backward || '') : (edge.label_forward || '');
       let rendered = previous?.rendered;
       if (endpointsChanged || previous.connected !== connected || previous.distant !== distant
-        || previous.flipped !== flipped || rendered.label !== label
+        || previous.flipped !== flipped || rendered.label !== label || rendered.selected !== (edge.id === selectedEdgeId)
         || rendered.sourceHandle !== handles.sourceHandle || rendered.targetHandle !== handles.targetHandle) {
         const color = connected ? '#6b5e54' : distant ? '#e6e6e6' : '#a8a29e';
         const marker = previous && previous.connected === connected && previous.distant === distant
           && previous.flipped === flipped ? (rendered.markerStart ?? rendered.markerEnd) : { type: 'arrowclosed', color };
         const stylingUnchanged = previous && previous.connected === connected && previous.distant === distant;
+        const pathStylingUnchanged = stylingUnchanged && rendered.selected === (edge.id === selectedEdgeId);
         rendered = {
           id: edge.id,
           source: edge.source,
@@ -350,11 +352,13 @@ export function createGraphProjection() {
           label,
           type: 'default',
           animated: false,
+          selected: edge.id === selectedEdgeId,
           ...handles,
           markerEnd: flipped ? undefined : marker,
           markerStart: flipped ? marker : undefined,
-          style: stylingUnchanged ? rendered.style : {
-            stroke: connected ? '#6b5e54' : distant ? 'var(--distant-edge-color)' : '#a8a29e',
+          style: pathStylingUnchanged ? rendered.style : {
+            // Let React Flow's existing selected-edge CSS own the selected stroke.
+            stroke: edge.id === selectedEdgeId ? undefined : connected ? '#6b5e54' : distant ? 'var(--distant-edge-color)' : '#a8a29e',
             strokeWidth: connected ? 2 : 1.5,
           },
           labelStyle: stylingUnchanged ? rendered.labelStyle : {
@@ -377,6 +381,7 @@ export function createGraphProjection() {
     renderedDistances = nodeDistances;
     renderedCcnId = selectedId;
     renderedEditingEdgeId = editingEdgeId;
+    renderedSelectedEdgeId = selectedEdgeId;
     return renderedEdges;
   }
 

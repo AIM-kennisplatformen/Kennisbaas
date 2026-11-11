@@ -13,6 +13,7 @@ import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { SharedDrawer } from '@/components/SharedDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+import { getCurrentEntry, getStoredUserSession } from '@/utils/authSession';
 import { YjsProvider } from '@/contexts/YjsContext';
 import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
 import {
@@ -26,6 +27,7 @@ import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
+import { createGraphProjection } from '@/utils/graphProjection';
 import schema from '../../fixtures/musicSchema.json';
 
 const DEFAULT_ENTITIES = [
@@ -59,6 +61,7 @@ export function GraphWorkspace({
   initialEntities = DEFAULT_ENTITIES,
   initialEdges = DEFAULT_EDGES,
   initialWiki = '# Luna Rivers',
+  initialDocumentState = null,
   onNavigate = NOOP,
   onDocumentReady = NOOP,
   onEntitiesChange = NOOP,
@@ -104,6 +107,10 @@ export function GraphWorkspace({
   }, [initialEdges, initialEntities, schemaContext]);
   const ydoc = useMemo(() => {
     const document = new Y.Doc();
+    if (initialDocumentState) {
+      Y.applyUpdate(document, initialDocumentState);
+      return document;
+    }
     const entities = document.getMap('entities');
     const entityIds = document.getArray('entityIds');
     const edges = document.getMap('edges');
@@ -117,10 +124,11 @@ export function GraphWorkspace({
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
     return document;
-  }, [initialEdges, initialEntities, initialWiki]);
+  }, [initialDocumentState, initialEdges, initialEntities, initialWiki]);
   const provider = useMemo(() => ({
     awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP,
   }), [ydoc]);
+  const graphProjection = useMemo(() => createGraphProjection(), [ydoc]);
   useEffect(() => {
     onDocumentReady(ydoc);
     return () => ydoc.destroy();
@@ -177,6 +185,28 @@ export function GraphWorkspace({
     };
   }, [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store,
     userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput]);
+
+  // The Changes consumer must see replacement records through current flat
+  // projections, just as the room-owned graph observer publishes them in App.
+  useEffect(() => {
+    if (!realSharedDrawer) return undefined;
+    const entities = ydoc.getMap('entities');
+    const arrows = ydoc.getMap('edges');
+    const publish = () => {
+      const nextEntities = [...entities.values()].map(readGraphRecord);
+      const nextEdges = [...arrows.values()].map(readGraphRecord);
+      store.set(entityIdsAtom, nextEntities.map((entity) => String(entity.concept_uuid)));
+      for (const entity of nextEntities) store.set(entityAtomFamily(String(entity.concept_uuid)), entity);
+      store.set(edgesDataAtom, nextEdges);
+      store.set(relationshipsAtom, nextEdges);
+      setEntitiesState(nextEntities);
+      setEdgesState(nextEdges);
+    };
+    publish();
+    entities.observeDeep(publish);
+    arrows.observeDeep(publish);
+    return () => { entities.unobserveDeep(publish); arrows.unobserveDeep(publish); };
+  }, [realSharedDrawer, store, ydoc]);
 
   const addEdge = ({ targetId }) => {
     let result = null;
@@ -321,6 +351,14 @@ export function GraphWorkspace({
     selected: edge.selected === true,
     zIndex: 5,
   }));
+  const projectedInput = realSharedDrawer ? {
+    normalizedGraphEdges: edges.map((edge, index) => ({ ...edgesState[index], ...edge })),
+    topologyNodes: nodes, topologyEdges: edges,
+  } : null;
+  const renderedEdges = projectedInput ? graphProjection.projectEdges(
+    projectedInput, nodes, graphProjection.getDistances(projectedInput, selectedId), selectedId, null,
+    edges.find((edge) => edge.selected)?.id ?? null,
+  ) : edges;
 
   return (
     <JotaiProvider store={store}>
@@ -337,7 +375,7 @@ export function GraphWorkspace({
             <NodeMeasurementProvider>
             <ReactFlow
               nodes={nodes}
-              edges={edges}
+              edges={renderedEdges}
               nodeTypes={{ concept: CustomNode }}
               onNodeClick={(event, node) => {
                 clearTimeout(pendingNavigationRef.current);
@@ -412,7 +450,22 @@ export function GraphWorkspace({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP} />}
+          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP}
+            navigationTargets={{ conceptIds: new Set(nodes.map((node) => node.id)), arrowIds: new Set(renderedEdges.map((edge) => edge.id)) }}
+            onGoToObject={({ kbId, accountId, objectKind, objectId }) => {
+              const entry = getCurrentEntry(schemaContext?.kbSlug);
+              if (kbId !== entry?.kbId || accountId !== entry?.accountId || accountId !== getStoredUserSession()?.userId) return false;
+              if (objectKind === 'arrow') {
+                if (!edges.some((edge) => edge.id === objectId)) return false;
+                setSelectedId(null);
+                setEdgesState((current) => current.map((edge) => ({ ...edge, selected: String(edge.arrow_uuid) === objectId })));
+              } else {
+                if (!nodes.some((node) => node.id === objectId)) return false;
+                setSelectedId(objectId);
+                setSelectedIds(new Set([objectId]));
+              }
+              return true;
+            }} />}
           <TypeSelectorMenu
             open={tsmOpen}
             anchorPosition={{ x: 500, y: 300 }}

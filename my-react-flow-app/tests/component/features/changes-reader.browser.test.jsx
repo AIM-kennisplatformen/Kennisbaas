@@ -6,6 +6,7 @@ import { beforeEach, expect, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { SharedDrawer } from '@/components/SharedDrawer';
+import { YjsContext } from '@/contexts/YjsContext';
 import { initializeEntitiesAtom } from '@/store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, schemaReadinessAtom } from '@/store/schemaAtom';
 import { clearStoredUserToken, CURRENT_ENTRY_STORAGE_KEY, getStoredUserToken, setCurrentEntry } from '@/utils/authSession';
@@ -78,6 +79,15 @@ function installHandlers() {
     http.get('*/knowledgebases/music/changes', async ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
+      if (current.liveFeed) {
+        current.liveReads += 1;
+        const response = current.liveError
+          ? HttpResponse.json({ detail: 'History is temporarily unavailable.' }, { status: current.liveStatus ?? 503 })
+          : HttpResponse.json(current.liveFeed);
+        const gate = current.liveGate;
+        if (gate) { gate.started.resolve(); await gate.released.promise; }
+        return response;
+      }
       if (current.clockEntry && current.pending.length === 0) {
         current.clockCounts.head += 1;
         return HttpResponse.json(page([current.clockEntry]));
@@ -100,6 +110,13 @@ function installHandlers() {
     }),
     http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
       if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
+      if (current.liveFeed) {
+        const ids = new URL(request.url).searchParams.getAll('group_ids');
+        current.knownReads += 1;
+        return HttpResponse.json({ kb_id: KB_ID, revision: current.liveFeed.revision,
+          items: current.liveFeed.items.filter((entry) => ids.includes(entry.group_id)),
+          missing_ids: ids.filter((id) => !current.liveFeed.items.some((entry) => entry.group_id === id)) });
+      }
       if (!current.clockEntry) return new HttpResponse(null, { status: 404 });
       expect(new URL(request.url).searchParams.getAll('group_ids')).toEqual([current.clockEntry.group_id]);
       current.clockCounts.known += 1;
@@ -134,7 +151,9 @@ async function openFixture(body, options) {
   }], relationships: [], edges: [] });
   fixture.initial = enqueue(body, options);
   installHandlers();
-  screen = await render(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}><SharedDrawer /></Provider></MemoryRouter>);
+  screen = await render(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}>
+    <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: 'reader-generation' }}><SharedDrawer /></YjsContext.Provider>
+  </Provider></MemoryRouter>);
   await expect.poll(() => fixture.store.get(schemaReadinessAtom).ready).toBe(true);
 }
 const changesHandle = () => screen.getByRole('button', { name: 'Changes', exact: true });
@@ -145,7 +164,7 @@ function displayedSummaries() {
 async function openReader() {
   const next = fixture.pending[0];
   await changesHandle().click();
-  await next.started.promise;
+  if (next) await next.started.promise;
 }
 async function expectRows(expected) {
   await expect.poll(displayedSummaries).toEqual(expected.map((name) => `Moved ${name}`));
@@ -179,11 +198,108 @@ async function invalidHistory() {
   await noHistory();
 }
 
-describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+const renderedRows = () => [...document.querySelectorAll('ol[aria-label="Retained changes"] > li')];
+const summaryOf = (row) => row.querySelector('button[aria-expanded]').textContent.trim();
+const rowNamed = (summary) => renderedRows().find((row) => summaryOf(row) === summary);
+function scrollContainer() {
+  let element = document.querySelector('ol[aria-label="Retained changes"]');
+  while (element && !['auto', 'scroll'].includes(getComputedStyle(element).overflowY)) element = element.parentElement;
+  expect(element, 'Changes must use a real bounded scrolling container').not.toBeNull();
+  expect(element.scrollHeight).toBeGreaterThan(element.clientHeight);
+  return element;
+}
+const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+function visibleOffset(row) {
+  return row.getBoundingClientRect().top - scrollContainer().getBoundingClientRect().top;
+}
+async function readOlder() {
+  await expect.poll(() => renderedRows().length).toBe(18);
+  const row = rowNamed(fixture.anchorSummary ?? 'Moved reader concept 8');
+  row.querySelector('button[aria-expanded]').click();
+  await expect.poll(() => row.querySelector('button[aria-expanded]').getAttribute('aria-expanded')).toBe('true');
+  const container = scrollContainer();
+  container.scrollTop += visibleOffset(row) + 21;
+  container.dispatchEvent(new Event('scroll'));
+  await frame();
+  fixture.anchor = { summary: summaryOf(row), offset: visibleOffset(row) };
+  const successor = row.nextElementSibling;
+  fixture.successor = { summary: summaryOf(successor), offset: visibleOffset(successor) };
+  expect(fixture.anchor.offset).toBeCloseTo(-21, 0);
+}
+async function anchorPreserved(anchor = fixture.anchor, expanded = true) {
+  await expect.poll(() => {
+    const row = rowNamed(anchor.summary);
+    return row ? Math.abs(visibleOffset(row) - anchor.offset) : Infinity;
+  }).toBeLessThan(2);
+  const row = rowNamed(anchor.summary);
+  const bounds = row.getBoundingClientRect();
+  const container = scrollContainer().getBoundingClientRect();
+  expect(bounds.bottom).toBeGreaterThan(container.top);
+  expect(bounds.top).toBeLessThan(container.bottom);
+  if (expanded) expect(row.querySelector('button[aria-expanded]').getAttribute('aria-expanded')).toBe('true');
+}
+function liveRows() {
+  return Array.from({ length: 18 }, (_, index) => {
+    const entry = movement(0);
+    const at = new Date(Date.parse('2026-11-08T12:00:00Z') - index * 60_000).toISOString();
+    const label = `reader concept ${index}`;
+    const target = { object_kind: 'concept', object_id: `reader-target-${index}`, label };
+    return { ...entry, group_id: `reader-group-${String(index).padStart(2, '0')}`, targets: [target],
+      summary: `Moved ${label}`, latest_content_at: at, first_content_at: at,
+      revision: 30 - index, content_sequence: 30 - index,
+      target_availability: [{ ...target, available: true }],
+      details: { changes: [{ ...entry.details.changes[0], ...target }] } };
+  });
+}
+async function openLiveFixture() {
+  await openFixture(page(liveRows()));
+  fixture.pending.length = 0;
+  fixture.liveFeed = page(liveRows());
+  fixture.expectedOrder = fixture.liveFeed.items.map((entry) => entry.group_id);
+  fixture.liveReads = 0;
+  fixture.knownReads = 0;
+  const listeners = new Map();
+  fixture.provider = {
+    on(event, callback) { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(callback); },
+    off(event, callback) { listeners.get(event)?.delete(callback); },
+    emit(event, message) { for (const callback of listeners.get(event) ?? []) callback(message); },
+  };
+  fixture.store.set(initializeEntitiesAtom, { entities: [{ concept_uuid: targetIds[1], type_name: 'musician',
+    label: 'Nina Simone', has_wiki: false, birth_year: 1933, birth_place: 'Tryon', position_x: 100, position_y: 100 }], relationships: [], edges: [] });
+  await screen.rerender(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}>
+    <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: 'reader-generation' }}><SharedDrawer /></YjsContext.Provider>
+  </Provider></MemoryRouter>);
+  installHandlers();
+}
+function addNewHead() {
+  const next = { ...liveRows()[0], group_id: 'reader-new-head', summary: 'Moved newest reader concept',
+    content_sequence: 40, revision: 40, latest_content_at: '2026-11-08T12:05:00Z' };
+  fixture.liveFeed = page([next, ...fixture.liveFeed.items]);
+  fixture.expectedOrder = ['reader-new-head', ...fixture.expectedOrder];
+}
+async function invalidateLive() {
+  const reads = fixture.liveReads;
+  fixture.provider.emit('stateless', { payload: JSON.stringify({ type: 'changes-invalidated', kb_id: KB_ID,
+    room_generation: 'reader-generation', revision: 50 }) });
+  await expect.poll(() => fixture.liveReads).toBeGreaterThan(reads);
+  await frame();
+}
+const newChanges = () => screen.getByRole('button', { name: 'New changes', exact: true });
+async function pendingChanges() { await expect.element(newChanges()).toBeVisible(); }
+async function noPendingChanges() { await expect.element(newChanges()).not.toBeInTheDocument(); }
+async function latestPosition() {
+  await expect.poll(() => scrollContainer().scrollTop).toBe(0);
+  await expect.poll(() => renderedRows().map((row) => row.dataset.changeGroupId)).toEqual(fixture.expectedOrder);
+  await noPendingChanges();
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     await cleanup();
     fixture?.observer?.disconnect();
     for (const plan of fixture?.allPlans ?? []) plan.released.resolve();
+    fixture?.liveGate?.released.resolve();
+    fixture?.staleGate?.released.resolve();
     fixture = null;
     clearStoredUserToken();
     window.sessionStorage.removeItem(CURRENT_ENTRY_STORAGE_KEY);
@@ -337,5 +453,205 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await expect.element(screen.getByText('Active', { exact: true })).toBeVisible();
       await expect.element(screen.getByRole('button', { name: 'Renamed Miles Davis', exact: true })).toBeVisible();
     });
+  });
+  Scenario('Latest activity follows continuing groups and deterministic ties', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('a saved continuation promotes an older group with a tied timestamp', async () => {
+      await expect.poll(() => renderedRows().length).toBe(18);
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 || index === 9
+        ? { ...entry, revision: 50, content_sequence: 50, latest_content_at: '2026-11-08T12:05:00Z' } : entry);
+      fixture.expectedOrder = ['reader-group-09', 'reader-group-08', ...fixture.expectedOrder.filter((id) => !['reader-group-08', 'reader-group-09'].includes(id))];
+      await invalidateLive();
+    });
+    Then('the latest reader shows the deterministic current ordering at the top', async () => {
+      await latestPosition();
+    });
+    And('no New changes action is waiting', noPendingChanges);
+  });
+
+  ScenarioOutline('Keep the visible group and pixel offset during live changes', ({ Given, When, Then, And }, variables) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('the feed receives "<change>"', async () => {
+      if (variables.change === 'a new head') addNewHead();
+      else if (variables.change === 'a reordered expanded anchor') {
+        fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 ? { ...entry,
+          revision: 50, content_sequence: 50, latest_content_at: '2026-11-08T12:05:00Z',
+          details: { changes: [{ ...entry.details.changes[0], after: { x: 300, y: 400 }, displacement: { x: 288, y: 366 } }] } } : entry);
+        fixture.expectedOrder = ['reader-group-08', ...fixture.expectedOrder.filter((id) => id !== 'reader-group-08')];
+      } else {
+        fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 2 ? { ...entry,
+          revision: 50, content_sequence: 50, latest_content_at: '2026-11-08T12:05:00Z',
+          summary: `Moved ${'a longer saved historical concept label '.repeat(14)}` } : entry);
+        fixture.expectedOrder = ['reader-group-02', ...fixture.expectedOrder.filter((id) => id !== 'reader-group-02')];
+      }
+      await invalidateLive();
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+    When('I activate New changes', () => newChanges().click());
+    Then('the reader returns to the current newest ordering and physical top', latestPosition);
+  });
+
+  Scenario('Resizing the drawer preserves the older reading anchor', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('the drawer becomes narrower while I read', async () => {
+      screen.getByRole('complementary').element().style.width = '190px';
+      await frame();
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('no New changes action is waiting', noPendingChanges);
+  });
+
+  Scenario('A removed anchor keeps the nearest surviving reading position', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('the visible group expires from retained history', async () => {
+      fixture.liveFeed.items = fixture.liveFeed.items.filter((entry) => entry.group_id !== 'reader-group-08');
+      await invalidateLive();
+    });
+    Then('the next surviving older group remains at its previous visible offset', () => anchorPreserved(fixture.successor, false));
+    And('no New changes action is waiting', noPendingChanges);
+  });
+
+  Scenario('Status refresh is not fresh activity', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('only finalization and current target availability change', async () => {
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry) => ({ ...entry, status: 'completed',
+        target_availability: entry.target_availability.map((target) => ({ ...target, available: false })) }));
+      await invalidateLive();
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('no New changes action is waiting', noPendingChanges);
+  });
+
+  ScenarioOutline('Restore older reading without acknowledging newest activity', ({ Given, When, Then, And }, variables) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('I leave Changes through "<route>"', () => variables.route === 'closing' ? changesHandle().click()
+      : screen.getByRole('button', { name: /^\d+ todos$/ }).click());
+    And('new activity arrives before I reopen Changes', async () => { addNewHead(); installHandlers(); await openReader(); });
+    Then('the restored reader retains its expanded older group and pixel offset', async () => {
+      await anchorPreserved();
+      await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-reading-mode', 'restored');
+    });
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+    When('I activate New changes', () => newChanges().click());
+    Then('the reader returns to the current newest ordering and physical top', latestPosition);
+  });
+
+  Scenario('A refresh failure and retry preserve older reading', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('a live refresh fails temporarily', async () => { fixture.liveError = true; await invalidateLive(); });
+    Then('the refresh error is visible alongside the same reading anchor', async () => {
+      await expect.element(screen.getByRole('alert')).toHaveTextContent(/refresh/i);
+      await expect.element(screen.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
+      await anchorPreserved();
+    });
+    When('I retry the refresh with newer activity available', async () => {
+      fixture.liveError = false; addNewHead(); installHandlers();
+      await screen.getByRole('button', { name: 'Try again', exact: true }).click();
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+  });
+  Scenario('Reopening the latest reader remains latest', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I close and reopen Changes without leaving the latest position', async () => {
+      await expect.poll(() => renderedRows().length).toBe(18);
+      await changesHandle().click();
+      await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
+      await frame();
+      await Promise.all(changesHandle().element().parentElement.getAnimations().map((animation) => animation.finished));
+      await openReader();
+    });
+    Then('the reopened reader is latest rather than restored older history', async () => {
+      await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-reading-mode', 'latest');
+      expect(scrollContainer().scrollTop).toBe(0);
+      await noPendingChanges();
+    });
+  });
+
+  Scenario('Credential renewal preserves older reading and fences stale responses', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('Bob renews credentials while an old-token refresh is held', async () => {
+      fixture.liveGate = { started: Promise.withResolvers(), released: Promise.withResolvers() };
+      fixture.staleGate = fixture.liveGate;
+      const previousFeed = fixture.liveFeed;
+      fixture.liveFeed = page([{ ...liveRows()[0], group_id: 'stale-group', summary: 'Moved stale credential result',
+        content_sequence: 999, revision: 999, latest_content_at: '2026-11-08T12:10:00Z' }]);
+      fixture.observer = new MutationObserver(() => {
+        if (renderedRows().some((row) => summaryOf(row) === 'Moved stale credential result')) fixture.forbiddenSeen.push('stale credential result');
+      });
+      fixture.observer.observe(document.body, { childList: true, subtree: true });
+      await invalidateLive();
+      await fixture.staleGate.started.promise;
+      fixture.liveGate = null;
+      fixture.liveFeed = previousFeed;
+      addNewHead();
+      const reads = fixture.liveReads;
+      vi.setSystemTime(new Date('2026-11-09T12:00:01Z'));
+      enter(KB_ID, BOB);
+      await expect.poll(() => fixture.liveReads).toBeGreaterThan(reads);
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+    When('the old-token history response finally arrives', async () => { fixture.staleGate.released.resolve(); await frame(); });
+    Then('no stale credential result replaces or flashes over the current reading position', async () => {
+      await anchorPreserved();
+      expect(fixture.forbiddenSeen).toEqual([]);
+      expect(renderedRows().some((row) => summaryOf(row) === 'Moved stale credential result')).toBe(false);
+    });
+  });
+
+  Scenario('Authorization loss clears restored private history', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable live retained history', openLiveFixture);
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('current access is refused on refresh', async () => { fixture.liveError = true; fixture.liveStatus = 403; await invalidateLive(); });
+    Then('private rows expansion and pending activity are removed', async () => {
+      await invalidHistory();
+      await noPendingChanges();
+    });
+  });
+  Scenario('A growing expanded rename keeps the visible group through inline toggles', ({ Given, When, Then, And }) => {
+    Given('Music has a scrollable retained long rename', async () => {
+      await openLiveFixture();
+      fixture.anchorSummary = 'Renamed concept';
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 ? { ...entry,
+        category: 'rename', command_kind: 'set-field', summary: 'Renamed reader concept 8',
+        details: { changes: [{ ...entry.targets[0], property: 'label',
+          before: 'An original historical concept title '.repeat(3), after: 'A corrected title '.repeat(6) }] } } : entry);
+    });
+    When('I open the current Changes reader', openReader);
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('that expanded rename receives a much longer saved value', async () => {
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 ? { ...entry,
+        content_sequence: 50, revision: 50, latest_content_at: '2026-11-08T12:05:00Z',
+        details: { changes: [{ ...entry.details.changes[0], after: 'A much longer corrected historical title '.repeat(45) }] } } : entry);
+      await invalidateLive();
+    });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+    When('I collapse and reopen that updated inline detail', async () => {
+      rowNamed(fixture.anchorSummary).querySelector('button[aria-expanded]').click();
+      await frame();
+      rowNamed(fixture.anchorSummary).querySelector('button[aria-expanded]').click();
+      await frame();
+    });
+    Then("inline toggling retains that expanded group's visible pixel offset", () => anchorPreserved());
   });
 });

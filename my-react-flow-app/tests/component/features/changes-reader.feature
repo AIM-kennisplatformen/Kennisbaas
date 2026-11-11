@@ -55,3 +55,112 @@ Feature: Changes reader
     Then no premature history refresh has been requested
     When the remaining reconciliation interval passes
     Then one head and known-entry refresh preserve the active rename
+
+  Scenario: Latest activity follows continuing groups and deterministic ties
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And a saved continuation promotes an older group with a tied timestamp
+    Then the latest reader shows the deterministic current ordering at the top
+    And no New changes action is waiting
+
+  Scenario Outline: Keep the visible group and pixel offset during live changes
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And the feed receives "<change>"
+    Then the same expanded group remains at the same visible pixel offset
+    And New changes offers a deliberate return to newest activity
+    When I activate New changes
+    Then the reader returns to the current newest ordering and physical top
+
+    Examples:
+      | change                         |
+      | a new head                     |
+      | a reordered expanded anchor    |
+      | a taller group above the anchor |
+
+  Scenario: Resizing the drawer preserves the older reading anchor
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And the drawer becomes narrower while I read
+    Then the same expanded group remains at the same visible pixel offset
+    And no New changes action is waiting
+
+  Scenario: A removed anchor keeps the nearest surviving reading position
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And the visible group expires from retained history
+    Then the next surviving older group remains at its previous visible offset
+    And no New changes action is waiting
+
+  Scenario: Status refresh is not fresh activity
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And only finalization and current target availability change
+    Then the same expanded group remains at the same visible pixel offset
+    And no New changes action is waiting
+
+  Scenario Outline: Restore older reading without acknowledging newest activity
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And I leave Changes through "<route>"
+    And new activity arrives before I reopen Changes
+    Then the restored reader retains its expanded older group and pixel offset
+    And New changes offers a deliberate return to newest activity
+    When I activate New changes
+    Then the reader returns to the current newest ordering and physical top
+
+    Examples:
+      | route         |
+      | closing       |
+      | switching Todo |
+
+  Scenario: A refresh failure and retry preserve older reading
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And a live refresh fails temporarily
+    Then the refresh error is visible alongside the same reading anchor
+    When I retry the refresh with newer activity available
+    Then the same expanded group remains at the same visible pixel offset
+    And New changes offers a deliberate return to newest activity
+
+
+  Scenario: Reopening the latest reader remains latest
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I close and reopen Changes without leaving the latest position
+    Then the reopened reader is latest rather than restored older history
+
+  Scenario: Credential renewal preserves older reading and fences stale responses
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And Bob renews credentials while an old-token refresh is held
+    Then the same expanded group remains at the same visible pixel offset
+    And New changes offers a deliberate return to newest activity
+    When the old-token history response finally arrives
+    Then no stale credential result replaces or flashes over the current reading position
+
+  Scenario: Authorization loss clears restored private history
+    Given Music has a scrollable live retained history
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And current access is refused on refresh
+    Then private rows expansion and pending activity are removed
+
+
+  Scenario: A growing expanded rename keeps the visible group through inline toggles
+    Given Music has a scrollable retained long rename
+    When I open the current Changes reader
+    And I read an expanded older group partway through its visible row
+    And that expanded rename receives a much longer saved value
+    Then the same expanded group remains at the same visible pixel offset
+    And New changes offers a deliberate return to newest activity
+    When I collapse and reopen that updated inline detail
+    Then inline toggling retains that expanded group's visible pixel offset
+

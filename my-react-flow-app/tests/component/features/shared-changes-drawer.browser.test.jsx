@@ -2,14 +2,19 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { Provider, createStore } from 'jotai';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, expect, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import * as Y from 'yjs';
 
 import { SharedDrawer } from '@/components/SharedDrawer';
 import { YjsContext } from '@/contexts/YjsContext';
 import { initializeEntitiesAtom, unfinishedCountAtom } from '@/store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, schemaReadinessAtom } from '@/store/schemaAtom';
 import { clearStoredUserToken, CURRENT_ENTRY_STORAGE_KEY, getStoredUserToken, setCurrentEntry } from '@/utils/authSession';
+import { CollaborationEditing } from '@/collaboration/collaborationSession';
+import { readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
+import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import { installComponentSession } from '../renderers/render-management-shell';
 import { mswWorker } from '../msw-worker';
 import musicSchema from '../../fixtures/musicSchema.json';
@@ -22,6 +27,8 @@ const BOB_ID = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
 const MILES_ID = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
 const NINA_ID = '8e7b41f6-20e6-4053-8655-f9fe96b21270';
 const ARROW_ID = '01960000-0000-7000-8000-000000000002';
+const CONTRAST_CONCEPT_ID = 'bdf34eef-d334-472d-8ef1-7f4578091270';
+const CONTRAST_ARROW_ID = '01960000-0000-7000-8000-000000000003';
 const CONTENT_AT = '2026-11-08T12:00:00Z';
 const LATEST_CONTENT_AT = '2026-11-08T12:00:20Z';
 const LONG_OLD_LABEL = `Miles Davis — ${'a detailed historical artist name '.repeat(8).trim()}`;
@@ -305,6 +312,82 @@ async function conciseMovement(x, y, precision) {
   expect(Number(down.replace(',', '.'))).toBeCloseTo(y, precision);
   expect(right.length).toBeLessThanOrEqual(12);
   expect(down.length).toBeLessThanOrEqual(12);
+}
+
+let navigationFixture;
+const navigationFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+const captureNavigationDocument = (document) => { navigationFixture.document = document; };
+function currentWikiContent(value) {
+  if (value instanceof Y.XmlText) return { text: value.toDelta() };
+  return { type: value.nodeName, attributes: value.getAttributes(), children: value.toArray().map(currentWikiContent) };
+}
+function currentContent() {
+  const document = navigationFixture.document;
+  return {
+    concepts: [...document.getMap('entities').values()].map(readGraphRecord),
+    arrows: [...document.getMap('edges').values()].map(readGraphRecord),
+    wikis: document.getMap('wikis').toJSON(),
+    article: document.getXmlElement(`wiki-root-${MILES_ID}`).toArray().map(currentWikiContent),
+  };
+}
+function navigationSurface() {
+  return <MemoryRouter initialEntries={['/kb/music']}><GraphWorkspace {...navigationFixture.props} /></MemoryRouter>;
+}
+async function openNavigation(kind = 'concept', { blocked = false, bulk = false, unavailable = null } = {}) {
+  const feed = bulk ? selectedMovementFeed('movement') : kind === 'wiki' ? wikiFeed()
+    : kind === 'arrow' ? arrowRenameFeed('label_backward', 'works with', 'collaborates with') : structuredClone(retainedFeed);
+  feed.items[0].target_availability = feed.items[0].targets.map((target) => ({ ...target,
+    available: unavailable !== 'deleted' && unavailable !== 'inaccessible' }));
+  await openWorkspace(false, feed);
+  await cleanup();
+  navigationFixture = {
+    kind, feed,
+    props: {
+      initialEntities: [{ concept_uuid: MILES_ID, type_name: 'musician', label: 'Miles Davis — current title',
+        birth_year: 1926, birth_place: 'Alton', has_wiki: true, position_x: 40, position_y: 60 },
+      { concept_uuid: NINA_ID, type_name: 'musician', label: 'Nina Simone', birth_year: 1933,
+        birth_place: 'Tryon', has_wiki: true, position_x: 320, position_y: 180 },
+      ...(kind === 'arrow' ? [{ concept_uuid: CONTRAST_CONCEPT_ID, type_name: 'musician', label: 'John Coltrane',
+        birth_year: 1926, birth_place: 'Hamlet', has_wiki: false, position_x: 600, position_y: 80 }] : [])],
+      initialEdges: [{ arrow_uuid: ARROW_ID, type_name: 'generic_arrow', source_concept_uuid: MILES_ID,
+        target_concept_uuid: NINA_ID, label_forward: 'current forward label', label_backward: 'current backward label', flipped_direction: false },
+      ...(kind === 'arrow' ? [{ arrow_uuid: CONTRAST_ARROW_ID, type_name: 'generic_arrow', source_concept_uuid: NINA_ID,
+        target_concept_uuid: CONTRAST_CONCEPT_ID, label_forward: 'performs with', label_backward: '', flipped_direction: false }] : [])],
+      initialWiki: '# Current article\n\nSaved present-day text.', realSharedDrawer: true, realDetailPanel: true,
+      schemaContext: { kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', teamId: TEAM_ID },
+      editingState: blocked ? CollaborationEditing.BLOCKED : CollaborationEditing.ENABLED,
+      onDocumentReady: captureNavigationDocument,
+    },
+  };
+  if (unavailable) {
+    const target = feed.items[0].targets[0];
+    target.object_id = unavailable === 'inaccessible' ? MILES_ID : 'missing-historical-concept';
+    target.label = 'Miles Davis — current title';
+    feed.items[0].details.changes[0] = { ...feed.items[0].details.changes[0], ...target };
+    feed.items[0].target_availability = [{ ...target, available: unavailable === 'outside the visible projection' }];
+    fixtureFeed = feed;
+    installMemberHandlers();
+  }
+  screen = await render(navigationSurface());
+  await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toBeVisible();
+  await screen.getByTestId(`rf__node-${NINA_ID}`).click();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+  await navigationFrame();
+  navigationFixture.before = currentContent();
+}
+async function expandNavigation() {
+  await lifecycleRow().getByRole('button', { expanded: false }).click();
+}
+const goToObject = () => lifecycleRow().getByRole('button', { name: /^Go to object/ });
+async function unchangedContent() {
+  await navigationFrame();
+  expect(currentContent()).toEqual(navigationFixture.before);
+}
+async function currentConceptRevealed() {
+  await drawerClosed();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', MILES_ID);
+  await expect.element(screen.getByTestId(`rf__node-${MILES_ID}`)).toHaveClass(/selected/);
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveTextContent('Miles Davis — current title');
 }
 
 describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
@@ -839,5 +922,118 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       expect(lifecycleRow().element().querySelector('time').getAttribute('datetime')).toBe(LATEST_CONTENT_AT);
     });
     And('the wiki row offers no session state word counts or text-comparison controls', noWikiComparisonOrSession);
+  });
+  ScenarioOutline('Separate current-object navigation returns to the established surface', ({ Given, When, Then, And }, variables) => {
+    Given('Bob has retained "<kind>" history and its current graph object', () => openNavigation(variables.kind));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand that navigation entry inline', expandNavigation);
+    Then('expansion keeps the drawer open without selecting or installing historical values', async () => {
+      await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      await expect.element(goToObject()).toBeEnabled();
+      expect(goToObject().element().closest('button[aria-expanded]')).toBeNull();
+      await unchangedContent();
+    });
+    When('I use the separate Go to object action', () => goToObject().click());
+    Then('Changes closes and the exact current "<kind>" is revealed', async () => {
+      if (variables.kind === 'arrow') {
+        await drawerClosed();
+        await expect.poll(() => document.querySelector(`.react-flow__edge[data-id="${ARROW_ID}"]`)?.classList.contains('selected')).toBe(true);
+        const path = (id) => document.querySelector(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`);
+        await expect.poll(() => path(CONTRAST_ARROW_ID)).not.toBeNull();
+        expect(path(CONTRAST_ARROW_ID).closest('.react-flow__edge').classList.contains('selected')).toBe(false);
+        const appearance = (id) => {
+          const style = getComputedStyle(path(id));
+          return { stroke: style.stroke, width: style.strokeWidth };
+        };
+        await expect.poll(() => {
+          const selected = appearance(ARROW_ID);
+          const ordinary = appearance(CONTRAST_ARROW_ID);
+          return selected.stroke !== ordinary.stroke || selected.width !== ordinary.width;
+        }).toBe(true);
+      } else await currentConceptRevealed();
+    });
+    And('browsing and revealing have not changed graph or wiki content', unchangedContent);
+  });
+
+  ScenarioOutline('Navigate a surviving identity after live projection replacement', ({ Given, When, Then, And }, variables) => {
+    Given('Bob has retained concept history and its current graph object', () => openNavigation());
+    When('I open Changes', () => changesHandle().click());
+    And('I expand that navigation entry inline', expandNavigation);
+    And('the current graph receives "<replacement>"', async () => {
+      if (variables.replacement === 'a typed-map replacement') {
+        replaceGraphType(navigationFixture.document.getMap('entities').get(MILES_ID), 'band', musicSchema, { formed_year: 1955 });
+      } else {
+        const previous = navigationFixture.document;
+        navigationFixture.props = { ...navigationFixture.props, initialDocumentState: Y.encodeStateAsUpdate(previous),
+          initialEntities: navigationFixture.props.initialEntities.map((entity) => ({ ...entity })) };
+        await screen.rerender(navigationSurface());
+        expect(navigationFixture.document).not.toBe(previous);
+      }
+      await navigationFrame();
+      navigationFixture.before = currentContent();
+    });
+    Then('the inline values still describe the recorded historical edit', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('(12, 34)');
+      await expect.element(lifecycleRow()).toHaveTextContent('(37, 25)');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
+    });
+    When('I use the separate Go to object action', () => goToObject().click());
+    Then('Changes closes and the exact current concept is revealed', currentConceptRevealed);
+    And('browsing and revealing have not changed graph or wiki content', unchangedContent);
+  });
+
+  Scenario('Bulk details navigate each surviving target independently', ({ Given, When, Then, And }) => {
+    Given('Bob has one retained bulk movement with two surviving current concepts', () => openNavigation('concept', { bulk: true }));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand that navigation entry inline', expandNavigation);
+    Then('each surviving affected concept offers its own Go to object action', async () => {
+      await expect.poll(() => goToObject().elements().length).toBe(2);
+      expect(goToObject().elements().every((button) => !button.disabled)).toBe(true);
+      expect(goToObject().elements().map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Go to object: Miles Davis', 'Go to object: Nina Simone',
+      ]);
+    });
+    When('I go to the second affected concept', () => lifecycleRow().getByRole('button', { name: 'Go to object: Nina Simone', exact: true }).click());
+    Then('Changes closes and only the second current concept is selected', async () => {
+      await drawerClosed();
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+      await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toHaveClass(/selected/);
+      await expect.element(screen.getByTestId(`rf__node-${MILES_ID}`)).not.toHaveClass(/selected/);
+    });
+    And('browsing and revealing have not changed graph or wiki content', unchangedContent);
+  });
+
+  ScenarioOutline('Current availability and projection both fence navigation', ({ Given, When, Then, And }, variables) => {
+    Given('Bob has retained history whose target is "<state>" despite a live namesake', () => openNavigation('concept', { unavailable: variables.state }));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand that navigation entry inline', expandNavigation);
+    Then('historical details remain readable without an enabled Go to object action', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis — current title');
+      await expect.element(lifecycleRow()).toHaveTextContent('(12, 34)');
+      expect(goToObject().elements().filter((button) => !button.disabled)).toHaveLength(0);
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+    });
+    And('browsing and revealing have not changed graph or wiki content', unchangedContent);
+  });
+
+  Scenario('Read-only current inspection does not unblock editing', ({ Given, When, Then, And }) => {
+    Given('Bob has retained concept history in a format-blocked current graph', () => openNavigation('concept', { blocked: true }));
+    When('I open Changes', () => changesHandle().click());
+    And('I expand that navigation entry inline', expandNavigation);
+    And('I use the separate Go to object action', () => goToObject().click());
+    Then('Changes closes and the exact current concept is revealed', currentConceptRevealed);
+    When('I try to delete the revealed current concept', async () => {
+      const concept = screen.getByTestId(`rf__node-${MILES_ID}`).element();
+      concept.focus();
+      expect(document.activeElement).toBe(concept);
+      await userEvent.keyboard('{Backspace}');
+    });
+    Then('the blocked concept and wiki remain unchanged', async () => {
+      expect(navigationFixture.document.getMap('entities').has(MILES_ID)).toBe(true);
+      expect(document.querySelector('[contenteditable="true"]')).toBeNull();
+      await unchangedContent();
+    });
   });
 });

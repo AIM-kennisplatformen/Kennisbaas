@@ -5,6 +5,7 @@ import { getCurrentEntry, getStoredUserSession } from '../utils/authSession';
 import { YjsContext } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { formatTypeName } from '../utils/labelUtils';
+import { useChangesReading } from '../hooks/useChangesReading';
 
 const coordinates = (point) => `(${point.x}, ${point.y})`;
 const signed = (value) => value > 0 ? `+${value}` : String(value);
@@ -136,8 +137,7 @@ function lifecycleCounts(targets) {
   }).join(' · ');
 }
 
-const GraphEntry = memo(function GraphEntry({ entry, names }) {
-  const [expanded, setExpanded] = useState(false);
+const GraphEntry = memo(function GraphEntry({ entry, names, expanded, onToggle, navigationTargets, onGoToObject }) {
   const detailsId = useId();
   const isRename = entry.category === 'rename';
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
@@ -149,7 +149,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
     ? RENAME_SUMMARIES[entry.details.changes[0].property]
     : entry.summary;
   return (
-    <li className="border-b border-gray-700 last:border-b-0">
+    <li id={entry.group_id} data-change-group-id={entry.group_id} className="border-b border-gray-700 last:border-b-0">
       <div className="px-4 pt-4 space-y-2">
         {entry.contributors.map((contributor) => (
           <div key={contributor.user_id} className="flex items-center gap-2 text-sm text-gray-200">
@@ -173,7 +173,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
         type="button"
         aria-expanded={expanded}
         aria-controls={detailsId}
-        onClick={() => setExpanded((value) => !value)}
+        onClick={() => onToggle(entry.group_id)}
         className="flex w-full items-start justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-white hover:bg-gray-700/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
       >
         <span className="min-w-0 break-words">{summary}</span>
@@ -219,6 +219,18 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
               </dl>
             </div>
           ))}
+          {entry.targets.map((target) => {
+            const available = entry.target_availability?.some((item) => item.object_kind === target.object_kind
+              && item.object_id === target.object_id && item.available === true);
+            const visible = (target.object_kind === 'arrow' ? navigationTargets?.arrowIds : navigationTargets?.conceptIds)?.has(target.object_id);
+            return available && visible && onGoToObject ? (
+              <button key={`${target.object_kind}:${target.object_id}`} type="button"
+                aria-label={`Go to object: ${target.label}`} onClick={() => onGoToObject(target)}
+                className="block rounded border border-gray-500 px-3 py-2 text-left text-xs hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">
+                Go to object <span className="text-gray-400">· {target.label}</span>
+              </button>
+            ) : null;
+          })}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
             <dt className="text-gray-400">First edit</dt>
             <dd><time dateTime={entry.first_content_at}>{new Date(entry.first_content_at).toLocaleString()}</time></dd>
@@ -260,7 +272,7 @@ function assertFeedScope(page, kbId) {
 }
 
 /** Each mounted reader belongs to an authoritative entry and one account. */
-export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
+export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, navigationTargets, onGoToObject }) {
   const { schema } = useSchemaDiscovery();
   const fieldNames = useMemo(() => schemaFieldNames(schema), [schema]);
   const identity = JSON.stringify([kbId, accountId]);
@@ -275,11 +287,15 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
   const cursor = request?.owner === owner ? request.cursor : null;
   const mode = request?.owner === owner ? request.mode : 'refresh';
   const attempt = request?.attempt ?? 0;
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(() => cache.result?.items.length ? cache.result : null);
   const resultRef = useRef(result);
   resultRef.current = result;
   const operationRef = useRef(null);
   const queuedRefreshRef = useRef(null);
+  const listRef = useRef(null);
+  const [navigationError, setNavigationError] = useState(null);
+  const { mode: readingMode, pending, expanded, capture, toggleExpanded, contentArrived, returnLatest, clear } =
+    useChangesReading({ cache, scrollRef, listRef, readerRef, result });
   const isCurrentScope = useCallback(() => {
     const account = getStoredUserSession();
     const entry = getCurrentEntry(kbSlug);
@@ -350,6 +366,16 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
             missing.push(...known.missing_ids);
           }
         }
+        capture();
+        if (refreshing) {
+          const previousById = new Map(snapshot.items.map((entry) => [entry.group_id, entry]));
+          const newestSequence = snapshot.items.reduce((newest, entry) => Math.max(newest, entry.content_sequence), 0);
+          if (incoming.some((entry) => {
+            const previous = previousById.get(entry.group_id);
+            return previous ? entry.content_sequence > previous.content_sequence : entry.content_sequence > newestSequence;
+          })) contentArrived();
+        }
+        else if (!paging && incoming.length > 0) contentArrived();
         setResult((previous) => {
           const existing = (refreshing || paging) && previous?.identity === identity ? previous.items : [];
           const oldest = refreshing && snapshot.items.length > 0 ? snapshot.items[snapshot.items.length - 1] : null;
@@ -362,6 +388,8 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
         });
       } catch (error) {
         if (!isCurrent()) return;
+        capture();
+        if ([401, 403, 404].includes(error.status)) clear();
         setResult((previous) => {
           if (snapshot && ![401, 403, 404].includes(error.status)) {
             return { ...previous, loadingPage: false, refreshing: false,
@@ -385,7 +413,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
       controller.abort();
       if (operationRef.current === operation) operationRef.current = null;
     };
-  }, [attempt, cursor, identity, isCurrentScope, kbId, kbSlug, mode, owner, refresh]);
+  }, [attempt, capture, clear, contentArrived, cursor, identity, isCurrentScope, kbId, kbSlug, mode, owner, refresh]);
 
   useEffect(() => {
     const previous = subscribedTransportRef.current;
@@ -428,6 +456,11 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
   const requestPage = (nextCursor) => setRequest((previous) => ({
     owner, mode: nextCursor === null ? 'head' : 'page', cursor: nextCursor, attempt: (previous?.attempt ?? 0) + 1,
   }));
+  const goToObject = (target) => {
+    if (!isCurrentScope() || !onGoToObject?.({ kbId, accountId, objectKind: target.object_kind, objectId: target.object_id })) {
+      setNavigationError('This object is no longer available in the current view.');
+    }
+  };
   if (!current || current.status === 'loading') return <p role="status" className="p-4 text-sm text-gray-300">Loading changes…</p>;
   if (current.status === 'error') return (
     <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
@@ -438,9 +471,8 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
   );
   return (
     <>
-      {current.items.length > 0 ? (
-        <ol aria-label="Retained changes">{current.items.map((entry) => <GraphEntry key={entry.group_id} entry={entry} names={fieldNames} />)}</ol>
-      ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
+      {(pending || current.refreshError || navigationError) && <div className="sticky top-0 z-10 bg-gray-800 p-2">
+        {pending && <button type="button" onClick={returnLatest} className="w-full rounded border border-gray-400 bg-gray-700 px-3 py-2 text-sm font-medium hover:bg-gray-600 focus-visible:outline-2 focus-visible:outline-white">New changes</button>}
       {current.refreshError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
           <p>Could not refresh Changes.</p>
@@ -448,6 +480,13 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
           <button type="button" onClick={refresh} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
         </div>
       )}
+      {navigationError && <p role="alert" className="p-4 text-sm text-gray-200">{navigationError}</p>}
+      </div>}
+      {current.items.length > 0 ? (
+        <ol ref={listRef} aria-label="Retained changes" data-reading-mode={readingMode}>{current.items.map((entry) => <GraphEntry key={entry.group_id}
+          entry={entry} names={fieldNames} expanded={expanded.has(entry.group_id)} onToggle={toggleExpanded}
+          navigationTargets={navigationTargets} onGoToObject={goToObject} />)}</ol>
+      ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
       {current.pageError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
           <p>Could not load older changes.</p>
