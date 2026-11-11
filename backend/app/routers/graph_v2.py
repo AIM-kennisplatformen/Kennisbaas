@@ -207,10 +207,11 @@ async def get_kb_changes(
     contributor_id: UUID | None = Query(default=None),
     category: str | None = Query(default=None, min_length=1, max_length=128),
     service: ChangesService = Depends(get_kb_changes_service),
+    current_user: UserRecord = Depends(get_current_user),
 ):
     try:
         return await run_in_threadpool(
-            service.read, limit=limit, cursor=cursor,
+            service.read, account_id=current_user.user_id, limit=limit, cursor=cursor,
             contributor_id=str(contributor_id) if contributor_id is not None else None, category=category,
         )
     except ValueError as exc:
@@ -245,6 +246,18 @@ async def get_kb_changes_filters(
 ):
     try:
         return await run_in_threadpool(service.read_filters)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/changes/summary")
+async def get_kb_changes_summary(
+    kb_slug: str,
+    service: ChangesService = Depends(get_kb_changes_service),
+    current_user: UserRecord = Depends(get_current_user),
+):
+    try:
+        return await run_in_threadpool(service.read_summary, current_user.user_id)
     except Exception as exc:
         raise _typedb_error(exc) from exc
 

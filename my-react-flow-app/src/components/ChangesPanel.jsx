@@ -290,7 +290,7 @@ function assertFilterChoices(choices, kbId) {
 }
 
 /** Filters and choices belong to one drawer owner; the keyed reader owns only its query. */
-export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, navigationTargets, onGoToObject }) {
+export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, navigationTargets, onGoToObject, onPresented, onAccessError }) {
   const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
   const [filters, setFilters] = useState(() => cache.filters ?? EMPTY_FILTERS);
   const queryKey = JSON.stringify([filters.contributorId, filters.category]);
@@ -320,7 +320,8 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
     setFilters(EMPTY_FILTERS);
     setChoices(null);
     setAccessError({ owner, message: error.message });
-  }, [cache, isCurrentScope, owner]);
+    onAccessError(error);
+  }, [cache, isCurrentScope, onAccessError, owner]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -415,13 +416,13 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       </fieldset>
       <ChangesFeed key={queryKey} kbId={kbId} accountId={accountId} kbSlug={kbSlug} token={token}
         cache={cache.query} filters={filters} choicesError={currentChoices?.message} isCurrentScope={isCurrentQuery} onAccessError={failAccess} onRefreshChoices={refreshChoices}
-        scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={onGoToObject} />
+        scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={onGoToObject} onPresented={onPresented} />
     </>
   );
 }
 
 /** Each mounted reader belongs to an authoritative entry and one account. */
-function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesError, isCurrentScope, onAccessError, onRefreshChoices, scrollRef, readerRef, navigationTargets, onGoToObject }) {
+function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesError, isCurrentScope, onAccessError, onRefreshChoices, scrollRef, readerRef, navigationTargets, onGoToObject, onPresented }) {
   const { schema } = useSchemaDiscovery();
   const fieldNames = useMemo(() => schemaFieldNames(schema), [schema]);
   const identity = JSON.stringify([kbId, accountId, filters.contributorId, filters.category]);
@@ -482,6 +483,10 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
       if (!isCurrent()) return null;
       assertFeedScope(page, kbId);
       if (page.next_cursor !== null && typeof page.next_cursor !== 'string') throw new Error('The Changes cursor is invalid.');
+      if (after === null && !filterQuery && (page.head_snapshot?.account_id !== accountId
+        || !Number.isSafeInteger(page.head_snapshot.latest_other_content_sequence) || page.head_snapshot.latest_other_content_sequence < 0)) {
+        throw new Error('The Changes head snapshot does not belong to this account or is invalid.');
+      }
       return page;
     };
     const load = async () => {
@@ -536,7 +541,8 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
           const preserveCursor = refreshing && (snapshot.items.length > 0 || snapshot.nextCursor !== null);
           const nextCursor = items.length === 0 && head.items.length === 0 && head.next_cursor === null
             ? null : preserveCursor ? snapshot.nextCursor : head.next_cursor;
-          return { identity, status: 'ready', items, nextCursor, loadingPage: false, refreshing: false,
+          return { identity, owner, status: 'ready', items, nextCursor, loadingPage: false, refreshing: false,
+            headSnapshot: paging ? snapshot.headSnapshot : head.head_snapshot,
             pageError: refreshing ? previous.pageError : null, refreshError: null };
         });
       } catch (error) {
@@ -566,7 +572,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
       controller.abort();
       if (operationRef.current === operation) operationRef.current = null;
     };
-  }, [attempt, capture, clear, contentArrived, cursor, filterQuery, identity, isCurrentScope, kbId, kbSlug, mode, onAccessError, owner, refresh]);
+  }, [accountId, attempt, capture, clear, contentArrived, cursor, filterQuery, identity, isCurrentScope, kbId, kbSlug, mode, onAccessError, owner, refresh]);
 
   useEffect(() => {
     const previous = subscribedTransportRef.current;
@@ -592,6 +598,17 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
   }, [generation, isCurrentScope, kbId, provider, refresh]);
 
   const current = result?.identity === identity ? result : null;
+  useLayoutEffect(() => {
+    const present = () => {
+      if (current?.owner === owner && current.status === 'ready' && !current.refreshing && !current.loadingPage
+        && !current.refreshError && !filters.contributorId && !filters.category && readingMode === 'latest'
+        && document.visibilityState === 'visible' && isCurrentScope()) onPresented(current.headSnapshot);
+    };
+    present();
+    document.addEventListener('visibilitychange', present);
+    return () => document.removeEventListener('visibilitychange', present);
+  }, [current, filters.category, filters.contributorId, isCurrentScope, onPresented, owner, readingMode]);
+
   useEffect(() => {
     if (!current || current.status !== 'ready' || current.loadingPage || current.refreshing) return undefined;
     const now = Date.now();

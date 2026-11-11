@@ -45,8 +45,14 @@ function movement(index, kbId = KB_ID) {
     expires_at: new Date(Date.parse(at) + 90 * 24 * 60 * 60 * 1000).toISOString().replace('.000Z', 'Z'),
   };
 }
+function otherSequence(items, accountId = BOB.userId) {
+  return Math.max(0, ...items.flatMap((item) => item.contributors.filter((actor) => actor.user_id !== accountId).map((actor) => actor.last_content_sequence)));
+}
+function headSnapshot(items, accountId = BOB.userId) {
+  return { account_id: accountId, latest_other_content_sequence: otherSequence(items, accountId) };
+}
 function page(items, { kbId = KB_ID, nextCursor = null } = {}) {
-  return { kb_id: kbId, revision: 5, items, next_cursor: nextCursor };
+  return { kb_id: kbId, revision: 5, items, next_cursor: nextCursor, head_snapshot: headSnapshot(items) };
 }
 function cursorAfter(entry) {
   // The backend FeedCursor contract: URL-safe base64 JSON, scoped to immutable KB ID.
@@ -90,7 +96,8 @@ async function filterPageResponse(current, request) {
   }
   const items = rows.slice(offset, offset + current.filterPageSize);
   const next = offset + items.length < rows.length ? btoa(JSON.stringify({ contributor, category, group_id: items.at(-1).group_id })) : null;
-  const response = HttpResponse.json({ ...page(items, { nextCursor: next }), revision: 60 });
+  const response = HttpResponse.json({ ...page(items, { nextCursor: next }), revision: 60,
+    head_snapshot: contributor || category || search.has('cursor') ? null : headSnapshot(current.filterHistory) });
   current.filterReads += 1;
   const gate = current.filterGate;
   if (gate && gate.kind === (search.has('cursor') ? 'page' : 'refresh')) {
@@ -115,6 +122,14 @@ function installHandlers() {
         || new URL(request.url).searchParams.get('team_id') !== TEAM_ID) return new HttpResponse(null, { status: 403 });
       return HttpResponse.json({ ...musicSchema, graph_subset_field: null, graph_subset: { field_name: null, values: [], assigned_values: [] } });
     }),
+    http.get('*/knowledgebases/music/changes/summary', ({ request }) => {
+      const account = current.accounts.get(request.headers.get('Authorization'));
+      if (!account) return new HttpResponse(null, { status: 401 });
+      if (current.filterDenied || current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
+      const items = current.filterHistory ?? current.liveFeed?.items ?? (current.clockEntry ? [current.clockEntry] : current.pending[0]?.body?.items ?? []);
+      return HttpResponse.json({ kb_id: KB_ID, account_id: account.userId, revision: 5,
+        latest_other_content_sequence: otherSequence(items, account.userId), next_expiry_at: null });
+    }),
     http.get('*/knowledgebases/music/changes', async ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
@@ -125,7 +140,7 @@ function installHandlers() {
         current.liveReads += 1;
         const response = current.liveError
           ? HttpResponse.json({ detail: 'History is temporarily unavailable.' }, { status: current.liveStatus ?? 503 })
-          : HttpResponse.json(current.liveFeed);
+          : HttpResponse.json({ ...current.liveFeed, head_snapshot: new URL(request.url).searchParams.size ? null : headSnapshot(current.liveFeed.items, account.userId) });
         const gate = current.liveGate;
         if (gate) { gate.started.resolve(); await gate.released.promise; }
         return response;
@@ -146,7 +161,9 @@ function installHandlers() {
         return HttpResponse.json({ detail: 'Invalid Changes cursor' }, { status: 400 });
       }
       await next.released.promise;
-      const response = HttpResponse.json(next.body, { status: next.status });
+      const response = HttpResponse.json(next.status === 200 && Array.isArray(next.body.items)
+        ? { ...next.body, head_snapshot: next.cursor === null ? headSnapshot(next.body.items, account.userId) : null }
+        : next.body, { status: next.status });
       next.responded.resolve();
       return response;
     }),

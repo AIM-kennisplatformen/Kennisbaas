@@ -5711,3 +5711,178 @@ def exact_own_retained_filter_presentation(
     assert known.status_code == 200, known.text
     shared, = known.json()["items"]
     assert next(actor for actor in shared["contributors"] if actor["user_id"] == alice_id)["name"] == "Alice Vermeer"
+
+
+@given("retained unseen history has 55 newer own groups and an older shared contribution")
+def retained_unseen_history(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    state, scenario, schema = real_backend_state, changes_state, require_graph_schema("music")
+    at = changes_clock.now()
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("write") as tx:
+            insert_filter_record(schema, tx, schema.package.ActivityStream, {
+                "activity_kb_id": state.music.kb_id, "activity_content_sequence": 99,
+                "activity_revision": 99, "activity_capture_ordinal": 0,
+            })
+            retained_filter_group(schema, tx, kb_id=state.music.kb_id, reference="unseen-shared", category="wiki",
+                                  actors=[scenario["alice"], state.member], at=at - timedelta(days=89), sequence=13)
+            contributors = schema.package.ActivityContributor.manager(tx)
+            alice = contributors.filter(activity_contributor_id=f"{filter_group_id('unseen-shared')}:{scenario['alice'].user_id}").first()
+            alice.activity_content_sequence = schema.fields(schema.package.ActivityContributor)["activity_content_sequence"].wrapper(12)
+            contributors.update(alice)
+            for index in range(55):
+                retained_filter_group(schema, tx, kb_id=state.music.kb_id, reference=f"unseen-own-{index:02}", category="movement",
+                                      actors=[state.member], at=at - timedelta(minutes=55 - index), sequence=20 + index)
+            for reference, sequence in (("unseen-hidden", 99), ("unseen-expired", 98), ("unseen-foreign", 97)):
+                retained_filter_group(schema, tx, kb_id=filter_group_id("another-kb") if reference == "unseen-foreign" else state.music.kb_id,
+                                      reference=reference, category="wiki", actors=[scenario["alice"]], at=at,
+                                      sequence=sequence, visible=reference != "unseen-hidden", expired=reference == "unseen-expired")
+            tx.commit()
+    scenario["unseen_storage_before"] = retained_filter_storage_snapshot(state)
+    scenario["unseen_graph_before"] = read_projection_snapshot(real_api_client, state)
+
+
+@when("the reader requests unseen metadata and a one-row unfiltered head")
+def request_unseen_metadata_and_head(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    path = f"/knowledgebases/{real_backend_state.music.slug}/changes"
+    changes_state["unseen_summary"] = real_api_client.get(f"{path}/summary", headers=changes_state["reader_headers"])
+    changes_state["unseen_head"] = real_api_client.get(path, headers=changes_state["reader_headers"], params={"limit": 1})
+
+
+@then("both reads identify the authenticated reader and the other contribution at sequence 12")
+def exact_unseen_metadata_and_head(real_backend_state: SimpleNamespace, changes_state: dict[str, Any]) -> None:
+    summary, head = changes_state["unseen_summary"], changes_state["unseen_head"]
+    assert summary.status_code == 200, summary.text
+    assert head.status_code == 200, head.text
+    assert summary.json() == {
+        "kb_id": real_backend_state.music.kb_id, "account_id": real_backend_state.member.user_id,
+        "revision": 99, "latest_other_content_sequence": 12, "next_expiry_at": "2026-11-09T12:00:00Z",
+    }
+    assert head.json()["head_snapshot"] == {"account_id": real_backend_state.member.user_id, "latest_other_content_sequence": 12}
+    assert [entry["group_id"] for entry in head.json()["items"]] == [filter_group_id("unseen-own-54")]
+    assert head.json()["next_cursor"] is not None
+
+
+@then("metadata and head reads do not alter retained content or checkpoints")
+def unchanged_unseen_reads(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    assert retained_filter_storage_snapshot(real_backend_state) == changes_state["unseen_storage_before"]
+    assert read_projection_snapshot(real_api_client, real_backend_state) == changes_state["unseen_graph_before"]
+
+
+@when("the reader requests filtered and cursor pages and known identities")
+def request_nonhead_unseen_reads(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    path, headers = f"/knowledgebases/{real_backend_state.music.slug}/changes", changes_state["reader_headers"]
+    head = real_api_client.get(path, headers=headers, params={"limit": 1})
+    assert head.status_code == 200, head.text
+    changes_state["unseen_nonheads"] = [
+        real_api_client.get(path, headers=headers, params={"cursor": head.json()["next_cursor"]}),
+        real_api_client.get(path, headers=headers, params={"contributor_id": changes_state["alice"].user_id.upper()}),
+        real_api_client.get(path, headers=headers, params={"category": "wiki"}),
+        real_api_client.get(f"{path}/entries", headers=headers, params={"group_ids": filter_group_id("unseen-shared")}),
+    ]
+
+
+@then("none claims a fresh unfiltered presentation boundary")
+def no_nonhead_unseen_boundary(changes_state: dict[str, Any]) -> None:
+    for response in changes_state["unseen_nonheads"]:
+        assert response.status_code == 200, response.text
+        assert response.json().get("head_snapshot") is None
+
+
+@when("Alice requests unseen metadata while claiming the reader in a query parameter")
+def alice_unseen_summary(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    alice = changes_state["alice"]
+    headers = changes_account_headers(real_api_client, alice.email, "alice-password")
+    changes_state["unseen_summary"] = real_api_client.get(
+        f"/knowledgebases/{real_backend_state.music.slug}/changes/summary", headers=headers,
+        params={"account_id": real_backend_state.member.user_id},
+    )
+
+
+@then("metadata identifies Alice and the reader contribution at sequence 74")
+def exact_alice_unseen_summary(changes_state: dict[str, Any]) -> None:
+    response = changes_state["unseen_summary"]
+    assert response.status_code == 200, response.text
+    assert response.json()["account_id"] == changes_state["alice"].user_id
+    assert response.json()["latest_other_content_sequence"] == 74
+
+
+@when("the last visible other contribution expires exactly at the Changes clock")
+def expire_unseen_contribution(changes_clock: ChangesClock) -> None:
+    changes_clock.instant = datetime(2026, 11, 9, 12, tzinfo=timezone.utc)
+
+
+@then("unseen metadata explicitly reports zero without hidden expired or foreign markers")
+def zero_unseen_summary(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    response = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/summary", headers=changes_state["reader_headers"])
+    assert response.status_code == 200, response.text
+    assert response.json()["latest_other_content_sequence"] == 0
+    assert response.json()["account_id"] == real_backend_state.member.user_id
+
+
+@when(parsers.parse('a "{visitor}" requests unseen metadata'))
+def unauthorized_unseen_summary(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], visitor: str) -> None:
+    state, client = real_backend_state, real_api_client
+    headers = {} if visitor == "anonymous" else changes_account_headers(client, state.outsider.email, state.outsider_password)
+    if visitor == "revoked":
+        admin = changes_account_headers(client, state.admin_email, state.admin_password)
+        grant = client.post(f"/registry/knowledgebases/{state.music.kb_id}/teams", headers=admin, json={"team_id": state.team_b.team_id})
+        assert grant.status_code == 201, grant.text
+        allowed = client.get(f"/knowledgebases/{state.music.slug}/changes/summary", headers=headers)
+        assert allowed.status_code == 200, allowed.text
+        revoked = client.delete(f"/registry/knowledgebases/{state.music.kb_id}/teams/{state.team_b.team_id}", headers=admin)
+        assert revoked.status_code == 204, revoked.text
+    changes_state["unseen_summary"] = client.get(f"/knowledgebases/{state.music.slug}/changes/summary", headers=headers)
+
+
+@then(parsers.parse("unseen metadata denies access with HTTP {status:d} and no private markers"))
+def denied_unseen_summary(changes_state: dict[str, Any], status: int) -> None:
+    response = changes_state["unseen_summary"]
+    assert response.status_code == status, response.text
+    assert not {"kb_id", "account_id", "revision", "latest_other_content_sequence"} & set(response.json())
+
+
+@when("another retained contribution commits while the head resolves current target availability")
+def interleave_unseen_head_snapshot(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+    changes_clock: ChangesClock, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state, schema = real_backend_state, require_graph_schema("music")
+    original = changes.ChangesService.existing_target_ids
+    committed = False
+
+    def availability_with_contribution(service: Any, tx: Any, object_kind: str, identities: set[str]) -> set[str]:
+        nonlocal committed
+        result = original(service, tx, object_kind, identities)
+        if not committed:
+            committed = True
+            with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+                with db.transaction("write") as writer:
+                    retained_filter_group(schema, writer, kb_id=state.music.kb_id, reference="unseen-concurrent", category="wiki",
+                                          actors=[changes_state["alice"]], at=changes_clock.now(), sequence=100)
+                    streams = schema.package.ActivityStream.manager(writer)
+                    stream = streams.filter(activity_kb_id=state.music.kb_id).first()
+                    for field in ("activity_content_sequence", "activity_revision"):
+                        setattr(stream, field, schema.fields(schema.package.ActivityStream)[field].wrapper(100))
+                    streams.update(stream)
+                    writer.commit()
+        return result
+
+    monkeypatch.setattr(changes.ChangesService, "existing_target_ids", availability_with_contribution)
+    request_unseen_metadata_and_head(state, real_api_client, changes_state)
+    assert committed, "The real head must resolve its returned target availability"
+
+
+@then("the head snapshot stays at 12 while subsequent metadata reports 100")
+def exact_atomic_unseen_head(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    response = changes_state["unseen_head"]
+    assert response.status_code == 200, response.text
+    assert response.json()["head_snapshot"] == {"account_id": real_backend_state.member.user_id, "latest_other_content_sequence": 12}
+    assert response.json()["revision"] == 99
+    assert [entry["group_id"] for entry in response.json()["items"]] == [filter_group_id("unseen-own-54")]
+    latest = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/summary", headers=changes_state["reader_headers"])
+    assert latest.status_code == 200, latest.text
+    assert latest.json()["latest_other_content_sequence"] == 100
+

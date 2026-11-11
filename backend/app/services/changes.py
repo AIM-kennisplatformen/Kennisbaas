@@ -968,7 +968,7 @@ class ChangesService:
             ]
 
     def read(
-        self, *, limit: int = 50, cursor: str | None = None,
+        self, *, account_id: str, limit: int = 50, cursor: str | None = None,
         contributor_id: str | None = None, category: str | None = None,
     ) -> dict[str, Any]:
         if not 1 <= limit <= 100:
@@ -1010,7 +1010,12 @@ class ChangesService:
                     latest_content_at=last["latest_content_at"],
                     content_sequence=last["content_sequence"], group_id=last["group_id"],
                 ).encode()
-            return {"kb_id": self.kb_id, "revision": revision, "items": items, "next_cursor": next_cursor}
+            head_snapshot = None
+            if after is None and filters.contributor_id is None and filters.category is None:
+                head_snapshot = {"account_id": account_id,
+                                 "latest_other_content_sequence": self._other_content_sequence(tx, now, account_id)}
+            return {"kb_id": self.kb_id, "revision": revision, "items": items,
+                    "next_cursor": next_cursor, "head_snapshot": head_snapshot}
 
     def read_entries(
         self, group_ids: Sequence[str], *, contributor_id: str | None = None, category: str | None = None,
@@ -1051,6 +1056,31 @@ class ChangesService:
             f"not {{ {group} has activity_visible false; }}; "
             f"{expiry} > {format_value(now.replace(tzinfo=None))}; "
         )
+
+    def _other_content_sequence(self, tx: Any, now: datetime, account_id: str) -> int:
+        # A later own edit can advance the group without advancing its other contributors.
+        rows = tx.execute(
+            f"match {self._retained_match(now)} "
+            "$contributor isa activity_contributor, has activity_group_id $identity, "
+            "has activity_user_id $user, has activity_content_sequence $sequence; "
+            f"$user != {format_value(account_id)}; "
+            'reduce $latest = max($sequence); fetch {"sequence": $latest};'
+        )
+        return (rows[0]["sequence"] or 0) if rows else 0
+
+    def read_summary(self, account_id: str) -> dict[str, Any]:
+        now = utc(self.clock())
+        with self.db.transaction("read") as tx:
+            revision = self.revision(tx)
+            latest_other = self._other_content_sequence(tx, now, account_id)
+            expiry = tx.execute(
+                f"match {self._retained_match(now)} "
+                'reduce $earliest = min($expiry); fetch {"expiry": $earliest};'
+            )
+            next_expiry = expiry[0]["expiry"] if expiry else None
+            return {"kb_id": self.kb_id, "account_id": account_id, "revision": revision,
+                    "latest_other_content_sequence": latest_other,
+                    "next_expiry_at": timestamp(datetime.fromisoformat(next_expiry)) if next_expiry is not None else None}
 
     def read_filters(self) -> dict[str, Any]:
         now = utc(self.clock())

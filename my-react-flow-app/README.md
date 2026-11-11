@@ -97,6 +97,26 @@ created-node handling after hydration, and graph/schema-driven pass rather than
 a redundant per-update waterfall.
 This does not add wiki visit state or change the saved markdown/journal format.
 
+The Changes handle has a subtle dot for retained unseen contributions by other
+accounts. It remains available while the drawer is closed or Todo is empty.
+Opening the latest unfiltered feed acknowledges only its successfully presented
+head snapshot. Live presentation at the latest position follows the same rule;
+hidden browser documents, active filters, older restored positions and requests
+still in flight do not acknowledge hidden or future work. **New changes** returns
+to the latest ordering; clear active filters before acknowledging the unfiltered
+feed. Another person's new contribution can reactivate a seen shared group,
+without a later own edit concealing it. Expired and suppressed net-zero groups
+do not leave an orphaned dot.
+
+Only a nonnegative integer acknowledgment is stored in browser local storage,
+under the full immutable knowledgebase/account identity. Reload, room generation
+and document replacement do not change that key. Separate browser storage,
+accounts and new knowledgebases never inherit it, even when a slug is reused.
+Same-key browser storage notifications can advance but never rewind it. Storage
+failure keeps acknowledgment in memory until the drawer owner unmounts. Nothing
+is sent to the server as a read receipt; there are no numeric counts, notification
+channels or cross-device reading state.
+
 The feed loads all retained pages and distinguishes an unavailable read from
 empty history. Current account access and immutable knowledgebase identity scope
 every read. Entries expire 90 days after their latest content edit, including in

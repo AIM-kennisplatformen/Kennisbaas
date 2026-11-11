@@ -1187,3 +1187,45 @@ Feature: Retained knowledgebase Changes
       | category       | whitespace |
       | category       | oversized |
 
+  Scenario: Read viewer-specific content metadata across all retained groups
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And retained unseen history has 55 newer own groups and an older shared contribution
+    When the reader requests unseen metadata and a one-row unfiltered head
+    Then both reads identify the authenticated reader and the other contribution at sequence 12
+    And metadata and head reads do not alter retained content or checkpoints
+
+  Scenario: Filtered pages and older cursors cannot claim an unfiltered head snapshot
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And retained unseen history has 55 newer own groups and an older shared contribution
+    When the reader requests filtered and cursor pages and known identities
+    Then none claims a fresh unfiltered presentation boundary
+
+  Scenario: Read the same retained content relative to another authenticated viewer
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And retained unseen history has 55 newer own groups and an older shared contribution
+    When Alice requests unseen metadata while claiming the reader in a query parameter
+    Then metadata identifies Alice and the reader contribution at sequence 74
+
+  Scenario: Expired and hidden other contributions leave no retained metadata marker
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And retained unseen history has 55 newer own groups and an older shared contribution
+    When the last visible other contribution expires exactly at the Changes clock
+    Then unseen metadata explicitly reports zero without hidden expired or foreign markers
+
+  Scenario Outline: Authorize unseen metadata before exposing viewer or content markers
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When a "<visitor>" requests unseen metadata
+    Then unseen metadata denies access with HTTP <status> and no private markers
+
+    Examples:
+      | visitor   | status |
+      | anonymous | 401    |
+      | outsider  | 403    |
+      | revoked   | 403    |
+
+  Scenario: Keep a head watermark in the actual page read transaction
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And retained unseen history has 55 newer own groups and an older shared contribution
+    When another retained contribution commits while the head resolves current target availability
+    Then the head snapshot stays at 12 while subsequent metadata reports 100
+

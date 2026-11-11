@@ -7,6 +7,7 @@ import { getLightEntityColor } from '../utils/colorUtils';
 import { cn } from '../lib/utils';
 import { activeKnowledgebaseContextAtom } from '../store/schemaAtom';
 import { useUserSession } from '../hooks/useUserSession';
+import { useChangesUnseen } from '../hooks/useChangesUnseen';
 import { getCurrentEntry } from '../utils/authSession';
 import { ChangesPanel } from './ChangesPanel';
 
@@ -51,12 +52,13 @@ function TodoItem({ entity, issues, onClick, schema }) {
   );
 }
 
-function DrawerHandle({ active, label, children, onClick, panelId, buttonRef }) {
+function DrawerHandle({ active, label, children, onClick, panelId, buttonRef, unseen, indicatorId }) {
   return (
     <button
       ref={buttonRef}
       type="button"
       aria-label={label}
+      aria-describedby={unseen ? indicatorId : undefined}
       aria-expanded={active}
       aria-controls={panelId}
       onClick={onClick}
@@ -71,6 +73,7 @@ function DrawerHandle({ active, label, children, onClick, panelId, buttonRef }) 
         {active ? <ChevronLeft className="size-3" /> : <ChevronRight className="size-3" />}
       </span>
       <span className="text-xs font-medium whitespace-nowrap" style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>{children}</span>
+      {unseen && <span id={indicatorId} role="img" aria-label="Unseen changes from other people" className="absolute right-1 top-6 size-2 rounded-full bg-amber-300" />}
       <span className="absolute bottom-2 left-1/2 -translate-x-1/2" aria-hidden="true">
         {active ? <ChevronLeft className="size-3" /> : <ChevronRight className="size-3" />}
       </span>
@@ -88,6 +91,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
   const entry = getCurrentEntry(context?.kbSlug);
   const panelId = useId();
   const headingId = useId();
+  const unseenId = useId();
   const todoHandle = useRef(null);
   const changesHandle = useRef(null);
   const scrollRef = useRef(null);
@@ -99,6 +103,10 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
     && entry.accountId === context.accountId;
   const identity = canRead ? JSON.stringify([context.kbId, context.accountId]) : null;
   if (readingCacheRef.current?.identity !== identity) readingCacheRef.current = { identity };
+  const { unseen, acknowledge, failAccess, retry, accessError } = useChangesUnseen({
+    kbId: context?.kbId, accountId: context?.accountId, kbSlug: context?.kbSlug, token: account?.token, enabled: Boolean(canRead),
+  });
+  if (accessError) readingCacheRef.current = { identity };
 
   useEffect(() => {
     if (count === 0) setActiveTab((current) => current === 'todo' ? null : current);
@@ -147,9 +155,15 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
             className={cn('min-h-0 flex-1 overflow-y-auto', activeTab === 'changes' && 'pr-8')}>
             {activeTab === 'todo' ? unfinishedNodes.map(({ entity, issues }) => (
               <TodoItem key={entity.concept_uuid} entity={entity} issues={issues} schema={schema} onClick={selectTodo} />
-            )) : canRead ? (
+            )) : canRead ? accessError ? (
+              <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+                <p>Could not load Changes.</p><p>{accessError.message}</p>
+                <button type="button" onClick={retry} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
+              </div>
+            ) : (
               <ChangesPanel key={`${context.kbId}:${context.accountId}`} kbId={context.kbId} accountId={context.accountId} kbSlug={context.kbSlug} token={account.token}
-                cache={readingCacheRef.current} scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={selectChange} />
+                cache={readingCacheRef.current} scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={selectChange}
+                onPresented={acknowledge} onAccessError={failAccess} />
             ) : <p role="status" className="p-4 text-sm text-gray-300">Opening knowledgebase…</p>}
           </div>
         </aside>
@@ -163,7 +177,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
             {activeTab === 'todo' ? 'Hide' : `${count} to-do${count !== 1 ? 's' : ''}`}
           </DrawerHandle>
         )}
-        <DrawerHandle active={activeTab === 'changes'} label="Changes" panelId={panelId} buttonRef={changesHandle} onClick={() => toggle('changes')}>Changes</DrawerHandle>
+        <DrawerHandle active={activeTab === 'changes'} label="Changes" panelId={panelId} buttonRef={changesHandle} onClick={() => toggle('changes')} unseen={unseen} indicatorId={unseenId}>Changes</DrawerHandle>
       </div>
     </div>
   );

@@ -214,6 +214,9 @@ function filteredFixtureItems(request, items) {
   return items.filter((entry) => (!search.get('contributor_id') || entry.contributors.some((actor) => actor.user_id === search.get('contributor_id')))
     && (!search.get('category') || entry.category === search.get('category')));
 }
+function fixtureOtherSequence() {
+  return Math.max(0, ...fixtureFeed.items.flatMap((entry) => entry.contributors.filter((actor) => actor.user_id !== BOB_ID).map((actor) => actor.last_content_sequence)));
+}
 function installMemberHandlers() {
   const token = fixtureToken;
   const feed = fixtureFeed;
@@ -231,9 +234,15 @@ function installMemberHandlers() {
         graph_subset: { field_name: null, values: [], assigned_values: [] },
       });
     }),
+    http.get('*/knowledgebases/music/changes/summary', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
+      return HttpResponse.json({ kb_id: KB_ID, account_id: BOB_ID, revision: fixtureFeed.revision,
+        latest_other_content_sequence: fixtureOtherSequence(), next_expiry_at: null });
+    }),
     http.get('*/knowledgebases/music/changes', ({ request }) => {
       if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
-      return HttpResponse.json({ ...feed, items: filteredFixtureItems(request, feed.items) });
+      return HttpResponse.json({ ...feed, items: filteredFixtureItems(request, feed.items),
+        head_snapshot: new URL(request.url).searchParams.size ? null : { account_id: BOB_ID, latest_other_content_sequence: fixtureOtherSequence() } });
     }),
     http.get('*/knowledgebases/music/changes/filters', ({ request }) => {
       if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
