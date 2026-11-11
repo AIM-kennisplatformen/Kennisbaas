@@ -9,7 +9,7 @@ from threading import Event, Thread
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, field_validator
 from type_bridge.crud.formatting import format_value
 
 from app.models.changes import (
@@ -53,7 +53,29 @@ def position_summary(category: str, targets: Sequence[Mapping[str, Any]]) -> str
     return f"{verb} {subject}"
 
 
-class FeedCursor(ActivityValue):
+class FeedFilters(ActivityValue):
+    contributor_id: UUID | None = None
+    category: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @field_validator("category")
+    @classmethod
+    def semantic_category(cls, value: str | None) -> str | None:
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError("Changes category must not be blank")
+        return value
+
+    def condition(self) -> str:
+        category = f"$group has activity_category {format_value(self.category)}; " if self.category is not None else ""
+        contributor = (
+            "$filter_contributor isa activity_contributor, has activity_group_id $identity, "
+            f"has activity_user_id {format_value(str(self.contributor_id))}; "
+        ) if self.contributor_id is not None else ""
+        return category + contributor
+
+
+class FeedCursor(FeedFilters):
     kb_id: str
     latest_content_at: AwareDatetime
     content_sequence: int = Field(ge=1, strict=True)
@@ -63,14 +85,14 @@ class FeedCursor(ActivityValue):
         return base64.urlsafe_b64encode(self.model_dump_json().encode()).decode().rstrip("=")
 
     @classmethod
-    def decode(cls, value: str, kb_id: str) -> FeedCursor:
+    def decode(cls, value: str, kb_id: str, filters: FeedFilters) -> FeedCursor:
         try:
             if len(value) > 2048:
                 raise ValueError("Cursor is too long")
             raw = base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
             cursor = cls.model_validate_json(raw)
-            if cursor.kb_id != kb_id:
-                raise ValueError("Cursor belongs to another knowledgebase")
+            if cursor.kb_id != kb_id or cursor.contributor_id != filters.contributor_id or cursor.category != filters.category:
+                raise ValueError("Cursor belongs to another Changes query")
             return cursor
         except ValueError as exc:
             raise ValueError("Invalid Changes cursor") from exc
@@ -945,10 +967,14 @@ class ChangesService:
                 for target in entry["targets"]
             ]
 
-    def read(self, *, limit: int = 50, cursor: str | None = None) -> dict[str, Any]:
+    def read(
+        self, *, limit: int = 50, cursor: str | None = None,
+        contributor_id: str | None = None, category: str | None = None,
+    ) -> dict[str, Any]:
         if not 1 <= limit <= 100:
             raise ValueError("Changes page size must be between 1 and 100")
-        after = FeedCursor.decode(cursor, self.kb_id) if cursor is not None else None
+        filters = FeedFilters(contributor_id=contributor_id, category=category)
+        after = FeedCursor.decode(cursor, self.kb_id, filters) if cursor is not None else None
         now = utc(self.clock())
         with self.db.transaction("read") as tx:
             stream = self.schema.package.ActivityStream.manager(tx).filter(activity_kb_id=self.kb_id).first()
@@ -964,11 +990,9 @@ class ChangesService:
                     f"{{ $latest == {time}; $sequence == {sequence}; $identity < {identity}; }};"
                 )
             rows = tx.execute(
-                f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
-                "has activity_group_id $identity, has activity_latest_content_at $latest, "
-                "has activity_content_sequence $sequence, has activity_expires_at $expiry; "
-                "not { $group has activity_visible false; }; "
-                f"$expiry > {format_value(now.replace(tzinfo=None))}; {condition} "
+                f"match {self._retained_match(now)} "
+                "$group has activity_latest_content_at $latest, has activity_content_sequence $sequence; "
+                f"{filters.condition()} {condition} "
                 f"sort $latest desc, $sequence desc, $identity desc; limit {limit + 1}; "
                 'fetch {"group_id": $identity};'
             )
@@ -982,15 +1006,18 @@ class ChangesService:
             if len(rows) > limit:
                 last = items[-1]
                 next_cursor = FeedCursor(
-                    kb_id=self.kb_id,
+                    kb_id=self.kb_id, **filters.model_dump(),
                     latest_content_at=last["latest_content_at"],
                     content_sequence=last["content_sequence"], group_id=last["group_id"],
                 ).encode()
             return {"kb_id": self.kb_id, "revision": revision, "items": items, "next_cursor": next_cursor}
 
-    def read_entries(self, group_ids: Sequence[str]) -> dict[str, Any]:
+    def read_entries(
+        self, group_ids: Sequence[str], *, contributor_id: str | None = None, category: str | None = None,
+    ) -> dict[str, Any]:
         if not 1 <= len(group_ids) <= 100:
             raise ValueError("Changes refresh requires between 1 and 100 group identities")
+        filters = FeedFilters(contributor_id=contributor_id, category=category)
         identities = list(dict.fromkeys(str(UUID(identity)) for identity in group_ids))
         requested = " or ".join(
             f"{{ $group has activity_group_id {format_value(identity)}; }}" for identity in identities
@@ -1000,10 +1027,7 @@ class ChangesService:
             stream = self.schema.package.ActivityStream.manager(tx).filter(activity_kb_id=self.kb_id).first()
             revision = stream.activity_revision.value if stream is not None else 0
             rows = tx.execute(
-                f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
-                "has activity_group_id $identity, has activity_expires_at $expiry; "
-                "not { $group has activity_visible false; }; "
-                f"$expiry > {format_value(now.replace(tzinfo=None))}; {requested}; "
+                f"match {self._retained_match(now)} {filters.condition()} {requested}; "
                 f'limit {len(identities)}; fetch {{"group_id": $identity}};'
             )
             found = {row["group_id"] for row in rows}
@@ -1016,6 +1040,53 @@ class ChangesService:
             return {
                 "kb_id": self.kb_id, "revision": revision, "items": items,
                 "missing_ids": [identity for identity in identities if identity not in found],
+            }
+
+    def _retained_match(
+        self, now: datetime, *, group: str = "$group", identity: str = "$identity", expiry: str = "$expiry",
+    ) -> str:
+        return (
+            f"{group} isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
+            f"has activity_group_id {identity}, has activity_expires_at {expiry}; "
+            f"not {{ {group} has activity_visible false; }}; "
+            f"{expiry} > {format_value(now.replace(tzinfo=None))}; "
+        )
+
+    def read_filters(self) -> dict[str, Any]:
+        now = utc(self.clock())
+        with self.db.transaction("read") as tx:
+            revision = self.revision(tx)
+            retained = self._retained_match(now)
+            categories = tx.execute(
+                f"match {retained} $group has activity_category $category; "
+                'select $category; distinct; fetch {"category": $category};'
+            )
+            newer = self._retained_match(now, group="$newer_group", identity="$newer_identity", expiry="$newer_expiry")
+            rows = tx.execute(
+                f"match {retained} "
+                "$contributor isa activity_contributor, has activity_group_id $identity, "
+                "has activity_user_id $user, has activity_name $name, "
+                "has activity_avatar_initials $initials, has activity_avatar_color $color, "
+                "has activity_latest_content_at $latest, has activity_content_sequence $sequence; "
+                f"not {{ {newer} "
+                "$newer_contributor isa activity_contributor, has activity_group_id $newer_identity, "
+                "has activity_user_id $user, has activity_latest_content_at $newer_latest, "
+                "has activity_content_sequence $newer_sequence; "
+                "{ $newer_latest > $latest; } or "
+                "{ $newer_latest == $latest; $newer_sequence > $sequence; } or "
+                "{ $newer_latest == $latest; $newer_sequence == $sequence; $newer_identity > $identity; }; }; "
+                'fetch {"user_id": $user, "name": $name, "initials": $initials, "color": $color};'
+            )
+            # The database selects one presentation per account using that
+            # contributor's own freshness, not another shared participant's edit.
+            contributors = [{
+                "user_id": row["user_id"], "name": row["name"],
+                "avatar": {"initials": row["initials"], "color": row["color"]},
+            } for row in rows]
+            return {
+                "kb_id": self.kb_id, "revision": revision,
+                "contributors": sorted(contributors, key=lambda actor: (actor["name"].casefold(), actor["user_id"])),
+                "categories": sorted(row["category"] for row in categories),
             }
 
     def _entry(self, tx: Any, group: Any, now: datetime) -> dict[str, Any]:

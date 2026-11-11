@@ -20,6 +20,7 @@ const REPLACEMENT_KB_ID = '716eab1e-1c7d-42c9-8624-44af3be61270';
 const TEAM_ID = 'e11cd96d-ff85-4f74-b849-e94667021270';
 const BOB = { userId: 'b737b10e-cb07-43ef-9a32-a644f1cb1272', email: 'bob@example.com', name: 'Bob Jansen', isAdmin: false };
 const ALICE = { userId: '1f50f919-6ef8-4673-b20e-21b92e311271', email: 'alice@example.com', name: 'Alice Vermeer', isAdmin: false };
+const NAMESAKE = { userId: 'eaa25116-7ad5-4ba6-8449-ec5bcefc1340', email: 'namesake@example.com', name: ALICE.name, isAdmin: false };
 const names = ['Miles Davis', 'Nina Simone', 'John Coltrane', 'Thelonious Monk', 'Ella Fitzgerald'];
 const targetIds = [
   '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270', '8e7b41f6-20e6-4053-8655-f9fe96b21270',
@@ -62,6 +63,44 @@ function responsePlan(body, { status = 200, cursor = null, held = false, account
 let fixture;
 let screen;
 
+function matchingFilterRows(current, search) {
+  return current.filterHistory.filter((entry) => (!search.get('contributor_id')
+    || entry.contributors.some((actor) => actor.user_id === search.get('contributor_id')))
+    && (!search.get('category') || entry.category === search.get('category')));
+}
+function filterChoices(current) {
+  const accounts = new Map();
+  const entries = current.filterHistory ?? current.liveFeed?.items ?? current.pending?.[0]?.body?.items ?? [];
+  for (const entry of entries) for (const actor of entry.contributors) {
+    if (!accounts.has(actor.user_id)) accounts.set(actor.user_id, { user_id: actor.user_id, name: actor.name, avatar: actor.avatar });
+  }
+  return { kb_id: KB_ID, revision: current.filterHistory ? 60 : 50, contributors: [...accounts.values()], categories: [...new Set(entries.map((entry) => entry.category))].sort() };
+}
+async function filterPageResponse(current, request) {
+  const search = new URL(request.url).searchParams;
+  const contributor = search.get('contributor_id') ?? '';
+  const category = search.get('category') ?? '';
+  const rows = matchingFilterRows(current, search);
+  let offset = 0;
+  if (search.has('cursor')) {
+    const cursor = JSON.parse(atob(search.get('cursor')));
+    if (cursor.contributor !== contributor || cursor.category !== category) return HttpResponse.json({ detail: 'Cursor belongs to another filter query.' }, { status: 422 });
+    offset = rows.findIndex((entry) => entry.group_id === cursor.group_id) + 1;
+    if (offset === 0) return HttpResponse.json({ detail: 'Unknown filter cursor.' }, { status: 422 });
+  }
+  const items = rows.slice(offset, offset + current.filterPageSize);
+  const next = offset + items.length < rows.length ? btoa(JSON.stringify({ contributor, category, group_id: items.at(-1).group_id })) : null;
+  const response = HttpResponse.json({ ...page(items, { nextCursor: next }), revision: 60 });
+  current.filterReads += 1;
+  const gate = current.filterGate;
+  if (gate && gate.kind === (search.has('cursor') ? 'page' : 'refresh')) {
+    current.filterGate = null;
+    gate.started.resolve();
+    await gate.released.promise;
+    gate.responded.resolve();
+  }
+  return response;
+}
 function installHandlers() {
   if (!fixture) return;
   const current = fixture;
@@ -79,6 +118,9 @@ function installHandlers() {
     http.get('*/knowledgebases/music/changes', async ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
+      if (current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterHistory) return filterPageResponse(current, request);
       if (current.liveFeed) {
         current.liveReads += 1;
         const response = current.liveError
@@ -108,8 +150,27 @@ function installHandlers() {
       next.responded.resolve();
       return response;
     }),
+    http.get('*/knowledgebases/music/changes/filters', async ({ request }) => {
+      if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
+      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterChoiceError) return HttpResponse.json({ detail: 'Filter choices are temporarily unavailable.' }, { status: 503 });
+      const response = HttpResponse.json(current.filterChoicesOverride ?? filterChoices(current));
+      const gate = current.filterChoiceGate;
+      if (gate) { current.filterChoiceGate = null; gate.started.resolve(); await gate.released.promise; gate.responded.resolve(); }
+      return response;
+    }),
     http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
       if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
+      if (current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterHistory) {
+        const search = new URL(request.url).searchParams;
+        const ids = search.getAll('group_ids');
+        const rows = matchingFilterRows(current, search);
+        return HttpResponse.json({ kb_id: KB_ID, revision: 60,
+          items: rows.filter((entry) => ids.includes(entry.group_id)),
+          missing_ids: ids.filter((id) => !rows.some((entry) => entry.group_id === id)) });
+      }
       if (current.liveFeed) {
         const ids = new URL(request.url).searchParams.getAll('group_ids');
         current.knownReads += 1;
@@ -293,6 +354,74 @@ async function latestPosition() {
   await noPendingChanges();
 }
 
+const contributorFilter = () => screen.getByRole('combobox', { name: 'Contributor', exact: true });
+const categoryFilter = () => screen.getByRole('combobox', { name: 'Change type', exact: true });
+const clearFilters = () => screen.getByRole('button', { name: 'Clear filters', exact: true }).click();
+const displayedGroupIds = () => renderedRows().map((row) => row.dataset.changeGroupId);
+const expectGroups = (ids) => expect.poll(displayedGroupIds).toEqual(ids);
+function filteredHistory() {
+  const own = movement(1);
+  own.contributors = [{ ...own.contributors[0], user_id: BOB.userId, name: BOB.name }];
+  const shared = { ...movement(2), category: 'wiki', command_kind: 'wiki-edit', summary: 'Edited the wiki text of John Coltrane',
+    targets: [{ ...movement(2).targets[0], object_kind: 'wiki' }], details: {},
+    contributors: [movement(2).contributors[0], { ...movement(2).contributors[0], user_id: BOB.userId, name: BOB.name }] };
+  const rename = { ...movement(3), category: 'rename', command_kind: 'set-field', summary: 'Renamed Thelonious Monk',
+    details: { changes: [{ ...movement(3).targets[0], property: 'label', before: 'Thelonious Monk', after: 'Thelonious Sphere Monk' }] } };
+  const namesake = { ...movement(0), group_id: '4baaf54a-b17d-41ed-8bf6-dfa651d41340', category: 'property', command_kind: 'set-field',
+    summary: 'Updated Miles Davis', first_content_at: '2026-11-08T11:55:00Z', latest_content_at: '2026-11-08T11:55:00Z', content_sequence: 1,
+    contributors: [{ ...movement(0).contributors[0], user_id: NAMESAKE.userId, name: NAMESAKE.name,
+      first_content_at: '2026-11-08T11:55:00Z', latest_content_at: '2026-11-08T11:55:00Z', last_content_sequence: 1 }],
+    details: { changes: [{ ...movement(0).targets[0], property: 'birth_year', before: 1925, after: 1926 }] } };
+  return [movement(0), own, shared, rename, movement(4), namesake];
+}
+async function openFilterFixture(scrollable = false) {
+  await openLiveFixture();
+  fixture.liveFeed = null;
+  fixture.filterHistory = scrollable ? liveRows() : filteredHistory();
+  fixture.filterPageSize = scrollable ? 18 : 2;
+  fixture.filterReads = 0;
+  fixture.filterAllGates = [];
+  installHandlers();
+}
+async function chooseContributor(account = ALICE) {
+  await contributorFilter().selectOptions(account.userId);
+}
+async function chooseWiki() { await categoryFilter().selectOptions('wiki'); }
+async function expectSharedWiki() {
+  await expectGroups([groupIds[2]]);
+  const row = renderedRows()[0];
+  expect(row.textContent).toContain(ALICE.name);
+  expect(row.textContent).toContain(BOB.name);
+  expect(row.querySelector('button[aria-expanded]').textContent.trim()).toBe('Edited the wiki text of John Coltrane');
+  row.querySelector('button[aria-expanded]').click();
+  await expect.element(screen.getByRole('button', { name: /compare|diff|restore|undo|redo/i })).not.toBeInTheDocument();
+  expect(row.textContent).not.toMatch(/words? added|words? removed|sha256/i);
+}
+async function filteredIntent(mode = 'latest') {
+  const list = screen.getByRole('list', { name: 'Retained changes', exact: true });
+  await expect.element(list).toHaveAttribute('data-filters-active', 'true');
+  await expect.element(list).toHaveAttribute('data-reading-mode', mode);
+}
+async function expectUnfilteredPage() {
+  await expectGroups(groupIds.slice(0, 2));
+  await expect.element(contributorFilter()).toHaveValue('');
+  await expect.element(categoryFilter()).toHaveValue('');
+  await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-filters-active', 'false');
+}
+function filterGate(kind) {
+  const gate = { kind, started: Promise.withResolvers(), released: Promise.withResolvers(), responded: Promise.withResolvers() };
+  fixture.filterAllGates.push(gate);
+  return gate;
+}
+function watchFilterPrivacy(predicate) {
+  fixture.observer = new MutationObserver(() => { if (predicate()) fixture.forbiddenSeen.push('stale private filter result'); });
+  fixture.observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+}
+async function filterOptionsError() {
+  await expect.element(screen.getByRole('alert')).toHaveTextContent(/filter/i);
+  await expect.element(screen.getByRole('button', { name: 'Retry filters', exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/No changes in the last 90 days/)).not.toBeInTheDocument();
+}
 describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     await cleanup();
@@ -300,6 +429,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     for (const plan of fixture?.allPlans ?? []) plan.released.resolve();
     fixture?.liveGate?.released.resolve();
     fixture?.staleGate?.released.resolve();
+    for (const gate of fixture?.filterAllGates ?? []) gate.released.resolve();
     fixture = null;
     clearStoredUserToken();
     window.sessionStorage.removeItem(CURRENT_ENTRY_STORAGE_KEY);
@@ -653,5 +783,181 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await frame();
     });
     Then("inline toggling retains that expanded group's visible pixel offset", () => anchorPreserved());
+  });
+  Scenario('Apply and clear contributor and category filters beyond the loaded page', ({ Given, When, Then, And }) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    Then('only the first two unfiltered group identities are displayed', () => expectGroups(groupIds.slice(0, 2)));
+    And('contributor choices include distinct same-name accounts from unloaded retained history', async () => {
+      const options = () => [...contributorFilter().element().options].filter((option) => [ALICE.userId, NAMESAKE.userId].includes(option.value));
+      await expect.poll(() => options().length).toBe(2);
+      expect(options().every((option) => option.textContent.includes(ALICE.name))).toBe(true);
+      expect(new Set(options().map((option) => option.textContent)).size).toBe(2);
+      expect([...categoryFilter().element().options].some((option) => option.value === 'wiki')).toBe(true);
+    });
+    When("I choose Alice's contributor filter", () => chooseContributor());
+    Then("only Alice's first matching page is displayed", () => expectGroups([groupIds[0], groupIds[2]]));
+    When('I choose the wiki change type', chooseWiki);
+    Then('the shared wiki is the only displayed group with both contributors and its combined summary', expectSharedWiki);
+    And('this latest reader remains explicitly filtered rather than latest unfiltered', () => filteredIntent());
+    When('I clear the Changes filters', clearFilters);
+    Then('the unfiltered first page returns without old filter rows or cursors', expectUnfilteredPage);
+  });
+
+  Scenario('Browse all filtered pages using the selected query', ({ Given, When, Then, And }) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('I load the next older Changes page', async () => { await expectGroups([groupIds[0], groupIds[2]]); await olderHandle().click(); });
+    Then("all four Alice group identities are displayed in order without another account's movement", () => expectGroups([groupIds[0], groupIds[2], groupIds[3], groupIds[4]]));
+    And('no older matching page remains', async () => { await expect.element(olderHandle()).not.toBeInTheDocument(); });
+  });
+
+  Scenario('Live matching inserts and corrected participants enter and leave the active query', ({ Given, When, Then, And }) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    And("I choose Bob's contributor filter and the wiki change type", async () => { await chooseContributor(BOB); await chooseWiki(); });
+    Then('the shared wiki is the only displayed group with both contributors and its combined summary', expectSharedWiki);
+    When("the saved shared wiki loses Bob's contribution and a new shared wiki includes him", async () => {
+      const shared = fixture.filterHistory[2];
+      fixture.filterHistory[2] = { ...shared, revision: 51, contributors: shared.contributors.filter((actor) => actor.user_id !== BOB.userId) };
+      fixture.newSharedId = '815f4505-ebd6-4b79-b421-190a10e71340';
+      fixture.filterHistory.unshift({ ...shared, group_id: fixture.newSharedId, revision: 52, content_sequence: 52, latest_content_at: '2026-11-08T12:05:00Z' });
+      fixture.provider.emit('stateless', { payload: JSON.stringify({ type: 'changes-invalidated', kb_id: KB_ID, room_generation: 'reader-generation', revision: 52 }) });
+    });
+    Then('only the new shared wiki is displayed rather than the excluded known identity', () => expectGroups([fixture.newSharedId]));
+    When('another knowledgebase announces saved activity', async () => {
+      fixture.provider.emit('stateless', { payload: JSON.stringify({ type: 'changes-invalidated', kb_id: REPLACEMENT_KB_ID, room_generation: 'reader-generation', revision: 99 }) });
+      await frame();
+    });
+    Then('the current filtered result still contains only the new shared wiki', () => expectGroups([fixture.newSharedId]));
+  });
+
+  ScenarioOutline('Fence delayed responses from a replaced filter query', ({ Given, When, Then, And }, variables) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('an old-filter "<response>" response is held', async () => {
+      await expectGroups([groupIds[0], groupIds[2]]);
+      fixture.heldFilter = filterGate(variables.response);
+      fixture.filterGate = fixture.heldFilter;
+      if (variables.response === 'page') await olderHandle().click();
+      else fixture.provider.emit('synced', { state: true });
+      await fixture.heldFilter.started.promise;
+    });
+    And('I clear the Changes filters', clearFilters);
+    Then('the unfiltered first page returns without old filter rows or cursors', async () => {
+      await expectUnfilteredPage();
+      watchFilterPrivacy(() => displayedGroupIds().some((id) => [groupIds[2], groupIds[3], groupIds[4]].includes(id)));
+    });
+    When('the old-filter response finally arrives', async () => { fixture.heldFilter.released.resolve(); await fixture.heldFilter.responded.promise; await frame(); });
+    Then('no old-filter result or option flashes over the current unfiltered query', async () => { await expectUnfilteredPage(); expect(fixture.forbiddenSeen).toEqual([]); });
+  });
+
+  Scenario('Keep filtered older reading across close live refresh and credential renewal', ({ Given, When, Then, And }) => {
+    Given('Music has scrollable contributor-filtered retained history', () => openFilterFixture(true));
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('I close and reopen the filtered Changes reader', async () => { await changesHandle().click(); await frame(); await openReader(); });
+    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    And('restored older reading still has active filters', () => filteredIntent('restored'));
+    When('a matching new head arrives after Bob renews credentials', async () => {
+      fixture.filterHistory.unshift({ ...liveRows()[0], group_id: '815f4505-ebd6-4b79-b421-190a10e71340', revision: 60, content_sequence: 60, latest_content_at: '2026-11-08T12:06:00Z' });
+      vi.setSystemTime(new Date('2026-11-09T12:00:01Z'));
+      enter(KB_ID, BOB);
+    });
+    Then('credential renewal preserves the same expanded group and visible pixel offset', () => anchorPreserved());
+    And('New changes offers a deliberate return to newest activity', pendingChanges);
+    When('I activate New changes', () => newChanges().click());
+    Then('the filtered reader returns to physical top without becoming latest unfiltered', async () => { await expect.poll(() => scrollContainer().scrollTop).toBe(0); await filteredIntent(); await noPendingChanges(); });
+    When('I clear the Changes filters', clearFilters);
+    Then('the unfiltered query starts at physical top without restored expansion or an older anchor', async () => {
+      await expect.element(contributorFilter()).toHaveValue('');
+      await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-filters-active', 'false');
+      await expect.poll(() => scrollContainer().scrollTop).toBe(0);
+      expect(renderedRows().every((row) => row.querySelector('button[aria-expanded]').getAttribute('aria-expanded') === 'false')).toBe(true);
+    });
+  });
+
+  Scenario('A choices failure is not an empty history and retry preserves older reading', ({ Given, When, Then, And }) => {
+    Given('Music has scrollable contributor-filtered retained history', () => openFilterFixture(true));
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('I read an expanded older group partway through its visible row', readOlder);
+    And('filter choices become temporarily unavailable on refresh', () => { fixture.filterChoiceError = true; fixture.provider.emit('synced', { state: true }); });
+    Then('a filter choices error is visible alongside the same retained reading anchor', async () => { await filterOptionsError(); await anchorPreserved(); });
+    When('I retry the filter choices', async () => { fixture.filterChoiceError = false; installHandlers(); await screen.getByRole('button', { name: 'Retry filters', exact: true }).click(); });
+    Then('available contributor choices return without losing the older reading anchor', async () => { await expect.element(screen.getByRole('button', { name: 'Retry filters', exact: true })).not.toBeInTheDocument(); await expect.element(contributorFilter()).toHaveValue(ALICE.userId); await anchorPreserved(); });
+  });
+
+  ScenarioOutline('Fence private filter options across account and knowledgebase replacement', ({ Given, When, Then, And }, variables) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('old filter choices are held while "<replacement>" replaces the reader owner', async () => {
+      await expectGroups([groupIds[0], groupIds[2]]);
+      fixture.heldFilter = filterGate('choices');
+      fixture.filterChoiceGate = fixture.heldFilter;
+      fixture.provider.emit('synced', { state: true });
+      await fixture.heldFilter.started.promise;
+      fixture.filterDenied = true;
+      enter(variables.replacement === 'knowledgebase' ? REPLACEMENT_KB_ID : KB_ID, variables.replacement === 'account' ? NAMESAKE : BOB);
+    });
+    Then('no previous private choices or retained rows are displayed to the replacement owner', async () => {
+      await expect.poll(displayedGroupIds).toEqual([]);
+      await expect.element(screen.getByRole('alert')).toBeVisible();
+      expect([...document.querySelectorAll('select option')].some((option) => [ALICE.userId, BOB.userId, NAMESAKE.userId].includes(option.value))).toBe(false);
+      watchFilterPrivacy(() => displayedGroupIds().length > 0 || [...document.querySelectorAll('select option')].some((option) => option.value === ALICE.userId));
+    });
+    When('the old filter choices finally arrive', async () => { fixture.heldFilter.released.resolve(); await fixture.heldFilter.responded.promise; await frame(); });
+    Then('no previous private choices or retained rows flash over the replacement owner', () => { expect(displayedGroupIds()).toEqual([]); expect(fixture.forbiddenSeen).toEqual([]); });
+  });
+
+  Scenario('Reject foreign filter choices instead of offering them as current history', ({ Given, When, Then, And }) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    And('the choices response belongs to another immutable knowledgebase', () => { fixture.filterChoicesOverride = { kb_id: REPLACEMENT_KB_ID, revision: 99, contributors: [{ user_id: NAMESAKE.userId, name: 'Private foreign contributor', avatar: { initials: 'Pr', color: '#14B8A6' } }], categories: ['wiki'] }; });
+    When('I open the current Changes reader', openReader);
+    Then('a filter choices error is visible without foreign private options', async () => { await filterOptionsError(); expect([...document.querySelectorAll('option')].some((option) => option.textContent.includes('Private foreign'))).toBe(false); });
+  });
+  Scenario('Authoritative denial fences a late choices response before same-credential retry', ({ Given, When, Then, And }) => {
+    Given('Music has paginated filter history with a shared wiki beyond the loaded page', () => openFilterFixture());
+    When('I open the current Changes reader', openReader);
+    And("I choose Alice's contributor filter", () => chooseContributor());
+    And('a choices response is held while the current feed loses authorization', async () => {
+      await expectGroups([groupIds[0], groupIds[2]]);
+      fixture.heldFilter = filterGate('choices');
+      fixture.filterChoiceGate = fixture.heldFilter;
+      fixture.filterFeedDenied = true;
+      fixture.provider.emit('synced', { state: true });
+      await fixture.heldFilter.started.promise;
+    });
+    Then('authoritative denial removes private rows and choices for the same owner', async () => {
+      await expect.poll(displayedGroupIds).toEqual([]);
+      await expect.element(screen.getByRole('alert')).toBeVisible();
+      expect([...document.querySelectorAll('select option')].some((option) => option.value === ALICE.userId)).toBe(false);
+    });
+    When('the pre-denial choices response finally arrives', async () => {
+      fixture.heldFilter.released.resolve();
+      await fixture.heldFilter.responded.promise;
+      await frame();
+    });
+    And('I retry with the same credentials while fresh authorization responses are held', async () => {
+      fixture.filterFeedDenied = false;
+      fixture.retryFeed = filterGate('refresh');
+      fixture.retryChoices = filterGate('choices');
+      fixture.filterGate = fixture.retryFeed;
+      fixture.filterChoiceGate = fixture.retryChoices;
+      watchFilterPrivacy(() => displayedGroupIds().length > 0 || [...document.querySelectorAll('select option')].some((option) => option.value === ALICE.userId));
+      await screen.getByRole('button', { name: 'Try again', exact: true }).click();
+      await fixture.retryFeed.started.promise;
+      await fixture.retryChoices.started.promise;
+      await frame();
+    });
+    Then('no pre-denial option or row is displayed or flashed before reauthorization', () => {
+      expect(displayedGroupIds()).toEqual([]);
+      expect([...document.querySelectorAll('select option')].some((option) => option.value === ALICE.userId)).toBe(false);
+      expect(fixture.forbiddenSeen).toEqual([]);
+    });
   });
 });

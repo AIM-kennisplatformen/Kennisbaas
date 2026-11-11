@@ -86,7 +86,7 @@ export function useChangesReading({ cache, scrollRef, listRef, readerRef, result
     const resize = new ResizeObserver(restore);
     resize.observe(container);
     if (listRef.current) resize.observe(listRef.current);
-    readerRef.current = { capture };
+    readerRef.current = { capture, restore };
     return () => {
       container.removeEventListener('scroll', scroll);
       resize.disconnect();

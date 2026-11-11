@@ -204,10 +204,15 @@ async def get_kb_changes(
     kb_slug: str,
     limit: int = Query(default=50, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=2048),
+    contributor_id: UUID | None = Query(default=None),
+    category: str | None = Query(default=None, min_length=1, max_length=128),
     service: ChangesService = Depends(get_kb_changes_service),
 ):
     try:
-        return await run_in_threadpool(service.read, limit=limit, cursor=cursor)
+        return await run_in_threadpool(
+            service.read, limit=limit, cursor=cursor,
+            contributor_id=str(contributor_id) if contributor_id is not None else None, category=category,
+        )
     except ValueError as exc:
         raise _validation_error(exc) from exc
     except Exception as exc:
@@ -218,12 +223,28 @@ async def get_kb_changes(
 async def get_kb_changes_entries(
     kb_slug: str,
     group_ids: list[UUID] = Query(min_length=1, max_length=100),
+    contributor_id: UUID | None = Query(default=None),
+    category: str | None = Query(default=None, min_length=1, max_length=128),
     service: ChangesService = Depends(get_kb_changes_service),
 ):
     try:
-        return await run_in_threadpool(service.read_entries, [str(identity) for identity in group_ids])
+        return await run_in_threadpool(
+            service.read_entries, [str(identity) for identity in group_ids],
+            contributor_id=str(contributor_id) if contributor_id is not None else None, category=category,
+        )
     except ValueError as exc:
         raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/changes/filters")
+async def get_kb_changes_filters(
+    kb_slug: str,
+    service: ChangesService = Depends(get_kb_changes_service),
+):
+    try:
+        return await run_in_threadpool(service.read_filters)
     except Exception as exc:
         raise _typedb_error(exc) from exc
 

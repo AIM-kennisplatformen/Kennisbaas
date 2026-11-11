@@ -40,6 +40,8 @@ A mixed wiki-edit action can carry these graph effects. Keep its raw command kin
 
 Authorize each feed read against current account access and immutable knowledgebase identity. Live socket messages invalidate the feed without broadcasting retained rows; readers refetch through the authorized interface. Use bounded keyset pages without a total-result cutoff.
 
+The #134 consumer adds optional stable-account and semantic-category predicates to both paged reads and known-ID refresh, before keyset/limit. Cursors bind immutable knowledgebase identity and normalized filters. Authorized filter choices read all visible, unexpired retained groups without a result cap or current-user/presence join. Each account's option uses its own latest retained contribution presentation, with deterministic tie-breaking; another participant's later shared edit cannot advance that account's presentation. Filtering never rewrites retained grouping or shared authorship and requires no schema, activity capability, journal-format or producer change.
+
 Feed reads batch current target availability for only their returned page or known-ID target set, in the same authorized KB transaction. This metadata can change while a group's content revision stays unchanged. Readers must refresh it without changing historical labels, attribution, content markers or expiry. Missing identities cannot be replaced by objects with equal labels.
 
 Expire retained activity and supported details 90 days after the latest actual content edit. Backend maintenance covers inactive knowledgebases too. Grouping and net-zero suppression do not create an audit trail, undo stack or revision archive. Current full wiki content keeps its existing save and recovery path.

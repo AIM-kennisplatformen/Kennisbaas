@@ -1078,3 +1078,112 @@ Feature: Retained knowledgebase Changes
     When the Changes clock advances by 1 seconds
     And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
     Then the one wiki group retains its historical title alongside one real concept rename
+
+  Scenario Outline: Filter retained semantic activity by stable contributor and category
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When the reader queries retained Changes for contributor "<contributor>" and category "<category>"
+    Then the filtered group references are exactly "<references>" without rewritten entries
+
+    Examples:
+      | contributor | category  | references                                      |
+      | Alice       | movement  | alice-move                                      |
+      | namesake    | movement  | namesake-move                                   |
+      | reader      | all       | own-move,shared-wiki                             |
+      | Alice       | wiki      | shared-wiki                                     |
+      | namesake    | wiki      |                                                 |
+      | all         | rename    | alice-rename                                    |
+      | all         | type-change | alice-type                                    |
+      | all         | property  | alice-property                                  |
+      | all         | direction | alice-direction                                 |
+      | all         | layout    | alice-layout                                    |
+      | all         | creation  | alice-creation                                  |
+      | all         | deletion  | alice-deletion                                  |
+      | all         | position  |                                                 |
+      | all         | typed     |                                                 |
+
+  Scenario: Discover filter choices from all visible retained history after account removal
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When an administrator removes Alice's account
+    And the reader requests Changes filter choices after loading only one row
+    Then choices retain distinct stable accounts and latest retained presentations across all categories
+    And removed Alice's old and newer recorded presentations remain readable through her stable filter
+
+  Scenario: Discover filter choices using each contributor's own latest retained presentation
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    And the retained shared wiki has a newer reader edit without another Alice contribution
+    When the reader requests Changes filter choices after loading only one row
+    Then Alice's option keeps her newer own presentation while the shared row keeps her older snapshot
+
+
+  Scenario: Browse every matching page rather than filtering an unfiltered result portion
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    And 105 older matching movements alternate with 105 other contributors' movements
+    When the reader browses all Alice movement pages with page size 25
+    Then all 106 exact matching group identities are returned once in retained order
+
+  Scenario Outline: Bind pagination to the normalized filter and immutable knowledgebase
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When the reader continues a contributor-filtered cursor with "<scope>"
+    Then the cursor continuation is "<result>" without another query's rows
+
+    Examples:
+      | scope                | result   |
+      | same contributor     | accepted |
+      | uppercase same UUID  | accepted |
+      | another contributor  | rejected |
+      | cleared contributor  | rejected |
+      | added category       | rejected |
+      | another knowledgebase | rejected |
+
+  Scenario: Known identity refresh applies the active predicates after a shared participant correction
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When the reader refreshes all known identities for their own wiki filter
+    Then only the unchanged shared wiki is returned and every excluded identity is explicitly missing
+    When the retained shared wiki no longer contains the reader's contribution
+    And the reader refreshes all known identities for their own wiki filter
+    Then the shared wiki is explicitly missing rather than reintroduced by its known identity
+
+  Scenario Outline: Apply current authorization to filtered pages refreshes and choices
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When a "<visitor>" requests filtered Changes pages known identities and choices
+    Then each filter boundary denies access with HTTP <status> and no retained identities or presentations
+
+    Examples:
+      | visitor   | status |
+      | anonymous | 401    |
+      | outsider  | 403    |
+      | revoked   | 403    |
+
+  Scenario: Filtering choices pagination and clearing are read-only
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And retained filter history includes own shared and same-name historical contributors
+    When the reader browses contributor and category filters then clears both
+    Then graph wiki checkpoint retained groups and contributor content markers are unchanged
+
+  Scenario Outline: Reject malformed filter values without interpreting persistence fields
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When the reader supplies invalid Changes filter "<field>" as "<value>"
+    Then both page and known-entry filter requests reject the value with HTTP 422
+
+    Examples:
+      | field          | value     |
+      | contributor_id | Alice     |
+      | category       |           |
+      | category       | whitespace |
+      | category       | oversized |
+

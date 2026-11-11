@@ -164,3 +164,105 @@ Feature: Changes reader
     When I collapse and reopen that updated inline detail
     Then inline toggling retains that expanded group's visible pixel offset
 
+  Scenario: Apply and clear contributor and category filters beyond the loaded page
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    Then only the first two unfiltered group identities are displayed
+    And contributor choices include distinct same-name accounts from unloaded retained history
+    When I choose Alice's contributor filter
+    Then only Alice's first matching page is displayed
+    When I choose the wiki change type
+    Then the shared wiki is the only displayed group with both contributors and its combined summary
+    And this latest reader remains explicitly filtered rather than latest unfiltered
+    When I clear the Changes filters
+    Then the unfiltered first page returns without old filter rows or cursors
+
+  Scenario: Browse all filtered pages using the selected query
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And I load the next older Changes page
+    Then all four Alice group identities are displayed in order without another account's movement
+    And no older matching page remains
+
+  Scenario: Live matching inserts and corrected participants enter and leave the active query
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    And I choose Bob's contributor filter and the wiki change type
+    Then the shared wiki is the only displayed group with both contributors and its combined summary
+    When the saved shared wiki loses Bob's contribution and a new shared wiki includes him
+    Then only the new shared wiki is displayed rather than the excluded known identity
+    When another knowledgebase announces saved activity
+    Then the current filtered result still contains only the new shared wiki
+
+  Scenario Outline: Fence delayed responses from a replaced filter query
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And an old-filter "<response>" response is held
+    And I clear the Changes filters
+    Then the unfiltered first page returns without old filter rows or cursors
+    When the old-filter response finally arrives
+    Then no old-filter result or option flashes over the current unfiltered query
+
+    Examples:
+      | response |
+      | page     |
+      | refresh  |
+
+  Scenario: Keep filtered older reading across close live refresh and credential renewal
+    Given Music has scrollable contributor-filtered retained history
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And I read an expanded older group partway through its visible row
+    And I close and reopen the filtered Changes reader
+    Then the same expanded group remains at the same visible pixel offset
+    And restored older reading still has active filters
+    When a matching new head arrives after Bob renews credentials
+    Then credential renewal preserves the same expanded group and visible pixel offset
+    And New changes offers a deliberate return to newest activity
+    When I activate New changes
+    Then the filtered reader returns to physical top without becoming latest unfiltered
+    When I clear the Changes filters
+    Then the unfiltered query starts at physical top without restored expansion or an older anchor
+
+  Scenario: A choices failure is not an empty history and retry preserves older reading
+    Given Music has scrollable contributor-filtered retained history
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And I read an expanded older group partway through its visible row
+    And filter choices become temporarily unavailable on refresh
+    Then a filter choices error is visible alongside the same retained reading anchor
+    When I retry the filter choices
+    Then available contributor choices return without losing the older reading anchor
+
+  Scenario Outline: Fence private filter options across account and knowledgebase replacement
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And old filter choices are held while "<replacement>" replaces the reader owner
+    Then no previous private choices or retained rows are displayed to the replacement owner
+    When the old filter choices finally arrive
+    Then no previous private choices or retained rows flash over the replacement owner
+
+    Examples:
+      | replacement   |
+      | account       |
+      | knowledgebase |
+
+  Scenario: Reject foreign filter choices instead of offering them as current history
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    And the choices response belongs to another immutable knowledgebase
+    When I open the current Changes reader
+    Then a filter choices error is visible without foreign private options
+
+  Scenario: Authoritative denial fences a late choices response before same-credential retry
+    Given Music has paginated filter history with a shared wiki beyond the loaded page
+    When I open the current Changes reader
+    And I choose Alice's contributor filter
+    And a choices response is held while the current feed loses authorization
+    Then authoritative denial removes private rows and choices for the same owner
+    When the pre-denial choices response finally arrives
+    And I retry with the same credentials while fresh authorization responses are held
+    Then no pre-denial option or row is displayed or flashed before reauthorization
+

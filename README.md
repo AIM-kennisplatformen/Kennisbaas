@@ -25,6 +25,8 @@ Completed selected-node drags use one atomic position batch and one expandable s
 
 Wiki writing has a generic summary attached to its concept, with every actual contributor listed once. Successive saved edits to the same wiki share a group strictly less than ten minutes apart, including edits by different people. Graph work and editor/connection lifecycle do not split that wiki group; actual writing still interrupts the writer's graph grouping. Formatting, links and clearing count as writing. Complete saved-content restoration hides the group, which can revive within the same window. Wiki entries show no session status, word counts, text comparison or historical text.
 
+Use **Contributor** and **Change type** to narrow all retained history, including your own activity and older pages. The two filters combine; **Clear filters** returns to the unfiltered newest page. Contributor choices come from recorded activity, including removed accounts, and identical names are distinguished by account ID. Filtering a shared wiki keeps the combined entry and every contributor. Filters and older reading survive closing the drawer or switching to Todo for the same knowledgebase/account; switching filters starts a fresh reading position. Choices and results follow current access, live updates and retention. Browsing or clearing filters changes no saved graph/wiki content and does not acknowledge hidden activity.
+
 Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Read access always follows current knowledgebase authorization.
 
 ### Getting Started

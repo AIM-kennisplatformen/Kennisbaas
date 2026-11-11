@@ -209,6 +209,11 @@ let fixtureProvider;
 let fixtureKnownReads = 0;
 let availabilityOriginal;
 
+function filteredFixtureItems(request, items) {
+  const search = new URL(request.url).searchParams;
+  return items.filter((entry) => (!search.get('contributor_id') || entry.contributors.some((actor) => actor.user_id === search.get('contributor_id')))
+    && (!search.get('category') || entry.category === search.get('category')));
+}
 function installMemberHandlers() {
   const token = fixtureToken;
   const feed = fixtureFeed;
@@ -228,14 +233,23 @@ function installMemberHandlers() {
     }),
     http.get('*/knowledgebases/music/changes', ({ request }) => {
       if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
-      return HttpResponse.json(feed);
+      return HttpResponse.json({ ...feed, items: filteredFixtureItems(request, feed.items) });
+    }),
+    http.get('*/knowledgebases/music/changes/filters', ({ request }) => {
+      if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
+      const contributors = new Map();
+      for (const entry of fixtureFeed.items) for (const actor of entry.contributors) contributors.set(actor.user_id,
+        { user_id: actor.user_id, name: actor.name, avatar: actor.avatar });
+      return HttpResponse.json({ kb_id: KB_ID, revision: fixtureFeed.revision, contributors: [...contributors.values()],
+        categories: [...new Set(fixtureFeed.items.map((entry) => entry.category))].sort() });
     }),
     http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
       if (request.headers.get('Authorization') !== `Bearer ${token}`) return new HttpResponse(null, { status: 401 });
       fixtureKnownReads += 1;
       const ids = new URL(request.url).searchParams.getAll('group_ids');
+      const items = filteredFixtureItems(request, fixtureFeed.items).filter((entry) => ids.includes(entry.group_id));
       return HttpResponse.json({ kb_id: KB_ID, revision: fixtureFeed.revision,
-        items: fixtureFeed.items.filter((entry) => ids.includes(entry.group_id)), missing_ids: [] });
+        items, missing_ids: ids.filter((id) => !items.some((entry) => entry.group_id === id)) });
     }),
   );
 }
@@ -405,7 +419,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     Then('only the Changes drawer panel is open', onlyChangesOpen);
     And('the movement shows historical contributor Alice Vermeer and her captured avatar', async () => {
-      await expect.element(screen.getByText('Alice Vermeer', { exact: true })).toBeVisible();
+      await expect.element(lifecycleRow().getByText('Alice Vermeer', { exact: true })).toBeVisible();
       const avatar = screen.getByRole('img', { name: /Alice Vermeer/ });
       await expect.element(avatar).toHaveTextContent('Al');
       expect(getComputedStyle(avatar.element()).backgroundColor).toBe('rgb(20, 184, 166)');
@@ -1034,6 +1048,30 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       expect(navigationFixture.document.getMap('entities').has(MILES_ID)).toBe(true);
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();
       await unchangedContent();
+    });
+  });
+  Scenario('Filtering shared activity does not mutate a format-blocked current graph', ({ Given, When, Then, And }) => {
+    Given('Bob has shared wiki history in a format-blocked current graph', async () => {
+      await openNavigation('wiki', { blocked: true });
+      navigationFixture.filterUpdates = [];
+      navigationFixture.document.on('update', (update) => navigationFixture.filterUpdates.push(update));
+    });
+    When('I open Changes', () => changesHandle().click());
+    And('I narrow shared activity to Bob and wiki changes', async () => {
+      await screen.getByRole('combobox', { name: 'Contributor', exact: true }).selectOptions(BOB_ID);
+      await screen.getByRole('combobox', { name: 'Change type', exact: true }).selectOptions('wiki');
+    });
+    Then('the same shared group remains readable with both historical contributors', async () => {
+      await expect.element(lifecycleRow()).toHaveAttribute('data-change-group-id', retainedFeed.items[0].group_id);
+      await expect.element(lifecycleRow()).toHaveTextContent('Alice Vermeer');
+      await expect.element(lifecycleRow()).toHaveTextContent('Bob Jansen');
+    });
+    When('I clear both shared activity filters', () => screen.getByRole('button', { name: 'Clear filters', exact: true }).click());
+    Then('the shared wiki returns without changing selection graph or wiki content', async () => {
+      await expect.element(lifecycleRow()).toHaveAttribute('data-change-group-id', retainedFeed.items[0].group_id);
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+      await unchangedContent();
+      expect(navigationFixture.filterUpdates).toEqual([]);
     });
   });
 });

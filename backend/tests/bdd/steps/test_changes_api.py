@@ -9,13 +9,14 @@ import json
 import urllib.request
 from types import SimpleNamespace
 from typing import Any
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from app.routers.graph_v2 import ACTIVITY_CAPTURE_FORMAT
+from app.models.schemas import require_graph_schema
 from app.services import changes, graph_service
 
 
@@ -5298,3 +5299,415 @@ def read_no_duplicate_wiki_removal(
 ) -> None:
     entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
     assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)
+
+
+def filter_group_id(reference: str) -> str:
+    return str(uuid5(NAMESPACE_URL, f"kennisbaas:changes-filter:{reference}"))
+
+
+def insert_filter_record(schema: Any, tx: Any, model: Any, values: dict[str, Any]) -> None:
+    fields = schema.fields(model)
+    wrapped = {
+        name: tuple(fields[name].wrapper(item) for item in value) if fields[name].multi_valued
+        else fields[name].wrapper(value)
+        for name, value in values.items()
+    }
+    model.manager(tx).insert(model(**wrapped))
+
+
+def retained_filter_group(
+    schema: Any, tx: Any, *, kb_id: str, reference: str, category: str,
+    actors: list[Any], at: datetime, sequence: int, visible: bool = True,
+    expired: bool = False, latest_name: str | None = None,
+) -> None:
+    """Valid retained consumer records, independent of capture/grouping producers."""
+    target = {"object_id": BULK_MILES_ID, "object_kind": "concept", "label": "Miles Davis"}
+    change: dict[str, Any] = {**target, "property": "position", "before": {"x": 12, "y": 34},
+                              "after": {"x": 37, "y": 25}, "displacement": {"x": 25, "y": -9}}
+    command = "move"
+    summary = "Moved Miles Davis"
+    if category == "wiki":
+        target = {**target, "object_kind": "wiki"}
+        command, summary = "wiki-edit", "Edited the wiki text of Miles Davis"
+    elif category == "rename":
+        command, summary = "set-field", "Renamed Miles Davis"
+        change = {**target, "property": "label", "before": "Miles Davis", "after": "Miles Dewey Davis"}
+    elif category == "property":
+        command, summary = "set-field", "Updated Miles Davis"
+        change = {**target, "property": "birth_year", "before": 1925, "after": 1926}
+    elif category == "type-change":
+        command, summary = "set-field", "Changed type of Miles Davis"
+        change = {**target, "property": "typed", "before": {"type_name": "musician", "birth_year": 1926},
+                  "after": {"type_name": "genre"}}
+    elif category == "direction":
+        command, summary = "set-field", "Changed direction of performs with"
+        target = {"object_id": "80e452c0-c85d-4df8-b71c-468d56021270", "object_kind": "arrow", "label": "performs with"}
+        change = {**target, "property": "flipped_direction", "before": False, "after": True}
+    elif category == "layout":
+        command, summary = "layout", "Laid out Miles Davis"
+    elif category in {"creation", "deletion"}:
+        created = category == "creation"
+        command, summary = ("create", "Created Miles Davis") if created else ("delete", "Deleted Miles Davis")
+        snapshot = {"concept_uuid": BULK_MILES_ID, "type_name": "musician", "label": "Miles Davis",
+                    "position_x": 12, "position_y": 34, "birth_year": 1926}
+        change = {**target, "property": "record", "before": None if created else snapshot,
+                  "after": snapshot if created else None}
+    details = {} if category == "wiki" else {"changes": [change]}
+    if category not in {"movement", "rename", "wiki"}:
+        details.update(action_id=filter_group_id(f"{reference}:action"),
+                       command_id=filter_group_id(f"{reference}:command"), target_ids=[target["object_id"]])
+    identity = filter_group_id(reference)
+    instant = at.replace(tzinfo=None)
+    insert_filter_record(schema, tx, schema.package.ActivityGroup, {
+        "activity_group_id": identity, "activity_kb_id": kb_id, "activity_category": category,
+        "activity_command_kind": command, "activity_target_id": [target["object_id"]],
+        "activity_targets_json": json.dumps([target]), "activity_details_json": json.dumps(details),
+        "activity_summary": summary, "activity_first_content_at": instant, "activity_latest_content_at": instant,
+        "activity_content_sequence": sequence, "activity_revision": sequence, "activity_status": "completed",
+        "activity_visible": visible, "activity_expires_at": instant - timedelta(days=1) if expired else instant + timedelta(days=90),
+    })
+    for index, actor in enumerate(actors):
+        insert_filter_record(schema, tx, schema.package.ActivityContributor, {
+            "activity_contributor_id": f"{identity}:{actor.user_id}", "activity_group_id": identity,
+            "activity_user_id": actor.user_id, "activity_name": latest_name or actor.name,
+            "activity_avatar_initials": "Al" if index == 0 else "Re",
+            "activity_avatar_color": "#14B8A6" if index == 0 else "#FF6B6B",
+            "activity_first_content_at": instant, "activity_latest_content_at": instant,
+            "activity_content_sequence": sequence,
+        })
+
+
+@given("retained filter history includes own shared and same-name historical contributors")
+def retained_filter_history(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    state, scenario = real_backend_state, changes_state
+    namesake = state.users.create_user("filter-namesake@example.com", "filter-password", "Alice Nieuwe naam")
+    scenario["filter_actors"] = {"Alice": scenario["alice"], "namesake": namesake, "reader": state.member}
+    excluded = {
+        key: state.users.create_user(f"filter-{key}@example.com", "filter-password", f"Private {key}")
+        for key in ("hidden", "expired", "foreign")
+    }
+    specs = [
+        ("alice-move", "movement", [scenario["alice"]], 20),
+        ("namesake-move", "movement", [namesake], 19),
+        ("own-move", "movement", [state.member], 18),
+        ("shared-wiki", "wiki", [scenario["alice"], state.member], 17),
+        ("alice-rename", "rename", [scenario["alice"]], 16),
+        ("alice-property", "property", [scenario["alice"]], 15),
+        ("alice-type", "type-change", [scenario["alice"]], 14),
+        ("alice-direction", "direction", [scenario["alice"]], 13),
+        ("alice-layout", "layout", [scenario["alice"]], 12),
+        ("alice-creation", "creation", [scenario["alice"]], 11),
+        ("alice-deletion", "deletion", [scenario["alice"]], 10),
+    ]
+    schema = require_graph_schema("music")
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("write") as tx:
+            insert_filter_record(schema, tx, schema.package.ActivityStream, {
+                "activity_kb_id": state.music.kb_id, "activity_content_sequence": 240,
+                "activity_revision": 240, "activity_capture_ordinal": 0,
+            })
+            for reference, category, actors, sequence in specs:
+                retained_filter_group(schema, tx, kb_id=state.music.kb_id, reference=reference, category=category,
+                                      actors=actors, at=changes_clock.now() - timedelta(hours=1) + timedelta(seconds=sequence),
+                                      sequence=sequence + 220, latest_name="Alice Nieuwe naam" if reference == "alice-move" else None)
+            for index, (kind, actor) in enumerate(excluded.items()):
+                retained_filter_group(schema, tx, kb_id=filter_group_id("foreign-kb") if kind == "foreign" else state.music.kb_id,
+                                      reference=kind, category="property", actors=[actor], at=changes_clock.now() - timedelta(days=2),
+                                      sequence=3 - index, visible=kind != "hidden", expired=kind == "expired")
+            tx.commit()
+    scenario["filter_before"] = read_changes(real_api_client, state, scenario)
+    assert [entry["group_id"] for entry in scenario["filter_before"]["items"]] == [filter_group_id(spec[0]) for spec in specs]
+    scenario["filter_graph_before"] = read_projection_snapshot(real_api_client, state)
+    scenario["filter_storage_before"] = retained_filter_storage_snapshot(state)
+
+
+def filter_params(scenario: dict[str, Any], contributor: str, category: str) -> dict[str, str]:
+    params = {}
+    if contributor != "all":
+        params["contributor_id"] = scenario["filter_actors"][contributor].user_id
+    if category != "all":
+        params["category"] = category
+    return params
+
+
+@when(parsers.parse('the reader queries retained Changes for contributor "{contributor}" and category "{category}"'))
+def query_retained_filters(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], contributor: str, category: str,
+) -> None:
+    changes_state["filter_response"] = real_api_client.get(
+        f"/knowledgebases/{real_backend_state.music.slug}/changes", headers=changes_state["reader_headers"],
+        params=filter_params(changes_state, contributor, category),
+    )
+
+
+@then(parsers.re(r'the filtered group references are exactly "(?P<references>[^"]*)" without rewritten entries'))
+def exact_retained_filter_results(changes_state: dict[str, Any], references: str) -> None:
+    response = changes_state["filter_response"]
+    assert response.status_code == 200, response.text
+    expected_ids = [filter_group_id(reference) for reference in references.split(",") if reference]
+    assert [entry["group_id"] for entry in response.json()["items"]] == expected_ids
+    originals = {entry["group_id"]: entry for entry in changes_state["filter_before"]["items"]}
+    assert response.json()["items"] == [originals[identity] for identity in expected_ids]
+
+
+@when("the reader requests Changes filter choices after loading only one row")
+def request_retained_filter_choices(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    path = f"/knowledgebases/{real_backend_state.music.slug}/changes"
+    first = real_api_client.get(path, headers=changes_state["reader_headers"], params={"limit": 1})
+    assert first.status_code == 200 and len(first.json()["items"]) == 1
+    changes_state["filter_choices"] = real_api_client.get(f"{path}/filters", headers=changes_state["reader_headers"])
+
+
+@then("choices retain distinct stable accounts and latest retained presentations across all categories")
+def exact_retained_filter_choices(real_backend_state: SimpleNamespace, changes_state: dict[str, Any]) -> None:
+    response = changes_state["filter_choices"]
+    assert response.status_code == 200, response.text
+    choices = response.json()
+    assert set(choices) == {"kb_id", "revision", "contributors", "categories"}
+    assert choices["kb_id"] == real_backend_state.music.kb_id
+    assert choices["revision"] == changes_state["filter_before"]["revision"]
+    assert choices["categories"] == ["creation", "deletion", "direction", "layout", "movement", "property", "rename", "type-change", "wiki"]
+    actors = {actor["user_id"]: actor for actor in choices["contributors"]}
+    alice, namesake, reader = (changes_state["filter_actors"][key] for key in ("Alice", "namesake", "reader"))
+    assert set(actors) == {alice.user_id, namesake.user_id, reader.user_id}
+    assert actors[alice.user_id] == {"user_id": alice.user_id, "name": "Alice Nieuwe naam", "avatar": {"initials": "Al", "color": "#14B8A6"}}
+    assert actors[namesake.user_id]["name"] == "Alice Nieuwe naam"
+    assert actors[reader.user_id]["name"] == reader.name
+    assert "Private" not in response.text
+
+
+@then("removed Alice's old and newer recorded presentations remain readable through her stable filter")
+def read_removed_filter_account(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    query_retained_filters(real_backend_state, real_api_client, changes_state, "Alice", "all")
+    exact_retained_filter_results(changes_state, "alice-move,shared-wiki,alice-rename,alice-property,alice-type,alice-direction,alice-layout,alice-creation,alice-deletion")
+    entries = changes_state["filter_response"].json()["items"]
+    assert entries[0]["contributors"][0]["name"] == "Alice Nieuwe naam"
+    assert next(actor for actor in entries[1]["contributors"] if actor["user_id"] == changes_state["alice"].user_id)["name"] == "Alice Vermeer"
+
+
+@given("105 older matching movements alternate with 105 other contributors' movements")
+def many_retained_filter_pages(real_backend_state: SimpleNamespace, changes_state: dict[str, Any], changes_clock: ChangesClock) -> None:
+    state, schema = real_backend_state, require_graph_schema("music")
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("write") as tx:
+            for index in range(105):
+                for kind, actor in (("match", changes_state["alice"]), ("other", changes_state["filter_actors"]["namesake"])):
+                    retained_filter_group(schema, tx, kb_id=state.music.kb_id, reference=f"{kind}-{index:03}", category="movement",
+                                          actors=[actor], at=changes_clock.now() - timedelta(days=1, minutes=index), sequence=210 - 2 * index - (kind == "other"))
+            tx.commit()
+
+
+@when("the reader browses all Alice movement pages with page size 25")
+def browse_all_filtered_pages(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    params: dict[str, Any] = {**filter_params(changes_state, "Alice", "movement"), "limit": 25}
+    entries, cursors = [], set()
+    while True:
+        response = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes", headers=changes_state["reader_headers"], params=params)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        entries.extend(page["items"])
+        if page["next_cursor"] is None:
+            break
+        assert len(page["items"]) == 25
+        assert page["next_cursor"] not in cursors
+        cursors.add(page["next_cursor"])
+        params["cursor"] = page["next_cursor"]
+    changes_state["all_filtered_entries"] = entries
+
+
+@then("all 106 exact matching group identities are returned once in retained order")
+def exact_all_filtered_pages(changes_state: dict[str, Any]) -> None:
+    identities = [entry["group_id"] for entry in changes_state["all_filtered_entries"]]
+    assert identities == [filter_group_id("alice-move"), *(filter_group_id(f"match-{index:03}") for index in range(105))]
+    assert len(set(identities)) == 106
+
+
+@when(parsers.parse('the reader continues a contributor-filtered cursor with "{scope}"'))
+def continue_filtered_cursor(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], scope: str) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    path = f"/knowledgebases/{state.music.slug}/changes"
+    params: dict[str, Any] = {**filter_params(scenario, "Alice", "all"), "limit": 1}
+    first = client.get(path, headers=scenario["reader_headers"], params=params)
+    assert first.status_code == 200 and first.json()["next_cursor"], first.text
+    params["cursor"] = first.json()["next_cursor"]
+    if scope == "uppercase same UUID":
+        params["contributor_id"] = params["contributor_id"].upper()
+    elif scope == "another contributor":
+        params["contributor_id"] = state.member.user_id
+    elif scope == "cleared contributor":
+        del params["contributor_id"]
+    elif scope == "added category":
+        params["category"] = "wiki"
+    elif scope == "another knowledgebase":
+        other = create_authorized_changes_kb(client, state, "Filtered cursor scope")
+        path = f"/knowledgebases/{other.slug}/changes"
+    scenario["filter_cursor_response"] = client.get(path, headers=scenario["reader_headers"], params=params)
+
+
+@then(parsers.parse('the cursor continuation is "{result}" without another query\'s rows'))
+def exact_filtered_cursor_response(changes_state: dict[str, Any], result: str) -> None:
+    response = changes_state["filter_cursor_response"]
+    if result == "accepted":
+        assert response.status_code == 200, response.text
+        assert [entry["group_id"] for entry in response.json()["items"]] == [filter_group_id("shared-wiki")]
+    else:
+        assert response.status_code == 422, response.text
+        assert "items" not in response.json()
+
+
+@when("the reader refreshes all known identities for their own wiki filter")
+def refresh_filtered_identities(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    identities = [entry["group_id"] for entry in changes_state["filter_before"]["items"]] + [filter_group_id(kind) for kind in ("hidden", "expired", "foreign", "nonexistent")]
+    changes_state["filter_known_ids"] = identities
+    params = [("group_ids", identity) for identity in identities] + list(filter_params(changes_state, "reader", "wiki").items())
+    changes_state["filter_known_response"] = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/entries", headers=changes_state["reader_headers"], params=params)
+
+
+@then("only the unchanged shared wiki is returned and every excluded identity is explicitly missing")
+def exact_filtered_known_identities(changes_state: dict[str, Any]) -> None:
+    response = changes_state["filter_known_response"]
+    assert response.status_code == 200, response.text
+    original = next(entry for entry in changes_state["filter_before"]["items"] if entry["group_id"] == filter_group_id("shared-wiki"))
+    assert response.json()["items"] == [original]
+    assert response.json()["missing_ids"] == [identity for identity in changes_state["filter_known_ids"] if identity != original["group_id"]]
+
+
+@when("the retained shared wiki no longer contains the reader's contribution")
+def correct_shared_filter_participant(real_backend_state: SimpleNamespace) -> None:
+    state, schema = real_backend_state, require_graph_schema("music")
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("write") as tx:
+            schema.package.ActivityContributor.manager(tx).filter(activity_contributor_id=f"{filter_group_id('shared-wiki')}:{state.member.user_id}").delete()
+            tx.commit()
+
+
+@then("the shared wiki is explicitly missing rather than reintroduced by its known identity")
+def missing_corrected_filter_participant(changes_state: dict[str, Any]) -> None:
+    response = changes_state["filter_known_response"]
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+    assert response.json()["missing_ids"] == changes_state["filter_known_ids"]
+
+
+@when(parsers.parse('a "{visitor}" requests filtered Changes pages known identities and choices'))
+def unauthorized_filter_requests(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], visitor: str) -> None:
+    state, client = real_backend_state, real_api_client
+    headers = {} if visitor == "anonymous" else changes_account_headers(client, state.outsider.email, state.outsider_password)
+    if visitor == "revoked":
+        admin = changes_account_headers(client, state.admin_email, state.admin_password)
+        grant = client.post(f"/registry/knowledgebases/{state.music.kb_id}/teams", headers=admin, json={"team_id": state.team_b.team_id})
+        assert grant.status_code == 201, grant.text
+        allowed = client.get(f"/knowledgebases/{state.music.slug}/changes/filters", headers=headers)
+        assert allowed.status_code == 200, allowed.text
+        revoked = client.delete(f"/registry/knowledgebases/{state.music.kb_id}/teams/{state.team_b.team_id}", headers=admin)
+        assert revoked.status_code == 204, revoked.text
+    base = f"/knowledgebases/{state.music.slug}/changes"
+    params = filter_params(changes_state, "Alice", "wiki")
+    changes_state["unauthorized_filter_responses"] = [
+        client.get(base, headers=headers, params=params),
+        client.get(f"{base}/entries", headers=headers, params={**params, "group_ids": filter_group_id("shared-wiki")}),
+        client.get(f"{base}/filters", headers=headers),
+    ]
+
+
+@then(parsers.parse("each filter boundary denies access with HTTP {status:d} and no retained identities or presentations"))
+def no_unauthorized_filter_data(changes_state: dict[str, Any], status: int) -> None:
+    for response in changes_state["unauthorized_filter_responses"]:
+        assert response.status_code == status, response.text
+        assert not {"items", "contributors", "categories"} & set(response.json())
+        assert filter_group_id("shared-wiki") not in response.text
+        assert "Alice" not in response.text
+        assert changes_state["alice"].user_id not in response.text
+
+
+@when("the reader browses contributor and category filters then clears both")
+def browse_and_clear_readonly_filters(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    query_retained_filters(real_backend_state, real_api_client, changes_state, "Alice", "wiki")
+    exact_retained_filter_results(changes_state, "shared-wiki")
+    request_retained_filter_choices(real_backend_state, real_api_client, changes_state)
+    assert changes_state["filter_choices"].status_code == 200
+    refresh_filtered_identities(real_backend_state, real_api_client, changes_state)
+    exact_filtered_known_identities(changes_state)
+    query_retained_filters(real_backend_state, real_api_client, changes_state, "all", "all")
+
+
+@then("graph wiki checkpoint retained groups and contributor content markers are unchanged")
+def unchanged_filter_content(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
+    assert read_projection_snapshot(real_api_client, real_backend_state) == changes_state["filter_graph_before"]
+    assert changes_state["filter_response"].json() == changes_state["filter_before"]
+    assert read_changes(real_api_client, real_backend_state, changes_state) == changes_state["filter_before"]
+    assert retained_filter_storage_snapshot(real_backend_state) == changes_state["filter_storage_before"]
+
+
+@when(parsers.re(r'the reader supplies invalid Changes filter "(?P<field>[^"]+)" as "(?P<value>[^"]*)"'))
+def invalid_retained_filter_value(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], field: str, value: str) -> None:
+    params = {field: " " if value == "whitespace" else "x" * 129 if value == "oversized" else value}
+    path = f"/knowledgebases/{real_backend_state.music.slug}/changes"
+    changes_state["invalid_filter_responses"] = [
+        real_api_client.get(path, headers=changes_state["reader_headers"], params=params),
+        real_api_client.get(f"{path}/entries", headers=changes_state["reader_headers"], params={**params, "group_ids": filter_group_id("shared-wiki")}),
+    ]
+
+
+@then("both page and known-entry filter requests reject the value with HTTP 422")
+def reject_invalid_retained_filters(changes_state: dict[str, Any]) -> None:
+    for response in changes_state["invalid_filter_responses"]:
+        assert response.status_code == 422, response.text
+        assert "items" not in response.json()
+
+
+def retained_filter_storage_snapshot(state: SimpleNamespace) -> dict[str, str]:
+    """Reads persisted feature state to detect writes hidden by public presentation."""
+    snapshot = {}
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            for kind, key in (("activity_group", "activity_group_id"), ("activity_contributor", "activity_contributor_id"), ("activity_stream", "activity_kb_id")):
+                rows = tx.execute(f'match $record isa {kind}, has {key} $identity; sort $identity asc; fetch {{"record": {{$record.*}}}};')
+                snapshot[kind] = json.dumps(rows, sort_keys=True)
+    return snapshot
+
+
+@given("the retained shared wiki has a newer reader edit without another Alice contribution")
+def retained_shared_other_contributor_freshness(
+    real_backend_state: SimpleNamespace, changes_clock: ChangesClock,
+) -> None:
+    state, schema = real_backend_state, require_graph_schema("music")
+    changes_clock.instant += timedelta(seconds=1)
+    instant = changes_clock.now().replace(tzinfo=None)
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("write") as tx:
+            groups = schema.package.ActivityGroup.manager(tx)
+            group = groups.filter(activity_group_id=filter_group_id("shared-wiki")).first()
+            for name, value in {"activity_latest_content_at": instant, "activity_content_sequence": 241,
+                                "activity_revision": 241, "activity_expires_at": instant + timedelta(days=90)}.items():
+                setattr(group, name, schema.fields(schema.package.ActivityGroup)[name].wrapper(value))
+            groups.update(group)
+            contributors = schema.package.ActivityContributor.manager(tx)
+            reader = contributors.filter(activity_contributor_id=f"{filter_group_id('shared-wiki')}:{state.member.user_id}").first()
+            reader.activity_latest_content_at = schema.fields(schema.package.ActivityContributor)["activity_latest_content_at"].wrapper(instant)
+            reader.activity_content_sequence = schema.fields(schema.package.ActivityContributor)["activity_content_sequence"].wrapper(241)
+            contributors.update(reader)
+            streams = schema.package.ActivityStream.manager(tx)
+            stream = streams.filter(activity_kb_id=state.music.kb_id).first()
+            stream.activity_content_sequence = schema.fields(schema.package.ActivityStream)["activity_content_sequence"].wrapper(241)
+            stream.activity_revision = schema.fields(schema.package.ActivityStream)["activity_revision"].wrapper(241)
+            streams.update(stream)
+            tx.commit()
+
+
+@then("Alice's option keeps her newer own presentation while the shared row keeps her older snapshot")
+def exact_own_retained_filter_presentation(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    response = changes_state["filter_choices"]
+    assert response.status_code == 200, response.text
+    alice_id = changes_state["alice"].user_id
+    option = next(actor for actor in response.json()["contributors"] if actor["user_id"] == alice_id)
+    assert option == {"user_id": alice_id, "name": "Alice Nieuwe naam", "avatar": {"initials": "Al", "color": "#14B8A6"}}
+    known = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/entries",
+                               headers=changes_state["reader_headers"], params={"group_ids": filter_group_id("shared-wiki")})
+    assert known.status_code == 200, known.text
+    shared, = known.json()["items"]
+    assert next(actor for actor in shared["contributors"] if actor["user_id"] == alice_id)["name"] == "Alice Vermeer"

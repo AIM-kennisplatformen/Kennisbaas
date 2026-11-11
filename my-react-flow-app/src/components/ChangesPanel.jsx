@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { authedJson } from '../utils/apiClient';
 import { getCurrentEntry, getStoredUserSession } from '../utils/authSession';
@@ -271,12 +271,167 @@ function assertFeedScope(page, kbId) {
   }
 }
 
-/** Each mounted reader belongs to an authoritative entry and one account. */
+const EMPTY_FILTERS = Object.freeze({ contributorId: '', category: '' });
+const CATEGORY_NAMES = {
+  movement: 'Movements', rename: 'Labels', wiki: 'Wiki edits', property: 'Properties',
+  'type-change': 'Type changes', direction: 'Arrow direction', layout: 'Layouts', creation: 'Creation', deletion: 'Deletion',
+};
+const categoryName = (category) => CATEGORY_NAMES[category] ?? graphFieldName(category.replaceAll('-', '_'));
+
+function assertFilterChoices(choices, kbId) {
+  if (choices?.kb_id !== kbId || !Number.isSafeInteger(choices.revision) || choices.revision < 0
+    || !Array.isArray(choices.contributors) || !Array.isArray(choices.categories)
+    || choices.contributors.some((actor) => typeof actor.user_id !== 'string' || !actor.user_id
+      || typeof actor.name !== 'string' || !actor.name || typeof actor.avatar?.initials !== 'string' || typeof actor.avatar?.color !== 'string')
+    || new Set(choices.contributors.map((actor) => actor.user_id)).size !== choices.contributors.length
+    || choices.categories.some((category) => typeof category !== 'string' || !category.trim() || category.length > 128)) {
+    throw new Error('The Changes filter choices do not belong to this knowledgebase or are invalid.');
+  }
+}
+
+/** Filters and choices belong to one drawer owner; the keyed reader owns only its query. */
 export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, navigationTargets, onGoToObject }) {
+  const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
+  const [filters, setFilters] = useState(() => cache.filters ?? EMPTY_FILTERS);
+  const queryKey = JSON.stringify([filters.contributorId, filters.category]);
+  if (cache.query?.key !== queryKey) cache.query = { key: queryKey };
+  const [choices, setChoices] = useState(() => cache.choices ?? null);
+  const [choicesAttempt, setChoicesAttempt] = useState(0);
+  const [accessError, setAccessError] = useState(null);
+  const choicesControllerRef = useRef(null);
+  const isCurrentScope = useCallback(() => {
+    const account = getStoredUserSession();
+    const entry = getCurrentEntry(kbSlug);
+    return account?.userId === accountId && account.token === token
+      && entry?.kbId === kbId && entry.accountId === accountId;
+  }, [accountId, kbId, kbSlug, token]);
+  const isCurrentQuery = useCallback(() => isCurrentScope() && cache.query?.key === queryKey, [cache, isCurrentScope, queryKey]);
+  const refreshChoices = useCallback(() => {
+    if (isCurrentScope()) setChoicesAttempt((previous) => previous + 1);
+  }, [isCurrentScope]);
+  const failAccess = useCallback((error) => {
+    if (!isCurrentScope()) return;
+    choicesControllerRef.current?.abort();
+    choicesControllerRef.current = null;
+    cache.query = null;
+    cache.choices = null;
+    cache.selectedContributor = null;
+    cache.filters = EMPTY_FILTERS;
+    setFilters(EMPTY_FILTERS);
+    setChoices(null);
+    setAccessError({ owner, message: error.message });
+  }, [cache, isCurrentScope, owner]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    choicesControllerRef.current = controller;
+    let active = true;
+    const current = () => active && choicesControllerRef.current === controller && !controller.signal.aborted && isCurrentScope();
+    readerRef.current?.capture();
+    setChoices((previous) => previous?.owner === owner ? { ...previous, loading: true, message: null }
+      : { owner, loading: true, contributors: [], categories: [] });
+    const load = async () => {
+      try {
+        if (!current()) return;
+        const response = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes/filters`, { signal: controller.signal });
+        if (!current()) return;
+        assertFilterChoices(response, kbId);
+        readerRef.current?.capture();
+        const next = { ...response, owner, loading: false, message: null };
+        cache.choices = next;
+        setChoices(next);
+      } catch (error) {
+        if (!current()) return;
+        if ([401, 403, 404].includes(error.status)) { failAccess(error); return; }
+        readerRef.current?.capture();
+        setChoices((previous) => ({ ...(previous?.owner === owner ? previous : { contributors: [], categories: [] }),
+          owner, loading: false, message: error.message }));
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+      if (choicesControllerRef.current === controller) choicesControllerRef.current = null;
+    };
+  }, [cache, choicesAttempt, failAccess, isCurrentScope, kbId, kbSlug, owner, readerRef]);
+
+  useLayoutEffect(() => { readerRef.current?.restore(); }, [choices, readerRef]);
+
+  const currentChoices = choices?.owner === owner ? choices : null;
+  const contributors = currentChoices?.contributors ?? [];
+  const categories = currentChoices?.categories ?? [];
+  const selectedContributor = contributors.find((actor) => actor.user_id === filters.contributorId) ?? cache.selectedContributor;
+  const activeFilters = Boolean(filters.contributorId || filters.category);
+  const duplicateNames = useMemo(() => {
+    const seen = new Set();
+    const duplicates = new Set();
+    for (const actor of currentChoices?.contributors ?? []) {
+      if (seen.has(actor.name)) duplicates.add(actor.name);
+      seen.add(actor.name);
+    }
+    return duplicates;
+  }, [currentChoices]);
+  const changeFilters = (next) => {
+    if (!isCurrentScope()) return;
+    cache.filters = next;
+    cache.query = null;
+    cache.selectedContributor = contributors.find((actor) => actor.user_id === next.contributorId) ?? null;
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    setFilters(next);
+  };
+  const privateError = accessError?.owner === owner ? accessError : null;
+  if (privateError) return (
+    <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+      <p>Could not load Changes.</p><p>{privateError.message}</p>
+      <button type="button" onClick={() => { setAccessError(null); refreshChoices(); }} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
+    </div>
+  );
+  return (
+    <>
+      <fieldset aria-label="Filter changes" aria-busy={currentChoices?.loading ?? false} data-filters-active={activeFilters} className="space-y-3 border-b border-gray-700 p-4 text-sm text-gray-200">
+        <label className="block space-y-1">
+          <span>Contributor</span>
+          <select aria-label="Contributor" value={filters.contributorId} onChange={(event) => changeFilters({ ...filters, contributorId: event.target.value })}
+            className="w-full min-w-0 rounded border border-gray-500 bg-gray-800 p-2 focus-visible:outline-2 focus-visible:outline-white">
+            <option value="">All contributors</option>
+            {filters.contributorId && !contributors.some((actor) => actor.user_id === filters.contributorId)
+              && <option value={filters.contributorId}>{selectedContributor?.name ?? filters.contributorId}</option>}
+            {contributors.map((actor) => <option key={actor.user_id} value={actor.user_id}>
+              {actor.name}{duplicateNames.has(actor.name) ? ` · ${actor.user_id}` : ''}
+            </option>)}
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span>Change type</span>
+          <select aria-label="Change type" value={filters.category} onChange={(event) => changeFilters({ ...filters, category: event.target.value })}
+            className="w-full min-w-0 rounded border border-gray-500 bg-gray-800 p-2 focus-visible:outline-2 focus-visible:outline-white">
+            <option value="">All change types</option>
+            {filters.category && !categories.includes(filters.category) && <option value={filters.category}>{categoryName(filters.category)}</option>}
+            {categories.map((category) => <option key={category} value={category}>{categoryName(category)}</option>)}
+          </select>
+        </label>
+        {activeFilters && <button type="button" onClick={() => changeFilters(EMPTY_FILTERS)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Clear filters</button>}
+      </fieldset>
+      <ChangesFeed key={queryKey} kbId={kbId} accountId={accountId} kbSlug={kbSlug} token={token}
+        cache={cache.query} filters={filters} choicesError={currentChoices?.message} isCurrentScope={isCurrentQuery} onAccessError={failAccess} onRefreshChoices={refreshChoices}
+        scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={onGoToObject} />
+    </>
+  );
+}
+
+/** Each mounted reader belongs to an authoritative entry and one account. */
+function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesError, isCurrentScope, onAccessError, onRefreshChoices, scrollRef, readerRef, navigationTargets, onGoToObject }) {
   const { schema } = useSchemaDiscovery();
   const fieldNames = useMemo(() => schemaFieldNames(schema), [schema]);
-  const identity = JSON.stringify([kbId, accountId]);
-  const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
+  const identity = JSON.stringify([kbId, accountId, filters.contributorId, filters.category]);
+  const owner = JSON.stringify([kbId, accountId, kbSlug, token, filters.contributorId, filters.category]);
+  const filterQuery = useMemo(() => {
+    const query = new URLSearchParams();
+    if (filters.contributorId) query.set('contributor_id', filters.contributorId);
+    if (filters.category) query.set('category', filters.category);
+    return query.toString();
+  }, [filters.contributorId, filters.category]);
   const collaboration = useContext(YjsContext);
   const provider = collaboration?.provider ?? null;
   const generation = collaboration?.roomGeneration ?? null;
@@ -296,20 +451,15 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
   const [navigationError, setNavigationError] = useState(null);
   const { mode: readingMode, pending, expanded, capture, toggleExpanded, contentArrived, returnLatest, clear } =
     useChangesReading({ cache, scrollRef, listRef, readerRef, result });
-  const isCurrentScope = useCallback(() => {
-    const account = getStoredUserSession();
-    const entry = getCurrentEntry(kbSlug);
-    return account?.userId === accountId && account.token === token
-      && entry?.kbId === kbId && entry.accountId === accountId;
-  }, [accountId, kbId, kbSlug, token]);
   const refresh = useCallback(() => {
     if (!isCurrentScope()) return;
+    onRefreshChoices();
     if (operationRef.current?.owner === owner) {
       queuedRefreshRef.current = owner;
       return;
     }
     setRequest((previous) => ({ owner, mode: 'refresh', cursor: null, attempt: (previous?.attempt ?? 0) + 1 }));
-  }, [isCurrentScope, owner]);
+  }, [isCurrentScope, onRefreshChoices, owner]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -325,8 +475,10 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       ? { ...previous, loadingPage: paging, refreshing, refreshError: null, pageError: paging ? null : previous.pageError }
       : { identity, status: 'loading' });
     const readPage = async (after) => {
-      const query = after === null ? '' : `?cursor=${encodeURIComponent(after)}`;
-      const page = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes${query}`, { signal: controller.signal });
+      const query = new URLSearchParams(filterQuery);
+      if (after !== null) query.set('cursor', after);
+      const suffix = query.size > 0 ? `?${query}` : '';
+      const page = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes${suffix}`, { signal: controller.signal });
       if (!isCurrent()) return null;
       assertFeedScope(page, kbId);
       if (page.next_cursor !== null && typeof page.next_cursor !== 'string') throw new Error('The Changes cursor is invalid.');
@@ -356,7 +508,8 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
           const ids = snapshot.items.map((entry) => entry.group_id);
           for (let offset = 0; offset < ids.length; offset += 100) {
             const chunk = ids.slice(offset, offset + 100);
-            const query = new URLSearchParams(chunk.map((id) => ['group_ids', id]));
+            const query = new URLSearchParams(filterQuery);
+            for (const id of chunk) query.append('group_ids', id);
             const known = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes/entries?${query}`, { signal: controller.signal });
             if (!isCurrent()) return;
             assertFeedScope(known, kbId);
@@ -389,7 +542,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       } catch (error) {
         if (!isCurrent()) return;
         capture();
-        if ([401, 403, 404].includes(error.status)) clear();
+        if ([401, 403, 404].includes(error.status)) { clear(); onAccessError(error); }
         setResult((previous) => {
           if (snapshot && ![401, 403, 404].includes(error.status)) {
             return { ...previous, loadingPage: false, refreshing: false,
@@ -413,7 +566,7 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       controller.abort();
       if (operationRef.current === operation) operationRef.current = null;
     };
-  }, [attempt, capture, clear, contentArrived, cursor, identity, isCurrentScope, kbId, kbSlug, mode, owner, refresh]);
+  }, [attempt, capture, clear, contentArrived, cursor, filterQuery, identity, isCurrentScope, kbId, kbSlug, mode, onAccessError, owner, refresh]);
 
   useEffect(() => {
     const previous = subscribedTransportRef.current;
@@ -461,18 +614,25 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       setNavigationError('This object is no longer available in the current view.');
     }
   };
-  if (!current || current.status === 'loading') return <p role="status" className="p-4 text-sm text-gray-300">Loading changes…</p>;
+  const choicesAlert = choicesError && <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
+    <p>Could not load filter choices.</p><p>{choicesError}</p>
+    <button type="button" onClick={onRefreshChoices} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Retry filters</button>
+  </div>;
+  if (!current || current.status === 'loading') return <>{choicesAlert}<p role="status" className="p-4 text-sm text-gray-300">Loading changes…</p></>;
   if (current.status === 'error') return (
+    <>{choicesAlert}
     <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
       <p>Could not load Changes.</p>
       <p>{current.message}</p>
       <button type="button" onClick={() => requestPage(null)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
     </div>
+    </>
   );
   return (
     <>
-      {(pending || current.refreshError || navigationError) && <div className="sticky top-0 z-10 bg-gray-800 p-2">
+      {(pending || current.refreshError || choicesError || navigationError) && <div className="sticky top-0 z-10 bg-gray-800 p-2">
         {pending && <button type="button" onClick={returnLatest} className="w-full rounded border border-gray-400 bg-gray-700 px-3 py-2 text-sm font-medium hover:bg-gray-600 focus-visible:outline-2 focus-visible:outline-white">New changes</button>}
+      {choicesAlert}
       {current.refreshError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
           <p>Could not refresh Changes.</p>
@@ -483,10 +643,10 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
       {navigationError && <p role="alert" className="p-4 text-sm text-gray-200">{navigationError}</p>}
       </div>}
       {current.items.length > 0 ? (
-        <ol ref={listRef} aria-label="Retained changes" data-reading-mode={readingMode}>{current.items.map((entry) => <GraphEntry key={entry.group_id}
+        <ol ref={listRef} aria-label="Retained changes" data-reading-mode={readingMode} data-filters-active={Boolean(filters.contributorId || filters.category)}>{current.items.map((entry) => <GraphEntry key={entry.group_id}
           entry={entry} names={fieldNames} expanded={expanded.has(entry.group_id)} onToggle={toggleExpanded}
           navigationTargets={navigationTargets} onGoToObject={goToObject} />)}</ol>
-      ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">No changes in the last 90 days.</p> : null}
+      ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">{filters.contributorId || filters.category ? 'No changes match these filters.' : 'No changes in the last 90 days.'}</p> : null}
       {current.pageError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
           <p>Could not load older changes.</p>

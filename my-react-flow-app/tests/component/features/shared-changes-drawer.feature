@@ -257,3 +257,11 @@ Feature: One shared Todo and Changes drawer
     When I try to delete the revealed current concept
     Then the blocked concept and wiki remain unchanged
 
+  Scenario: Filtering shared activity does not mutate a format-blocked current graph
+    Given Bob has shared wiki history in a format-blocked current graph
+    When I open Changes
+    And I narrow shared activity to Bob and wiki changes
+    Then the same shared group remains readable with both historical contributors
+    When I clear both shared activity filters
+    Then the shared wiki returns without changing selection graph or wiki content
+
