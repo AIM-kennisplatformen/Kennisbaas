@@ -60,7 +60,7 @@ async function fixture(t) {
   await page.route('**/startup-status/**', (route) => route.fulfill({
     contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization', 'access-control-allow-methods': 'GET, OPTIONS' },
-    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 5 }),
+    body: JSON.stringify({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: 6 }),
   }));
   await page.goto(`http://127.0.0.1:${http.address().port}/__command-wire-test.html`);
   await Promise.race([

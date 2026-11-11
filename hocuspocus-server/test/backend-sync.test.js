@@ -256,7 +256,7 @@ for (const status of [409, 503]) {
       fetchImpl: async (url, options) => {
         const requested = new URL(url);
         assert.equal(requested.pathname, '/internal/knowledgebases/music%2Flive/startup-status');
-        assert.equal(requested.searchParams.get('activity_capture_format'), '5');
+        assert.equal(requested.searchParams.get('activity_capture_format'), '6');
         assert.equal(options.headers.Authorization, 'Bearer startup-secret');
         return new Response(JSON.stringify({ detail: { errorCode: 'ACTIVITY_BACKEND_INCOMPATIBLE' }, token: 'startup-secret' }), { status });
       },

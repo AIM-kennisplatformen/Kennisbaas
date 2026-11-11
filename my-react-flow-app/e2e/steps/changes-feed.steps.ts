@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect, type APIRequestContext, type Response } from '@playwright/test';
+import { expect, type APIRequestContext, type ConsoleMessage, type Response } from '@playwright/test';
 import { After, Given, Then, When, test, type UserSession } from '../fixtures/test';
 import {
   acceptKnowledgebaseDocument,
@@ -47,7 +47,8 @@ type Lifecycle = RetainedEntry<LifecycleRecord> & {
 };
 type PropertyRecord = { object_id: string; object_kind: 'concept' | 'arrow'; label: string; property: string; before: unknown; after: unknown };
 type SavedProperty = RetainedEntry<PropertyRecord> & { category: 'property' | 'type-change' | 'direction' };
-type FeedEntry = Movement | Rename | Lifecycle | SavedProperty;
+type Wiki = Omit<RetainedEntry<never>, 'details'> & { category: 'wiki'; details: Record<string, unknown> };
+type FeedEntry = Movement | Rename | Lifecycle | SavedProperty | Wiki;
 type Feed = { kb_id: string; revision: number; items: FeedEntry[]; next_cursor: string | null };
 type ObservedResponse = { response: Response } | { error: unknown };
 type ChangesState = {
@@ -56,6 +57,7 @@ type ChangesState = {
   actorId: string;
   actorName: string;
   readerId: string;
+  readerName: string;
   before: YjsEntity;
   graphBefore: StructuredGraphPayload;
   rename?: Rename;
@@ -80,6 +82,12 @@ type ChangesState = {
   selectedBefore?: YjsEntity[];
   selectedAfter?: Point[];
   bulkMovement?: Movement;
+  wikiEntry?: Wiki;
+  savedWikiMarkdown?: string;
+  wikiResponses?: Response[];
+  stopWikiResponses?: () => void;
+  wikiDiagnostics?: string[];
+  stopWikiDiagnostics?: () => void;
 };
 const states = new WeakMap<object, ChangesState>();
 function stateFor(key: object): ChangesState {
@@ -304,6 +312,8 @@ async function journalStatus(session: UserSession): Promise<AcceptanceReceipt & 
 After(async ({ scenarioKey, request }) => {
   const state = states.get(scenarioKey);
   if (!state) return;
+  state.stopWikiResponses?.();
+  state.stopWikiDiagnostics?.();
   if (state.hocuspocusNeedsStart) compose(['up', '-d', '--no-deps', 'hocuspocus']);
   if (state.typedbStopped) {
     compose(['start', 'typedb']);
@@ -337,7 +347,7 @@ Given('Alice and Bob share the accepted Music seed graph for Changes', async ({ 
     label: SEED_PRIMARY_TITLE, position_x: before.position_x, position_y: before.position_y,
   });
   expect((await history(bob)).items).toEqual([]);
-  states.set(scenarioKey, { alice, bob, actorId: actor.userId, actorName: actor.name, readerId: reader.userId, before,
+  states.set(scenarioKey, { alice, bob, actorId: actor.userId, actorName: actor.name, readerId: reader.userId, readerName: reader.name, before,
     graphBefore: structuredClone(saved.json), typedbStopped: false, hocuspocusNeedsStart: false });
 });
 
@@ -443,10 +453,10 @@ Then('the recovered graph and retained movement contain the exact accepted value
   await assertGraph(state);
 });
 
-When('the journal retires the accepted movement payload', async ({ scenarioKey }) => {
+When('the journal retires the accepted change payload', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   const receipt = state.receipt;
-  if (!receipt) throw new Error('Missing accepted movement checkpoint');
+  if (!receipt) throw new Error('Missing accepted change checkpoint');
   await expect.poll(async () => {
     const status = await journalStatus(state.alice);
     expect(status.kb_id).toBe(receipt.kb_id);
@@ -963,4 +973,184 @@ Then('the same bulk movement identity and both saved positions remain readable',
   expect(retainedContent(entry)).toEqual(retainedContent(state.bulkMovement));
   await assertBulkDrawer(state, entry);
   await assertBulkGraph(state);
+});
+
+const ALICE_WIKI_NOTE = 'Alice added a shared wiki transport note.';
+const BOB_WIKI_NOTE = 'Bob added the first shared wiki transport note.';
+const RECOVERY_WIKI_NOTE = 'Alice added a durably accepted recovery note.';
+
+async function openChangesWiki(state: ChangesState, session: UserSession): Promise<void> {
+  await session.graphPage.clickNodeByLabel(String(state.before.label));
+  await session.graphPage.waitForDetailPanel();
+  const panel = session.page.getByTestId('detail-panel');
+  await expect(panel).toHaveAttribute('data-node-id', state.before.concept_uuid);
+  await expect(panel.locator('[contenteditable="true"]').first()).toBeEditable();
+  await expect(panel.getByText('Loading wiki text…', { exact: true })).toHaveCount(0);
+}
+
+async function appendChangesWikiNote(session: UserSession, note: string): Promise<void> {
+  const editor = session.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+  await editor.evaluate((element) => {
+    (element as HTMLElement).focus();
+    const selection = window.getSelection();
+    if (!selection) throw new Error('The wiki editor has no native selection');
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await editor.press('Enter');
+  await editor.pressSequentially(note);
+  await expect(editor).toContainText(note);
+}
+
+function expectSharedWiki(entry: Wiki, state: ChangesState): void {
+  expect(entry.command_kind).toBe('wiki-edit');
+  expect(entry.kb_id).toBe(state.alice.kbId);
+  expect(entry.targets).toEqual([{ object_id: state.before.concept_uuid, object_kind: 'wiki', label: state.before.label }]);
+  expect(entry.details).toEqual({});
+  expect(entry.contributors.map(({ user_id, name }) => ({ user_id, name })).sort((a, b) => a.user_id.localeCompare(b.user_id)))
+    .toEqual([{ user_id: state.actorId, name: state.actorName }, { user_id: state.readerId, name: state.readerName }]
+      .sort((a, b) => a.user_id.localeCompare(b.user_id)));
+  expect(JSON.stringify(entry)).not.toContain(ALICE_WIKI_NOTE);
+  expect(JSON.stringify(entry)).not.toContain(BOB_WIKI_NOTE);
+  expect(JSON.stringify(entry)).not.toContain(RECOVERY_WIKI_NOTE);
+  expect(JSON.stringify(entry)).not.toContain('sha256');
+}
+
+async function currentSharedWiki(state: ChangesState): Promise<Wiki> {
+  const feed = await history(state.bob);
+  expect(feed.items).toHaveLength(1);
+  const [entry] = feed.items;
+  if (entry.category !== 'wiki') throw new Error('The saved wiki contribution did not produce wiki activity');
+  expectSharedWiki(entry, state);
+  return entry;
+}
+
+async function assertSharedWikiDrawer(state: ChangesState, entry: Wiki): Promise<void> {
+  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('button', { name: entry.summary, exact: true })).toBeVisible();
+  await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  await expect(row.getByText(state.readerName, { exact: true })).toBeVisible();
+  await expect(row).not.toContainText(/\b(?:Active|Completed)\b/);
+  await expect(row).not.toContainText(ALICE_WIKI_NOTE);
+  await expect(row).not.toContainText(BOB_WIKI_NOTE);
+}
+
+async function assertSharedWikiGraph(state: ChangesState, recovery = false): Promise<string> {
+  if (!state.receipt) throw new Error('No durable wiki receipt was recorded');
+  const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(saved.status).toBe(200);
+  expect(saved.json.checkpoint).toMatchObject({ kb_id: state.receipt.kb_id, data_epoch: state.receipt.data_epoch });
+  expect(saved.json.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(state.receipt.accepted_sequence);
+  const target = saved.json.concepts.find((concept) => concept.concept_uuid === state.before.concept_uuid);
+  if (!target || typeof target.wiki_content !== 'string') throw new Error('The current saved wiki is unavailable');
+  expect(target.wiki_content).toContain(ALICE_WIKI_NOTE);
+  expect(target.wiki_content).toContain(BOB_WIKI_NOTE);
+  if (recovery) expect(target.wiki_content).toContain(RECOVERY_WIKI_NOTE);
+  const expected = structuredClone(state.graphBefore);
+  const original = expected.concepts.find((concept) => concept.concept_uuid === state.before.concept_uuid);
+  if (!original) throw new Error('The original wiki owner is absent');
+  expect(target.wiki_content).toContain(String(state.savedWikiMarkdown ?? original.wiki_content).trimEnd());
+  original.wiki_content = target.wiki_content;
+  const withoutUpdateTime = (concept: Record<string, unknown>) => Object.fromEntries(
+    Object.entries(concept).filter(([key]) => key !== 'updated_at'),
+  );
+  expect(saved.json.concepts.map(withoutUpdateTime)).toEqual(expected.concepts.map(withoutUpdateTime));
+  expect(saved.json.arrows).toEqual(expected.arrows);
+  return target.wiki_content;
+}
+
+function assertChangesWikiEditorsHealthy(state: ChangesState, stage: string): void {
+  expect(state.wikiDiagnostics ?? [], `Wiki collaboration diagnostics ${stage}`).toEqual([]);
+  for (const session of [state.alice, state.bob]) {
+    expect(session.pageErrors, `Wiki page errors ${stage}`).toEqual([]);
+  }
+}
+
+When('Alice and Bob contribute through their real wiki editors', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  state.wikiDiagnostics = [];
+  const stopDiagnostics: Array<() => void> = [];
+  for (const session of [state.alice, state.bob]) {
+    const observe = (message: ConsoleMessage) => {
+      if ((message.type() === 'error' || message.type() === 'warning')
+        && /Lexical|endlessly enqueueing/i.test(message.text())) {
+        state.wikiDiagnostics!.push(`${session === state.alice ? 'Alice' : 'Bob'}: ${message.text()}`);
+      }
+    };
+    session.page.on('console', observe);
+    stopDiagnostics.push(() => { session.page.off('console', observe); });
+  }
+  state.stopWikiDiagnostics = () => stopDiagnostics.forEach((stop) => stop());
+  await openChangesWiki(state, state.alice);
+  await openChangesWiki(state, state.bob);
+  await appendChangesWikiNote(state.bob, BOB_WIKI_NOTE);
+  await acceptKnowledgebaseDocument(state.bob.page, state.bob.kbSlug);
+  await flushKnowledgebaseDocument(state.bob.page, CONTROL_URL, state.bob.kbSlug, resolveHocuspocusServiceToken());
+  await expect(state.alice.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first()).toContainText(BOB_WIKI_NOTE);
+  assertChangesWikiEditorsHealthy(state, 'after the first contributor writes');
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  state.wikiResponses = [];
+  const observe = (response: Response) => {
+    if (response.status() === 200 && new URL(response.url()).pathname === `/knowledgebases/${state.bob.kbSlug}/changes`) {
+      state.wikiResponses!.push(response);
+    }
+  };
+  state.bob.page.on('response', observe);
+  state.stopWikiResponses = () => state.bob.page.off('response', observe);
+  await appendChangesWikiNote(state.alice, ALICE_WIKI_NOTE);
+  await expect(state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first()).toContainText(ALICE_WIKI_NOTE);
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+  await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  assertChangesWikiEditorsHealthy(state, 'after both contributors write');
+});
+
+Then('Bob sees one shared wiki entry live with both actual contributors and saved writing', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  const entry = await currentSharedWiki(state);
+  await expect.poll(async () => {
+    const feeds: Feed[] = await Promise.all((state.wikiResponses ?? []).map((response) => response.json()));
+    return feeds.some((feed) => feed.items.some((item) => item.group_id === entry.group_id && item.revision >= entry.revision));
+  }, { timeout: 30_000 }).toBe(true);
+  state.wikiEntry = entry;
+  await assertSharedWikiDrawer(state, entry);
+  state.savedWikiMarkdown = await assertSharedWikiGraph(state);
+  assertChangesWikiEditorsHealthy(state, 'while reading the live shared entry');
+});
+
+When('Alice appends wiki writing durably accepted while projection is pending', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.typedbStopped || !state.wikiEntry) throw new Error('A live shared wiki entry must precede interrupted projection');
+  await appendChangesWikiNote(state.alice, RECOVERY_WIKI_NOTE);
+  await expect(state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first()).toContainText(RECOVERY_WIKI_NOTE);
+  state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
+  expect(state.receipt.accepted_sequence).toBeGreaterThan(state.receipt.applied_sequence);
+  assertChangesWikiEditorsHealthy(state, 'after writing with projection paused');
+});
+
+Then('the shared wiki entry and all accepted writing recover without duplicate activity', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.wikiEntry) throw new Error('The original shared wiki identity was not recorded');
+  await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  const entry = await currentSharedWiki(state);
+  expect(entry.group_id).toBe(state.wikiEntry.group_id);
+  expect(entry.content_sequence).toBeGreaterThan(state.wikiEntry.content_sequence);
+  state.savedWikiMarkdown = await assertSharedWikiGraph(state, true);
+  state.wikiEntry = entry;
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  await assertSharedWikiDrawer(state, entry);
+  assertChangesWikiEditorsHealthy(state, 'after journal recovery');
+});
+
+Then('the same shared wiki activity and complete writing survive reload and retirement', async ({ scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.wikiEntry) throw new Error('The recovered shared wiki identity is missing');
+  const entry = await currentSharedWiki(state);
+  expect(retainedContent(entry)).toEqual(retainedContent(state.wikiEntry));
+  expect(await assertSharedWikiGraph(state, true)).toBe(state.savedWikiMarkdown);
+  await assertSharedWikiDrawer(state, entry);
+  assertChangesWikiEditorsHealthy(state, 'after reload and retirement');
 });

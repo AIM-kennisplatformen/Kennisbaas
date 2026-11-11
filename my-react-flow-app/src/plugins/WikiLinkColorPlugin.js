@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $isTextNode } from 'lexical';
+import { $getNodeByKey, $getRoot, $isTextNode } from 'lexical';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { getEntityColor } from '../utils/colorUtils';
@@ -107,6 +107,22 @@ export function WikiLinkColorPlugin({ entities }) {
 
     // Register a node transform for WikiLinkNode
     const removeTransform = editor.registerNodeTransform(WikiLinkNode, applyToNode);
+    // V2 hydration skips transforms; resolve only its newly created link nodes.
+    const removeCreatedListener = editor.registerMutationListener(WikiLinkNode, (mutations) => {
+      let createdKeys = null;
+      for (const [key, mutation] of mutations) {
+        if (mutation !== 'created') continue;
+        createdKeys ??= [];
+        createdKeys.push(key);
+      }
+      if (createdKeys === null) return;
+      editor.update(() => {
+        for (const key of createdKeys) {
+          const node = $getNodeByKey(key);
+          if ($isWikiLinkNode(node)) applyToNode(node);
+        }
+      }, { tag: 'wiki-link-resolution' });
+    }, { skipInitialization: true });
     const processLinks = () => {
       const walk = (current) => {
         if ($isWikiLinkNode(current)) applyToNode(current);
@@ -116,13 +132,9 @@ export function WikiLinkColorPlugin({ entities }) {
     };
 
     editor.update(processLinks, { tag: 'wiki-link-resolution' });
-    const removeUpdateListener = editor.registerUpdateListener(({ tags }) => {
-      if (tags.has('wiki-link-resolution')) return;
-      editor.update(processLinks, { tag: 'wiki-link-resolution' });
-    });
 
     return () => {
-      removeUpdateListener();
+      removeCreatedListener();
       removeTransform();
     };
   }, [editor, entities, schema]);

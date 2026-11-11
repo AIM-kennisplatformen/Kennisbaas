@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 RETENTION = timedelta(days=90)
 MOVEMENT_WINDOW = timedelta(seconds=30)
 RENAME_WINDOW = timedelta(minutes=2)
+WIKI_WINDOW = timedelta(minutes=10)
 
 
 def utc_now() -> datetime:
@@ -115,12 +116,15 @@ class ChangesService:
         fields = self.schema.fields(package.ActivityGroup)
         group.activity_status = fields["activity_status"].wrapper("completed")
         group.activity_revision = fields["activity_revision"].wrapper(revision)
+        if group.activity_category.value == "wiki":
+            group.activity_details_json = fields["activity_details_json"].wrapper("{}")
         groups.update(group)
 
     def _end_contributor_group(self, tx: Any, action: GraphAction, revision: int) -> None:
         rows = tx.execute(
             f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
             "has activity_group_id $identity, has activity_content_sequence $sequence; "
+            'not { $group has activity_category "wiki"; }; '
             "$contributor isa activity_contributor, has activity_group_id $identity, "
             f"has activity_user_id {format_value(action.actor.user_id)}; "
             'sort $sequence desc; limit 1; fetch {"group_id": $identity};'
@@ -191,6 +195,7 @@ class ChangesService:
         rows = tx.execute(
             f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
             "has activity_group_id $identity, has activity_content_sequence $sequence; "
+            'not { $group has activity_category "wiki"; }; '
             "$contributor isa activity_contributor, has activity_group_id $identity, "
             f"has activity_user_id {format_value(action.actor.user_id)}; "
             'sort $sequence desc; limit 1; fetch {"group_id": $identity};'
@@ -352,6 +357,15 @@ class ChangesService:
                     sequence += 1
                     revision += 1
                     self._apply_action(tx, item, sequence, revision, label_input_id=label_input_id, wiki_owners=wiki_owners)
+                    # Absorb only removal in this deletion intent. A later action
+                    # in the accepted prefix cannot erase earlier wiki writing.
+                    deleted_in_action = {
+                        change.object_id for change in item.changes
+                        if isinstance(change, GraphRecordChange) and change.object_kind == "concept" and change.after is None
+                    }
+                    for change in item.changes:
+                        if isinstance(change, WikiContentChange) and change.before != change.after and change.object_id not in deleted_in_action:
+                            self._apply_wiki_change(tx, item, change, sequence, revision)
                     wiki_owners.difference_update(
                         change.object_id for change in item.changes
                         if isinstance(change, GraphRecordChange) and change.object_kind == "concept" and change.after is None
@@ -402,12 +416,90 @@ class ChangesService:
             "activity_expires_at": first.occurred_at + RETENTION,
         }))
 
+    def _apply_wiki_change(
+        self, tx: Any, action: GraphAction, change: WikiContentChange, sequence: int, revision: int,
+    ) -> None:
+        rows = tx.execute(
+            f"match $group isa activity_group, has activity_kb_id {format_value(self.kb_id)}, "
+            'has activity_category "wiki", has activity_group_id $identity, '
+            f"has activity_target_id {format_value(change.object_id)}, has activity_content_sequence $sequence; "
+            'sort $sequence desc; limit 1; fetch {"group_id": $identity};'
+        )
+        package = self.schema.package
+        groups = package.ActivityGroup.manager(tx)
+        group = groups.filter(activity_group_id=rows[0]["group_id"]).first() if rows else None
+        if group is not None and (
+            group.activity_status.value != "active"
+            or utc(action.occurred_at) >= utc(group.activity_latest_content_at.value) + WIKI_WINDOW
+            or utc(action.occurred_at) >= utc(group.activity_expires_at.value)
+        ):
+            if group.activity_status.value == "active":
+                self._complete_group(tx, group, revision)
+            group = None
+        if group is None:
+            group_id = str(uuid4())
+            group = self._record(package.ActivityGroup, {
+                "activity_group_id": group_id,
+                "activity_kb_id": self.kb_id,
+                "activity_category": "wiki",
+                "activity_command_kind": "wiki-edit",
+                "activity_target_id": [change.object_id],
+                "activity_targets_json": json.dumps([{
+                    "object_id": change.object_id, "object_kind": "wiki", "label": change.label,
+                }], separators=(",", ":")),
+                "activity_details_json": json.dumps({
+                    "before": change.before.sha256, "after": change.after.sha256,
+                }, separators=(",", ":")),
+                "activity_summary": f"Edited the wiki text of {change.label}",
+                "activity_first_content_at": action.occurred_at,
+                "activity_latest_content_at": action.occurred_at,
+                "activity_content_sequence": sequence,
+                "activity_revision": revision,
+                "activity_status": "active",
+                "activity_visible": True,
+                "activity_expires_at": action.occurred_at + RETENTION,
+            })
+            groups.insert(group)
+        else:
+            aggregate = json.loads(group.activity_details_json.value)
+            aggregate["after"] = change.after.sha256
+            self._update_activity(tx, group, {
+                "activity_details_json": json.dumps(aggregate, separators=(",", ":")),
+                "activity_visible": aggregate["before"] != aggregate["after"],
+                "activity_latest_content_at": action.occurred_at,
+                "activity_content_sequence": sequence,
+                "activity_revision": revision,
+                "activity_expires_at": action.occurred_at + RETENTION,
+            })
+        # One historical snapshot per stable account, with only that writer's
+        # content marker renewed. Other participants are not fresh contributors.
+        contributor_id = f"{group.activity_group_id.value}:{action.actor.user_id}"
+        contributors = package.ActivityContributor.manager(tx)
+        contributor = contributors.filter(activity_contributor_id=contributor_id).first()
+        if contributor is None:
+            contributors.insert(self._record(package.ActivityContributor, {
+                "activity_contributor_id": contributor_id,
+                "activity_group_id": group.activity_group_id.value,
+                "activity_user_id": action.actor.user_id,
+                "activity_name": action.actor.name,
+                "activity_avatar_initials": action.actor.avatar.initials,
+                "activity_avatar_color": action.actor.avatar.color,
+                "activity_first_content_at": action.occurred_at,
+                "activity_latest_content_at": action.occurred_at,
+                "activity_content_sequence": sequence,
+            }))
+        else:
+            self._update_activity(tx, contributor, {
+                "activity_latest_content_at": action.occurred_at,
+                "activity_content_sequence": sequence,
+            })
+
     def _apply_action(
         self, tx: Any, action: GraphAction, sequence: int, revision: int,
         *, label_input_id: str | None = None, wiki_owners: set[str] | None = None,
     ) -> Any | None:
-        # A wiki transaction can also contain real graph effects. Keep its
-        # authenticated execution identity, but never retain wiki fingerprints.
+        # Mixed wiki transactions keep their real graph effects and execution
+        # identity here. Wiki aggregates are projected separately, never as graph details.
         effective = [change for change in action.changes
                      if not isinstance(change, WikiContentChange) and change.before != change.after]
         self._mark_input_interference(tx, action, label_input_id)
@@ -939,7 +1031,8 @@ class ChangesService:
             and now >= utc(group.activity_latest_content_at.value) + window
         ):
             status = "completed"
-        details = json.loads(group.activity_details_json.value)
+        # Wiki hashes are private grouping support, never public text details.
+        details = {} if category == "wiki" else json.loads(group.activity_details_json.value)
         targets = json.loads(group.activity_targets_json.value)
         summary = group.activity_summary.value
         if category in {"movement", "layout"}:

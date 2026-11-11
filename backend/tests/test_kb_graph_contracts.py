@@ -254,7 +254,7 @@ async def test_startup_status_checks_database_existence_before_graph_data(
     monkeypatch.setattr(backend_state.graph, "has_any_concept", has_any_concept)
 
     response = await client.get(
-        "/internal/knowledgebases/music/startup-status?activity_capture_format=5", headers=SERVICE_HEADERS
+        "/internal/knowledgebases/music/startup-status?activity_capture_format=6", headers=SERVICE_HEADERS
     )
 
     assert response.status_code == 200
@@ -270,7 +270,7 @@ async def test_startup_status_does_not_open_or_deserialize_an_absent_database(
     client: AsyncClient, backend_state: Any
 ) -> None:
     response = await client.get(
-        "/internal/knowledgebases/music/startup-status?activity_capture_format=5", headers=SERVICE_HEADERS
+        "/internal/knowledgebases/music/startup-status?activity_capture_format=6", headers=SERVICE_HEADERS
     )
 
     assert response.status_code == 200
@@ -286,7 +286,7 @@ async def test_startup_status_does_not_open_or_deserialize_an_absent_database(
     "path",
     [
         "/internal/knowledgebases/unknown/graph",
-        "/internal/knowledgebases/unknown/startup-status?activity_capture_format=5",
+        "/internal/knowledgebases/unknown/startup-status?activity_capture_format=6",
         "/schema/internal/knowledgebases/unknown/concept-types",
     ],
 )

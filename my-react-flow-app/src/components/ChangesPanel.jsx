@@ -143,6 +143,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
   const isProperty = entry.category === 'property' || entry.category === 'type-change' || entry.category === 'direction';
   const isPosition = entry.category === 'movement' || entry.category === 'layout';
+  const isWiki = entry.category === 'wiki';
   const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
   const summary = isRename && entry.details.changes.length === 1 && (longLabels || entry.details.changes[0].object_kind === 'arrow')
     ? RENAME_SUMMARIES[entry.details.changes[0].property]
@@ -165,7 +166,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
         ))}
         <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-400">
           <time dateTime={entry.latest_content_at}>{new Date(entry.latest_content_at).toLocaleString()}</time>
-          <span>{entry.status === 'active' ? 'Active' : 'Completed'}</span>
+          {!isWiki && <span>{entry.status === 'active' ? 'Active' : 'Completed'}</span>}
         </div>
       </div>
       <button
@@ -178,7 +179,7 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
         <span className="min-w-0 break-words">{summary}</span>
         {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
       </button>
-      <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
+      {!isWiki && <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
         {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : isProperty ? <PropertySummary entry={entry} names={names} /> : isPosition && entry.details.changes.length > 1 ? null : entry.details.changes.map((change) => (
           <p key={`${change.object_kind}:${change.object_id}:${change.property}`} className="break-words">
             {entry.details.changes.length > 1 && <span className="font-medium">{isRename ? propertyName(change.property, names) : change.label}: </span>}
@@ -187,10 +188,18 @@ const GraphEntry = memo(function GraphEntry({ entry, names }) {
               : directionalDisplacement(change.displacement)}
           </p>
         ))}
-      </div>
+      </div>}
       {expanded && (
         <div id={detailsId} className="space-y-4 px-4 pb-4 text-sm text-gray-200">
-          {isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
+          {isWiki ? entry.targets.map((target) => (
+            <section key={target.object_id} className="space-y-2">
+              <p className="flex flex-wrap items-baseline gap-x-2 font-medium"><span>{target.label}</span><TargetAvailability entry={entry} target={target} /></p>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                <dt className="text-gray-400">Concept ID</dt>
+                <dd className="break-all font-mono text-xs">{target.object_id}</dd>
+              </dl>
+            </section>
+          )) : isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
             <div key={`${change.object_kind}:${change.object_id}:${change.property}`}>
               <p className="mb-2 flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
               {isRename && entry.details.changes.length > 1 && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
@@ -408,7 +417,9 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token }) {
     let delay = 30_000;
     for (const entry of current.items) {
       delay = Math.min(delay, Math.max(1_000, Date.parse(entry.expires_at) - now));
-      if (entry.status === 'active') delay = Math.min(delay, Math.max(1_000, Date.parse(entry.latest_content_at) + (entry.category === 'rename' ? 120_000 : 30_000) - now));
+      if (entry.status === 'active' && (entry.category === 'movement' || entry.category === 'rename')) {
+        delay = Math.min(delay, Math.max(1_000, Date.parse(entry.latest_content_at) + (entry.category === 'rename' ? 120_000 : 30_000) - now));
+      }
     }
     const timer = setTimeout(refresh, delay);
     return () => clearTimeout(timer);

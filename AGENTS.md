@@ -108,7 +108,7 @@ resolve import "…"`), `.react-flow` never appears, and E2E tests fail in
 ## Lexical / collaborative editing
 
 - Lexical is pinned **in lockstep** across `my-react-flow-app` and
-  `hocuspocus-server` (currently `0.45.0`). The Y.js **Collab V2** API
+  `hocuspocus-server` (currently `0.46.0`). The Y.js **Collab V2** API
   (`createBindingV2__EXPERIMENTAL`, `syncLexicalUpdateToYjsV2__EXPERIMENTAL`, etc.)
   is used on both sides — **any Lexical version bump must change both
   `package.json` files together**, or collaborative documents will desync/corrupt.

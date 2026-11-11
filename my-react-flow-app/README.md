@@ -69,11 +69,33 @@ other personal viewing state are not property edits. There are no new appearance
 controls or arrow-type selector. Existing typed-scope guards still reject stale
 inputs after type replacement, including A-to-B-to-A.
 
-The editor now requires activity capability 5 from the collaboration service.
-That service also negotiates capability 5 with the backend in both request and
+Wiki edits share a generic entry for the attached concept when successive saved
+changes are strictly less than ten minutes apart. Different contributors join
+that same group, preserving their historical names/avatars and individual
+fresh-contribution markers. Graph work and editor open/close/reconnect neither
+split nor extend wiki grouping. Actual writing still interrupts the writer's
+graph group, not another historical participant's unrelated work.
+
+Wiki rows expand only their historical concept identity and first/latest edit
+metadata. They have no active/completed session label, word counts, excerpts,
+text comparisons or restore controls. Complete saved-content net-zero hides an
+entry; a qualifying edit can revive its original group. Whole-content hashes
+stay private to backend grouping. Current full wiki content retains the existing
+save/recovery path. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).
+
+The editor now requires activity capability 6 from the collaboration service.
+That service also negotiates capability 6 with the backend in both request and
 response. Older combinations fail closed before editing. Releases must still
 fence and drain active writers and use matched images. Semantic journal format
 3, live graph format 2 and SQLite schema 2 are unchanged.
+
+Frontend and collaboration-server Lexical packages move together to `0.46.0`,
+the first release with the upstream fix for false update-cascade errors during
+ordinary typing. Direct Collab V2 update callbacks pass `dirtyLeaves` between
+`dirtyElements` and `normalizedNodes`. Link resolution uses its node transform,
+created-node handling after hydration, and graph/schema-driven pass rather than
+a redundant per-update waterfall.
+This does not add wiki visit state or change the saved markdown/journal format.
 
 The feed loads all retained pages and distinguishes an unavailable read from
 empty history. Current account access and immutable knowledgebase identity scope

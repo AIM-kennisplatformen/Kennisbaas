@@ -239,6 +239,7 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
       prevEditorState,
       editorState,
       dirtyElements,
+      dirtyLeaves,
       normalizedNodes,
       tags,
     }) => {
@@ -252,6 +253,7 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
         prevEditorState,
         editorState,
         dirtyElements,
+        dirtyLeaves,
         normalizedNodes,
         tags,
       );

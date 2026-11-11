@@ -181,9 +181,9 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `5` is separate from live graph format `2`. Startup
-advertises `activity_capture_format: 5`; browsers send `activityCaptureFormat=5`.
-Hocuspocus requests backend startup with `activity_capture_format=5` and requires
+Activity capture capability `6` is separate from live graph format `2`. Startup
+advertises `activity_capture_format: 6`; browsers send `activityCaptureFormat=6`.
+Hocuspocus requests backend startup with `activity_capture_format=6` and requires
 that exact response capability plus durable semantic format `3` support. The
 backend rejects missing or mismatched request capabilities with HTTP 409 and
 `ACTIVITY_BACKEND_INCOMPATIBLE`; Hocuspocus keeps that a permanent mismatch, not
@@ -201,6 +201,14 @@ action kinds and target coverage; compatible original selections and the command
 UUID are preserved. Compound graph effects can produce several action inputs
 sharing that execution UUID. A processed response is not durable acceptance.
 Raw wiki updates retain their Lexical binding origins.
+
+Keep every Lexical package matched with the frontend at `0.46.0`. This is the
+minimal upstream release fixing false-positive update-cascade detection during
+bounded typing, not a new wiki serialization format. Direct Collab V2 sync
+callbacks, including the headless serializer, forward `dirtyLeaves` between
+`dirtyElements` and `normalizedNodes`. Existing saved Y.Doc and markdown
+compatibility remains a release check; binding origins and journal formats are
+unchanged. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).
 
 Final position batches use `move` or `layout` intent. The server preserves
 `layout` only when its observed effects are exclusively positions and the
@@ -233,8 +241,25 @@ in their authorized KB transaction; availability does not rewrite content clocks
 A mixed wiki-binding transaction can carry graph lifecycle or property effects
 under the raw `wiki-edit` command kind. Projection derives the displayed graph
 category from actual effects without rewriting that kind or its action/command
-IDs. Retained details contain only graph changes; current wiki writing still
-saves normally and its content fingerprints do not enter the feed.
+IDs. Retained graph details contain only graph changes. Genuine wiki writing
+also projects its own shared generic wiki group; neither public entry exposes
+wiki text or fingerprints.
+
+Wiki groups use the existing authenticated saved-content SHA changes. Successive
+edits to the same KB/concept continue strictly before ten minutes since the last
+actual edit, across contributors and reload/replacement. Graph work does not
+split these groups. Writing interrupts only the actual writer's graph group;
+shared wiki participants are excluded from graph continuation/interruption
+queries. Opening, closing, focus, awareness, registration, hydration and derived
+`has_wiki` do not become writing or renew its window.
+
+Existing TypeDB group JSON holds only the starting/latest whole-content hashes
+needed for net-zero suppression and revival. Public wiki details are `{}`;
+targets retain the attached concept ID/title and contributors retain their own
+content markers. Definitive completion removes unnecessary hash support, and
+normal ninety-day cleanup physically removes expired groups/participants.
+There are no visit IDs, lifecycle frames, heartbeat leases, word baselines, text
+archives, new schemas or epoch resets. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).
 
 Property, type-change and direction categories are completed per command, not
 merged through a new time window. One multi-field set-field input has one row;

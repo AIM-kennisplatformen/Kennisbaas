@@ -17,7 +17,7 @@ Feature: Retained graph change transport
     And the Changes Hocuspocus container is recreated on its original journal volume
     And TypeDB returns and both Changes users reload
     Then the recovered graph and retained movement contain the exact accepted values
-    When the journal retires the accepted movement payload
+    When the journal retires the accepted change payload
     And Bob reloads and reopens Changes from application-owned entry state
     Then the same retained movement and graph values remain readable
 
@@ -62,4 +62,18 @@ Feature: Retained graph change transport
     Then Bob sees one attributed bulk movement with both saved position pairs live
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same bulk movement identity and both saved positions remain readable
+
+  @journal-replacement
+  Scenario: Shared wiki activity survives journal replacement
+    Given Alice and Bob share the accepted Music seed graph for Changes
+    When Alice and Bob contribute through their real wiki editors
+    Then Bob sees one shared wiki entry live with both actual contributors and saved writing
+    When the Changes stack pauses TypeDB projection
+    And Alice appends wiki writing durably accepted while projection is pending
+    And the Changes Hocuspocus container is recreated on its original journal volume
+    And TypeDB returns and both Changes users reload
+    Then the shared wiki entry and all accepted writing recover without duplicate activity
+    When the journal retires the accepted change payload
+    And Bob reloads and reopens Changes from application-owned entry state
+    Then the same shared wiki activity and complete writing survive reload and retirement
 

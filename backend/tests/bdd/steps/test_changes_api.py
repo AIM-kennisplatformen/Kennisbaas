@@ -3728,7 +3728,12 @@ def read_atomic_mixed_wiki_graph_effects(
     )
     assert current_wiki.status_code == 200, current_wiki.text
     assert current_wiki.json() == {"wiki_content": "A jazz trumpeter and composer."}
-    property_entry, retained = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    property_entry, = [entry for entry in entries if entry["category"] == "property"]
+    retained, = [entry for entry in entries if entry["category"] == "movement"]
+    wiki, = [entry for entry in entries if entry["category"] == "wiki"]
+    assert len(entries) == 3
+    assert_generic_wiki_entry(wiki, "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "Miles Davis")
     assert property_entry["category"] == "property"
     assert property_entry["command_kind"] == "wiki-edit"
     assert property_entry["details"]["changes"] == [{
@@ -4039,7 +4044,12 @@ def assert_lifecycle_entry(entry: dict[str, Any], scenario: dict[str, Any], kb_i
 def read_one_complete_lifecycle(
     real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
 ) -> None:
-    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    category = "deletion" if (
+        changes_state["lifecycle_action"]["command_kind"] == "delete"
+        or changes_state.get("mixed_lifecycle_category") == "deletion"
+    ) else "creation"
+    entry, = [item for item in read_changes(real_api_client, real_backend_state, changes_state)["items"]
+              if item["category"] == category]
     assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)
     changes_state["retained_lifecycle"] = deepcopy(entry)
 
@@ -4324,7 +4334,11 @@ def read_one_mixed_lifecycle_summary(
     real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], lifecycle: str,
 ) -> None:
     assert lifecycle == changes_state["mixed_lifecycle_category"]
-    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    entry, = [item for item in entries if item["category"] == lifecycle]
+    wiki, = [item for item in entries if item["category"] == "wiki"]
+    assert len(entries) == 2
+    assert_generic_wiki_entry(wiki, "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270", "Miles Davis")
     assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)
     assert entry["command_kind"] == "wiki-edit"
     assert "sha256" not in json.dumps(entry)
@@ -4871,5 +4885,416 @@ def read_layout_startup_capability(changes_state: dict[str, Any], result: str) -
     else:
         assert result == "admits"
         assert response.status_code == 200, response.text
-        assert response.json()["activity_capture_format"] == 5
+        assert response.json()["activity_capture_format"] == 6
         assert response.json()["supported_semantic_formats"] == [1, 2, 3]
+
+
+WIKI_TARGETS = {"Miles": BULK_MILES_ID, "Nina": BULK_NINA_ID}
+
+
+def wiki_entries(client: TestClient, state: SimpleNamespace, scenario: dict[str, Any]) -> list[dict[str, Any]]:
+    return [entry for entry in read_changes(client, state, scenario)["items"] if entry["category"] == "wiki"]
+
+
+def project_wiki_edit(
+    state: SimpleNamespace, client: TestClient, scenario: dict[str, Any], clock: ChangesClock,
+    *, actor: str, target: str, content: str, occurred_at: datetime | None = None,
+) -> None:
+    graph = read_projection_snapshot(client, state)
+    scenario.setdefault("wiki_graph_before", graph)
+    identity = WIKI_TARGETS[target]
+    concept = next(item for item in graph["concepts"] if item["concept_uuid"] == identity)
+    account = scenario[actor.lower()]
+    ordinal = scenario.get("action_ordinal", 0) + 1
+    instant = occurred_at or clock.now()
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f3d37b", "capture_ordinal": ordinal,
+        "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "wiki-edit", "target_ids": [identity],
+        "actor": {"user_id": account.user_id, "name": account.name,
+                  "avatar": {"initials": "Al", "color": "#14B8A6" if actor == "Alice" else "#FF6B6B"}},
+        "occurred_at": instant.isoformat(),
+        "changes": [{
+            "object_id": identity, "object_kind": "wiki", "label": concept["label"], "property": "content",
+            "before": {"sha256": sha256(concept.get("wiki_content", "").encode()).hexdigest()},
+            "after": {"sha256": sha256(content.encode()).hexdigest()},
+        }],
+    }
+    payload = batch(scenario["checkpoint"], f"changes-wiki-writing-{uuid4()}")
+    payload.update(format_version=3, inputs=[action], wikis=[{"concept_uuid": identity, "wiki_content": content}])
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    scenario.update(checkpoint=response.json()["checkpoint"], action_ordinal=ordinal, wiki_payload=payload)
+    scenario.setdefault("wiki_actions", []).append(action)
+    scenario.setdefault("wiki_current", {})[identity] = content
+
+
+@when(parsers.re(r'"(?P<actor>[^"]+)" saves the wiki of "(?P<target>[^"]+)" as "(?P<content>[^"]*)"'))
+def save_wiki_writing(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+    changes_clock: ChangesClock, actor: str, target: str, content: str,
+) -> None:
+    project_wiki_edit(real_backend_state, real_api_client, changes_state, changes_clock,
+                      actor=actor, target=target, content=content)
+
+
+@given(parsers.re(r'Miles has unrecorded starting wiki content "(?P<content>[^"]*)"'))
+def seed_wiki_starting_content(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], content: str,
+) -> None:
+    saved_wiki_content(real_backend_state, real_api_client, changes_state, content)
+    assert read_changes(real_api_client, real_backend_state, changes_state)["items"] == []
+
+
+def assert_generic_wiki_entry(entry: dict[str, Any], identity: str, label: str) -> None:
+    assert entry["category"] == "wiki"
+    assert entry["command_kind"] == "wiki-edit"
+    assert entry["targets"] == [{"object_id": identity, "object_kind": "wiki", "label": label}]
+    assert "wiki" in entry["summary"].lower() and "edit" in entry["summary"].lower()
+    assert label in entry["summary"]
+    assert entry["details"] == {}
+    serialized = json.dumps(entry)
+    assert "sha256" not in serialized
+    assert "wiki_content" not in serialized
+    assert "words_added" not in serialized and "words_removed" not in serialized
+    assert "A jazz trumpeter" not in serialized
+
+
+@then("the reader records one content-free wiki entry attached to Miles Davis")
+def remember_first_wiki_entry(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_generic_wiki_entry(entry, BULK_MILES_ID, "Miles Davis")
+    assert entry["first_content_at"] == entry["latest_content_at"] == "2026-11-08T12:00:00Z"
+    assert entry["expires_at"] == "2027-02-06T12:00:00Z"
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == changes_state["alice"].user_id
+    assert contributor["name"] == "Alice Vermeer"
+    assert contributor["avatar"] == {"initials": "Al", "color": "#14B8A6"}
+    assert contributor["last_content_sequence"] == entry["content_sequence"]
+    changes_state["first_wiki"] = entry
+
+
+@then("the same wiki group names both stable accounts with separate contribution markers")
+def read_shared_wiki_contributors(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    original = changes_state["first_wiki"]
+    assert entry["group_id"] == original["group_id"]
+    assert_generic_wiki_entry(entry, BULK_MILES_ID, "Miles Davis")
+    contributors = {person["user_id"]: person for person in entry["contributors"]}
+    assert set(contributors) == {changes_state["alice"].user_id, changes_state["bob"].user_id}
+    assert contributors[changes_state["alice"].user_id] == original["contributors"][0]
+    bob = contributors[changes_state["bob"].user_id]
+    assert bob["name"] == "Alice Vermeer"
+    assert bob["avatar"] == {"initials": "Al", "color": "#FF6B6B"}
+    assert bob["first_content_at"] == bob["latest_content_at"] == "2026-11-08T12:09:59Z"
+    assert bob["last_content_sequence"] == entry["content_sequence"] > original["content_sequence"]
+    assert entry["first_content_at"] == original["first_content_at"]
+    assert entry["latest_content_at"] == "2026-11-08T12:09:59Z"
+    changes_state["shared_wiki"] = entry
+
+
+@then("the shared wiki group renews from its latest edit without refreshing Bob's contribution")
+def read_renewed_shared_wiki(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    assert entry["group_id"] == changes_state["first_wiki"]["group_id"]
+    assert entry["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert entry["latest_content_at"] == "2026-11-08T12:19:58Z"
+    assert entry["expires_at"] == "2027-02-06T12:19:58Z"
+    people = {person["user_id"]: person for person in entry["contributors"]}
+    previous = {person["user_id"]: person for person in changes_state["shared_wiki"]["contributors"]}
+    assert len(entry["contributors"]) == 2
+    assert people[changes_state["bob"].user_id] == previous[changes_state["bob"].user_id]
+    alice = people[changes_state["alice"].user_id]
+    assert alice["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert alice["latest_content_at"] == entry["latest_content_at"]
+    assert alice["last_content_sequence"] == entry["content_sequence"] > changes_state["shared_wiki"]["content_sequence"]
+
+
+@then("all current wiki writing is checkpointed without changing unrelated graph values")
+def read_current_wiki_and_preserved_graph(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    assert graph["checkpoint"] == changes_state["checkpoint"]
+    before = {item["concept_uuid"]: item for item in changes_state["wiki_graph_before"]["concepts"]}
+    assert graph["arrows"] == changes_state["wiki_graph_before"]["arrows"]
+    for concept in graph["concepts"]:
+        identity = concept["concept_uuid"]
+        assert concept.get("wiki_content", "") == changes_state["wiki_current"].get(identity, before[identity].get("wiki_content", ""))
+        assert {key: value for key, value in concept.items() if key not in {"wiki_content", "updated_at"}} == {
+            key: value for key, value in before[identity].items() if key not in {"wiki_content", "updated_at"}
+        }
+
+
+@then(parsers.parse('the wiki feed has "{result}" with the exact original and latest edit metadata'))
+def read_wiki_window_result(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], result: str,
+) -> None:
+    entries = wiki_entries(real_api_client, real_backend_state, changes_state)
+    original = changes_state["first_wiki"]
+    latest_at = changes_state["wiki_actions"][-1]["occurred_at"].replace("+00:00", "Z")
+    latest = entries[0]
+    assert latest["latest_content_at"] == latest_at
+    assert latest["content_sequence"] > original["content_sequence"]
+    if result == "one original group":
+        assert len(entries) == 1
+        assert latest["group_id"] == original["group_id"]
+        assert latest["first_content_at"] == original["first_content_at"]
+    else:
+        assert result == "two distinct groups"
+        assert len(entries) == 2
+        assert entries[1]["group_id"] == original["group_id"] != latest["group_id"]
+        assert entries[1]["latest_content_at"] == original["latest_content_at"]
+        assert latest["first_content_at"] == latest_at
+
+
+@then("two wiki identities remain separate and Miles keeps the original group")
+def read_independent_wiki_groups(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    miles, nina = wiki_entries(real_api_client, real_backend_state, changes_state)
+    assert_generic_wiki_entry(miles, BULK_MILES_ID, "Miles Davis")
+    assert_generic_wiki_entry(nina, BULK_NINA_ID, "Nina Simone")
+    assert miles["group_id"] == changes_state["first_wiki"]["group_id"] != nina["group_id"]
+    assert miles["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert miles["latest_content_at"] == "2026-11-08T12:00:02Z"
+    assert nina["first_content_at"] == nina["latest_content_at"] == "2026-11-08T12:00:01Z"
+
+
+@when("the reader records Alice's movement between wiki contributions")
+def remember_movement_between_wiki_writes(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    movement, = [entry for entry in read_changes(real_api_client, real_backend_state, changes_state)["items"]
+                 if entry["category"] == "movement"]
+    changes_state["wiki_interleaved_movement"] = movement
+
+
+@then(parsers.parse('Alice\'s movements have "{result}" while the same wiki group survives the graph work'))
+def read_graph_wiki_independence(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any], result: str,
+) -> None:
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    wiki, = [entry for entry in entries if entry["category"] == "wiki"]
+    assert wiki["group_id"] == changes_state["first_wiki"]["group_id"]
+    moves = [entry for entry in entries if entry["category"] == "movement"]
+    original = changes_state["wiki_interleaved_movement"]
+    if result == "one original group":
+        latest, = moves
+        assert latest["group_id"] == original["group_id"]
+        assert_horizontal_movement(latest, real_backend_state, changes_state, before_x=12, after_x=37, dx=25)
+        assert {person["user_id"] for person in wiki["contributors"]} == {
+            changes_state["alice"].user_id, changes_state["bob"].user_id,
+        }
+    else:
+        assert result == "two distinct groups"
+        latest, first = moves
+        assert first["group_id"] == original["group_id"] != latest["group_id"]
+        assert_horizontal_movement(first, real_backend_state, changes_state, before_x=12, after_x=22, dx=10)
+        assert_horizontal_movement(latest, real_backend_state, changes_state, before_x=22, after_x=37, dx=15)
+
+
+@then("the restored wiki group is absent from both feed and known-ID refresh")
+def read_hidden_wiki_aggregate(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert read_changes(real_api_client, real_backend_state, changes_state)["items"] == []
+    identity = changes_state["first_wiki"]["group_id"]
+    response = real_api_client.get(f"/knowledgebases/{real_backend_state.music.slug}/changes/entries",
+                                   headers=changes_state["reader_headers"], params=[("group_ids", identity)])
+    assert response.status_code == 200, response.text
+    assert response.json()["items"] == []
+    assert response.json()["missing_ids"] == [identity]
+
+
+@then("the original wiki group revives with both actual contributors and its first edit time")
+def read_revived_wiki_aggregate(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    assert entry["group_id"] == changes_state["first_wiki"]["group_id"]
+    assert entry["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert entry["latest_content_at"] == "2026-11-08T12:00:02Z"
+    assert {person["user_id"] for person in entry["contributors"]} == {
+        changes_state["alice"].user_id, changes_state["bob"].user_id,
+    }
+    assert_generic_wiki_entry(entry, BULK_MILES_ID, "Miles Davis")
+
+
+def assert_wiki_group_physically_absent(state: SimpleNamespace, identity: str) -> None:
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            assert tx.execute(f'match $group isa activity_group, has activity_group_id "{identity}"; fetch {{"id": $group.activity_group_id}};') == []
+            assert tx.execute(f'match $actor isa activity_contributor, has activity_group_id "{identity}"; fetch {{"id": $actor.activity_group_id}};') == []
+
+
+@then("a fresh wiki group replaces the definitively expired hidden aggregate")
+def read_new_wiki_after_hidden_deadline(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    assert entry["group_id"] != changes_state["first_wiki"]["group_id"]
+    assert entry["first_content_at"] == entry["latest_content_at"] == "2026-11-08T12:10:01Z"
+    assert_wiki_group_physically_absent(real_backend_state, changes_state["first_wiki"]["group_id"])
+
+
+@when("the service retries the accepted wiki batch and cumulative input prefix")
+def replay_wiki_input(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    payload = deepcopy(scenario["wiki_payload"])
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    payload.update(sequence=scenario["checkpoint"]["applied_sequence"] + 1, batch_id=f"wiki-recapture-{uuid4()}")
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    scenario["checkpoint"] = response.json()["checkpoint"]
+
+
+@then("the exact wiki entry and its contribution markers remain unchanged")
+def read_unchanged_wiki_markers(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert wiki_entries(real_api_client, real_backend_state, changes_state) == [changes_state["first_wiki"]]
+
+
+@when(parsers.parse('the service projects wiki writing captured at "{instant}"'))
+def project_delayed_wiki_input(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+    changes_clock: ChangesClock, instant: str,
+) -> None:
+    project_wiki_edit(real_backend_state, real_api_client, changes_state, changes_clock, actor="Alice", target="Miles",
+                      content="A jazz trumpeter and bandleader.", occurred_at=datetime.fromisoformat(instant.replace("Z", "+00:00")))
+
+
+@then("the wiki group and participants are physically removed while current writing survives")
+def read_expired_wiki_storage(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    assert wiki_entries(real_api_client, real_backend_state, changes_state) == []
+    assert_wiki_group_physically_absent(real_backend_state, changes_state["first_wiki"]["group_id"])
+    read_current_wiki_and_preserved_graph(real_backend_state, real_api_client, changes_state)
+
+
+@then("new writing after retention starts a fresh wiki group and first edit time")
+def read_new_wiki_after_retention(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    assert entry["group_id"] != changes_state["first_wiki"]["group_id"]
+    assert entry["first_content_at"] == entry["latest_content_at"] == "2027-02-06T12:00:00Z"
+    assert entry["expires_at"] == "2027-05-07T12:00:00Z"
+
+
+@then(parsers.parse('startup "{result}" the wiki-aware collaboration contract'))
+def read_wiki_startup_capability(changes_state: dict[str, Any], result: str) -> None:
+    response = changes_state["capability_response"]
+    if result == "rejects":
+        assert response.status_code == 409, response.text
+        assert response.json() == {"detail": {"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"}}
+    else:
+        assert result == "admits"
+        assert response.status_code == 200, response.text
+        assert response.json()["activity_capture_format"] == 6
+        assert response.json()["supported_semantic_formats"] == [1, 2, 3]
+
+
+@then("the one wiki group retains its historical title alongside one real concept rename")
+def read_wiki_historical_title_after_rename(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entries = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    wiki, = [entry for entry in entries if entry["category"] == "wiki"]
+    rename, = [entry for entry in entries if entry["category"] == "rename"]
+    assert len(entries) == 2
+    assert wiki["group_id"] == changes_state["first_wiki"]["group_id"]
+    assert_generic_wiki_entry(wiki, BULK_MILES_ID, "Miles Davis")
+    assert wiki["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert wiki["latest_content_at"] == "2026-11-08T12:00:02Z"
+    assert rename["details"]["changes"][0]["before"] == "Miles Davis"
+    assert rename["details"]["changes"][0]["after"] == "Miles Dewey Davis"
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    miles = next(item for item in graph["concepts"] if item["concept_uuid"] == BULK_MILES_ID)
+    assert miles["label"] == "Miles Dewey Davis"
+    assert miles["wiki_content"] == "A jazz trumpeter and bandleader."
+
+
+@then("both independent actions remain readable with the earlier wiki target unavailable and no historical text")
+def read_wiki_before_independent_deletion(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    entries = read_changes(client, state, scenario)["items"]
+    assert len(entries) == 2
+    wiki, = [entry for entry in entries if entry["category"] == "wiki"]
+    deletion, = [entry for entry in entries if entry["category"] == "deletion"]
+    assert_generic_wiki_entry(wiki, LIFECYCLE_CONCEPT_ID, "Nina Simone")
+    assert_lifecycle_entry(deletion, scenario, state.music.kb_id)
+    assert wiki["group_id"] != deletion["group_id"]
+    assert wiki["content_sequence"] == wiki["contributors"][0]["last_content_sequence"] == 1
+    assert deletion["content_sequence"] == 2
+    assert wiki["first_content_at"] == wiki["latest_content_at"] == "2026-11-08T12:00:00Z"
+    assert wiki["target_availability"] == [{
+        "object_id": LIFECYCLE_CONCEPT_ID, "object_kind": "wiki", "available": False,
+    }]
+    assert wiki["contributors"][0]["user_id"] == scenario["alice"].user_id
+    refresh = client.get(f"/knowledgebases/{state.music.slug}/changes/entries",
+                         headers=scenario["reader_headers"], params=[("group_ids", wiki["group_id"])])
+    assert refresh.status_code == 200, refresh.text
+    assert refresh.json()["items"] == [wiki]
+    assert "Never retain this deleted wiki text." not in json.dumps(entries)
+    assert "sha256" not in json.dumps(entries)
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            stored, = tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{wiki["group_id"]}", '
+                'has activity_details_json $details; fetch {"details": $details};'
+            )
+    assert json.loads(stored["details"]) == {
+        "before": sha256(b"").hexdigest(),
+        "after": sha256(b"Never retain this deleted wiki text.").hexdigest(),
+    }
+
+
+@when("the service projects one mixed command deleting a concept and its wiki content")
+def project_wiki_removal_in_deletion_intent(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient,
+    changes_state: dict[str, Any], changes_clock: ChangesClock,
+) -> None:
+    state, client, scenario = real_backend_state, real_api_client, changes_state
+    before = read_projection_snapshot(client, state)
+    actor = scenario["alice"]
+    changes_in_command = [
+        lifecycle_record_change("concept", scenario["boundary_other"], deleted=True),
+        lifecycle_record_change("arrow", scenario["boundary_arrow"], deleted=True),
+        {"object_id": BULK_NINA_ID, "object_kind": "wiki", "label": "Nina Simone", "property": "content",
+         "before": {"sha256": sha256(b"A jazz pianist and singer.").hexdigest()},
+         "after": {"sha256": sha256(b"").hexdigest()}},
+    ]
+    action = {
+        "kind": "action", "capture_id": "ba52d81e-a3b8-4636-b066-edaa25f31290", "capture_ordinal": 1,
+        "action_id": str(uuid4()), "command_id": str(uuid4()), "command_kind": "wiki-edit",
+        "target_ids": sorted({change["object_id"] for change in changes_in_command}),
+        "actor": {"user_id": actor.user_id, "name": actor.name, "avatar": {"initials": "Al", "color": "#14B8A6"}},
+        "occurred_at": changes_clock.now().isoformat(), "changes": changes_in_command,
+    }
+    payload = batch(scenario["checkpoint"], f"wiki-deletion-intent-{uuid4()}")
+    payload.update(format_version=3, inputs=[action], deleted_concepts=[BULK_NINA_ID])
+    response = client.post(f"/internal/knowledgebases/{state.music.slug}/delta", headers=service_headers(state), json=payload)
+    assert response.status_code == 200, response.text
+    scenario.update(checkpoint=response.json()["checkpoint"], lifecycle_before=before,
+                    lifecycle_action=action, mixed_lifecycle_category="deletion")
+
+
+@then("only that intentional cascade is retained without duplicate wiki removal")
+def read_no_duplicate_wiki_removal(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    assert_lifecycle_entry(entry, changes_state, real_backend_state.music.kb_id)

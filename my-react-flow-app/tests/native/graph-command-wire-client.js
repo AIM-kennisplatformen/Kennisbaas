@@ -217,8 +217,8 @@ window.commandWire = {
     wikiEditor = createEditor({ namespace: 'command-wire-wiki', onError: (error) => { throw error; } });
     bindingOrigin = createBindingV2__EXPERIMENTAL(wikiEditor, `wiki-root-${firstId}`, savedDocument,
       new Map([[`wiki-root-${firstId}`, savedDocument]]), { rootName: `wiki-root-${firstId}` });
-    removeWikiListener = wikiEditor.registerUpdateListener(({ prevEditorState, editorState, dirtyElements, normalizedNodes, tags }) => {
-      syncLexicalUpdateToYjsV2__EXPERIMENTAL(bindingOrigin, latest.provider, prevEditorState, editorState, dirtyElements, normalizedNodes, tags);
+    removeWikiListener = wikiEditor.registerUpdateListener(({ prevEditorState, editorState, dirtyElements, dirtyLeaves, normalizedNodes, tags }) => {
+      syncLexicalUpdateToYjsV2__EXPERIMENTAL(bindingOrigin, latest.provider, prevEditorState, editorState, dirtyElements, dirtyLeaves, normalizedNodes, tags);
     });
     observedDocument = savedDocument;
     observedDocument.on('update', (_update, origin, _document, transaction) => {

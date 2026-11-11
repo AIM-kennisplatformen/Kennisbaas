@@ -23,6 +23,8 @@ One saved property or type command has one completed entry, including its change
 
 Completed selected-node drags use one atomic position batch and one expandable summary. Consecutive drags merge only for the same contributor and identical original concept set, strictly within thirty seconds. Expanded details show each meaningful net before/after movement; zero-net members do not inflate the count. Final saved layout operations have their own completed summaries and never merge with manual drags. Calculation/animation frames and hydration are not additional activity. Command identities remain separate from display groups; this adds no undo history or new layout controls.
 
+Wiki writing has a generic summary attached to its concept, with every actual contributor listed once. Successive saved edits to the same wiki share a group strictly less than ten minutes apart, including edits by different people. Graph work and editor/connection lifecycle do not split that wiki group; actual writing still interrupts the writer's graph grouping. Formatting, links and clearing count as writing. Complete saved-content restoration hides the group, which can revive within the same window. Wiki entries show no session status, word counts, text comparison or historical text.
+
 Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Read access always follows current knowledgebase authorization.
 
 ### Getting Started

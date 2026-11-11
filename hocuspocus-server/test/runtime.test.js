@@ -984,9 +984,10 @@ for (const row of [
   { label: 'rejects legacy label-only capture format', graph: '2', activity: '2', error: 'ACTIVITY_FORMAT_MISMATCH' },
   { label: 'rejects legacy lifecycle capture format', graph: '2', activity: '3', error: 'ACTIVITY_FORMAT_MISMATCH' },
   { label: 'rejects legacy property capture format', graph: '2', activity: '4', error: 'ACTIVITY_FORMAT_MISMATCH' },
-  { label: 'rejects mismatched capture format', graph: '2', activity: '6', error: 'ACTIVITY_FORMAT_MISMATCH' },
-  { label: 'accepts matched capture format', graph: '2', activity: '5', error: null },
-  { label: 'preserves graph mismatch priority', graph: '1', activity: '6', error: 'GRAPH_FORMAT_MISMATCH' },
+  { label: 'rejects legacy layout capture format', graph: '2', activity: '5', error: 'ACTIVITY_FORMAT_MISMATCH' },
+  { label: 'rejects mismatched capture format', graph: '2', activity: '7', error: 'ACTIVITY_FORMAT_MISMATCH' },
+  { label: 'accepts matched capture format', graph: '2', activity: '6', error: null },
+  { label: 'preserves graph mismatch priority', graph: '1', activity: '7', error: 'GRAPH_FORMAT_MISMATCH' },
 ]) {
   test(`activity capture protocol queued pre-auth sync ${row.label}`, { timeout: 5_000 }, async (t) => {
     const state = activityProtocolRuntime(t, [1, 2, 3]);
@@ -1027,7 +1028,7 @@ for (const row of [
       assert.equal(response.status, 200);
       assert.equal(response.body.status, 'ok');
       assert.equal(response.body.graph_record_format, 2);
-      assert.equal(response.body.activity_capture_format, 5);
+      assert.equal(response.body.activity_capture_format, 6);
       assert.match(response.body.room_generation, /^[A-Za-z0-9_-]{32}$/);
       assert.equal(state.runtime.server.hocuspocus.documents.has('kb-music'), true);
       // A warm room must not hide a later incompatible backend advertisement.

@@ -176,3 +176,22 @@ Feature: One shared Todo and Changes drawer
     Then the compact row identifies Nina rather than counting the original two-concept selection
     When I expand Nina's retained movement
     Then only Nina's exact net positions appear without a zero-distance Miles detail
+
+  Scenario: Read shared wiki activity without session or text-comparison controls
+    Given Bob has shared wiki writing by two actual contributors for historical Miles Davis
+    When I open Changes
+    Then one generic wiki row identifies the historical concept and both recorded participants
+    And the wiki row offers no session state word counts or text-comparison controls
+    When I expand the shared wiki activity
+    Then only attached-concept identity and readable first and latest edit metadata are added
+    And expanding history does not select an object or offer restoration
+    When I collapse the shared wiki activity
+    Then the wiki summary and participants remain while expanded metadata is hidden
+
+  Scenario: A new collaborator updates the existing generic wiki row live
+    Given Bob has Alice's earlier generic wiki writing for Miles Davis
+    When I open Changes
+    Then the earlier wiki row names only Alice and shows no session state
+    When Bob's saved contribution refreshes that same wiki group
+    Then the one existing row names Alice and Bob and shows the latest writing time
+    And the wiki row offers no session state word counts or text-comparison controls

@@ -152,6 +152,29 @@ function lifecycleFeed(deleted = false, unavailable = deleted) {
   }] };
 }
 
+function wikiFeed(shared = true) {
+  const original = retainedFeed.items[0];
+  return { ...retainedFeed, revision: shared ? 9 : 8, items: [{
+    ...original, category: 'wiki', command_kind: 'wiki-edit',
+    targets: [{ object_id: MILES_ID, object_kind: 'wiki', label: 'Miles Davis' }],
+    summary: 'Edited the wiki text of Miles Davis', details: {},
+    contributors: [original.contributors[0], ...(shared ? [{
+      user_id: BOB_ID, name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#FF6B6B' },
+      first_content_at: LATEST_CONTENT_AT, latest_content_at: LATEST_CONTENT_AT, last_content_sequence: 6,
+    }] : [])],
+    latest_content_at: shared ? LATEST_CONTENT_AT : CONTENT_AT,
+    content_sequence: shared ? 6 : 5, revision: shared ? 9 : 8,
+  }] };
+}
+
+async function noWikiComparisonOrSession() {
+  await expect.element(lifecycleRow()).not.toHaveTextContent(/\b(?:active|completed|words? added|words? removed|before|after|sha256)\b/i);
+  await expect.element(screen.getByRole('button', { name: /compare|diff|restore|undo|redo/i })).not.toBeInTheDocument();
+  await expect.element(lifecycleRow()).not.toHaveTextContent(/A jazz trumpeter|wiki_content|[a-f0-9]{64}/);
+  await expect.element(screen.getByRole('textbox')).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+}
+
 const lifecycleRow = () => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
 
 async function expandLifecycle(verb) {
@@ -762,5 +785,59 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
       await expect.element(lifecycleRow()).not.toHaveTextContent('No net movement');
     });
+  });
+  Scenario('Read shared wiki activity without session or text-comparison controls', ({ Given, When, Then, And }) => {
+    Given('Bob has shared wiki writing by two actual contributors for historical Miles Davis', () => openWorkspace(false, wikiFeed()));
+    When('I open Changes', () => changesHandle().click());
+    Then('one generic wiki row identifies the historical concept and both recorded participants', async () => {
+      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('button', { name: /edited.*wiki.*Miles Davis/i, expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Alice Vermeer', exact: true })).toHaveTextContent('Al');
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).toHaveTextContent('Bo');
+      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
+    });
+    And('the wiki row offers no session state word counts or text-comparison controls', noWikiComparisonOrSession);
+    When('I expand the shared wiki activity', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('only attached-concept identity and readable first and latest edit metadata are added', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
+      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
+      await expect.element(lifecycleRow()).toHaveTextContent('First edit');
+      await expect.element(lifecycleRow()).toHaveTextContent('Latest edit');
+      const times = lifecycleRow().element().querySelectorAll('time');
+      expect([...times].map((time) => time.getAttribute('datetime'))).toContain(CONTENT_AT);
+      expect([...times].filter((time) => time.getAttribute('datetime') === LATEST_CONTENT_AT)).toHaveLength(2);
+      await noWikiComparisonOrSession();
+    });
+    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+    When('I collapse the shared wiki activity', () => lifecycleRow().getByRole('button', { expanded: true }).click());
+    Then('the wiki summary and participants remain while expanded metadata is hidden', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { name: /edited.*wiki.*Miles Davis/i, expanded: false })).toBeVisible();
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).toBeVisible();
+      await expect.element(lifecycleRow()).not.toHaveTextContent('First edit');
+      await expect.element(lifecycleRow()).not.toHaveTextContent(MILES_ID);
+    });
+  });
+
+  Scenario('A new collaborator updates the existing generic wiki row live', ({ Given, When, Then, And }) => {
+    Given("Bob has Alice's earlier generic wiki writing for Miles Davis", () => openWorkspace(false, wikiFeed(false)));
+    When('I open Changes', () => changesHandle().click());
+    Then('the earlier wiki row names only Alice and shows no session state', async () => {
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Alice Vermeer', exact: true })).toBeVisible();
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).not.toBeInTheDocument();
+      await noWikiComparisonOrSession();
+    });
+    When("Bob's saved contribution refreshes that same wiki group", () => {
+      fixtureFeed = wikiFeed();
+      installMemberHandlers();
+      fixtureProvider.emit('stateless', { payload: JSON.stringify({ type: 'changes-invalidated', kb_id: KB_ID,
+        revision: 9, room_generation: 'lifecycle-component-generation' }) });
+    });
+    Then('the one existing row names Alice and Bob and shows the latest writing time', async () => {
+      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Alice Vermeer', exact: true })).toBeVisible();
+      await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).toBeVisible();
+      expect(lifecycleRow().element().querySelector('time').getAttribute('datetime')).toBe(LATEST_CONTENT_AT);
+    });
+    And('the wiki row offers no session state word counts or text-comparison controls', noWikiComparisonOrSession);
   });
 });

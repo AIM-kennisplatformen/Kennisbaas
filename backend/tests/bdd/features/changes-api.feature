@@ -703,6 +703,15 @@ Feature: Retained knowledgebase Changes
     When the service projects pending wiki writing and concept deletion together
     Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
     And the reader sees one completed deletion with the exact command identities and historical cascade
+    And both independent actions remain readable with the earlier wiki target unavailable and no historical text
+
+  Scenario: Wiki removal inside one deletion intent does not become separate writing activity
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When the service projects one mixed command deleting a concept and its wiki content
+    Then the reader sees one completed deletion with the exact command identities and historical cascade
+    And only that intentional cascade is retained without duplicate wiki removal
 
   Scenario Outline: Negotiate lifecycle capture support before opening collaboration
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -713,7 +722,7 @@ Feature: Retained knowledgebase Changes
       | capability | result |
       | missing    | rejects |
       | 2          | rejects |
-      | 5          | admits  |
+      | 6          | admits  |
 
   Scenario Outline: Retain graph lifecycle effects carried by a real mixed wiki command
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -787,7 +796,7 @@ Feature: Retained knowledgebase Changes
       | missing    | rejects |
       | 3          | rejects |
       | 4          | rejects |
-      | 5          | admits  |
+      | 6          | admits  |
 
   Scenario Outline: Continue bulk drags only for the original identical selection before the deadline
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
@@ -899,5 +908,173 @@ Feature: Retained knowledgebase Changes
       | capability | result  |
       | missing    | rejects |
       | 4          | rejects |
-      | 5          | admits  |
-      | 6          | rejects |
+      | 5          | rejects |
+      | 6          | admits  |
+      | 7          | rejects |
+
+  Scenario: Share a generic wiki entry while retaining each actual contributor's own freshness
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 599 seconds
+    And "Bob" saves the wiki of "Miles" as "A jazz trumpeter, composer and bandleader."
+    Then the same wiki group names both stable accounts with separate contribution markers
+    When the Changes clock advances by 599 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter, composer, bandleader and arranger."
+    Then the shared wiki group renews from its latest edit without refreshing Bob's contribution
+    And all current wiki writing is checkpointed without changing unrelated graph values
+
+  Scenario Outline: Apply the strict ten-minute wiki boundary to captured content time
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by <seconds> seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
+    Then the wiki feed has "<result>" with the exact original and latest edit metadata
+
+    Examples:
+      | seconds | result             |
+      | 599.999 | one original group |
+      | 600     | two distinct groups |
+      | 600.001 | two distinct groups |
+
+  Scenario: Different wikis keep independent groups when editing returns to the first concept
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 1 seconds
+    And "Alice" saves the wiki of "Nina" as "A jazz pianist, singer and activist."
+    And the Changes clock advances by 1 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
+    Then two wiki identities remain separate and Miles keeps the original group
+    And all current wiki writing is checkpointed without changing unrelated graph values
+
+  Scenario Outline: Only the actual wiki writer interrupts their own graph grouping
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's completed movement to (22, 34)
+    And the reader records Alice's movement between wiki contributions
+    And the Changes clock advances by 1 seconds
+    And "<writer>" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
+    And the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's completed movement to (37, 34)
+    Then Alice's movements have "<result>" while the same wiki group survives the graph work
+
+    Examples:
+      | writer | result              |
+      | Bob    | one original group  |
+      | Alice  | two distinct groups |
+
+  Scenario Outline: Generic wiki activity includes every supported saved rich-content change
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And Miles has unrecorded starting wiki content "<before>"
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "<after>"
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    And all current wiki writing is checkpointed without changing unrelated graph values
+
+    Examples:
+      | before                       | after                            |
+      |                              | A jazz trumpeter.                |
+      | A jazz trumpeter.            |                                  |
+      | A jazz trumpeter.            | A **jazz** trumpeter.             |
+      | A jazz trumpeter.            | A jazz trumpeter!                |
+      | A [jazz](https://old.test).   | A [jazz](https://new.test).       |
+
+  Scenario: Complete rich-content restoration hides a wiki aggregate that can revive with its original participants
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And Bob is a different authorized account also named "Alice Vermeer"
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A **jazz** trumpeter."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 1 seconds
+    And "Bob" saves the wiki of "Miles" as "A jazz trumpeter."
+    Then the restored wiki group is absent from both feed and known-ID refresh
+    When the Changes clock advances by 1 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the original wiki group revives with both actual contributors and its first edit time
+
+  Scenario: A hidden wiki baseline cannot revive after the ten-minute grouping deadline
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A **jazz** trumpeter."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 1 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter."
+    And the Changes clock advances by 600 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then a fresh wiki group replaces the definitively expired hidden aggregate
+
+  Scenario: Duplicate accepted wiki inputs do not refresh contributors ordering or expiry
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 601 seconds
+    And the service retries the accepted wiki batch and cumulative input prefix
+    Then the exact wiki entry and its contribution markers remain unchanged
+
+  Scenario: Delayed projection uses captured wiki edit time rather than the arrival clock
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock reads "2026-11-08T12:20:00Z"
+    And the service projects wiki writing captured at "2026-11-08T12:09:59.999Z"
+    Then the wiki feed has "one original group" with the exact original and latest edit metadata
+
+  Scenario: Wiki groups physically expire on their latest content edit without losing current writing
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock reads "2027-02-06T11:59:59.999Z"
+    Then the exact wiki entry and its contribution markers remain unchanged
+    When the Changes clock reads "2027-02-06T12:00:00Z"
+    And the backend retention sweep runs without an open collaboration room
+    Then the wiki group and participants are physically removed while current writing survives
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
+    Then new writing after retention starts a fresh wiki group and first edit time
+
+  Scenario Outline: Negotiate shared wiki presentation before opening collaboration
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    When the collaboration service requests startup with activity capture capability "<capability>"
+    Then startup "<result>" the wiki-aware collaboration contract
+
+    Examples:
+      | capability | result  |
+      | missing    | rejects |
+      | 5          | rejects |
+      | 6          | admits  |
+      | 7          | rejects |
+
+  Scenario: Renaming the attached concept neither invents wiki activity nor rewrites its historical title
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
+    Then the reader records one content-free wiki entry attached to Miles Davis
+    When the Changes clock advances by 1 seconds
+    And the trusted collaboration service projects Alice Vermeer's concept label to "Miles Dewey Davis"
+    Then the exact wiki entry and its contribution markers remain unchanged
+    When the Changes clock advances by 1 seconds
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
+    Then the one wiki group retains its historical title alongside one real concept rename
