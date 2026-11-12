@@ -17,6 +17,7 @@ import {
   BLUR_COMMAND,
   COMMAND_PRIORITY_EDITOR,
   FOCUS_COMMAND,
+  HISTORY_MERGE_TAG,
   SKIP_COLLAB_TAG,
 } from 'lexical';
 import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
@@ -36,6 +37,8 @@ import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
+import { WikiYjsHistoryPlugin } from '../plugins/WikiYjsHistoryPlugin';
+import { mergeIntoPreviousStep } from '../yjs/wikiHistory';
 import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
 import { UnmentionedRelations } from './UnmentionedRelations';
 import * as Y from 'yjs';
@@ -193,6 +196,7 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
     username = DEFAULT_COLLABORATOR_NAME,
     cursorColor = DEFAULT_COLLABORATOR_COLOR,
     awarenessData = {},
+    undoManagerRef = null,
   } = options;
   const yjsDocMapRef = useRef(new Map());
 
@@ -257,8 +261,15 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
         normalizedNodes,
         tags,
       );
-      if (tags.has('wiki-collaboration-bootstrap')) doc.transact(sync, 'typedb:hydrate');
-      else sync();
+      const write = tags.has('wiki-collaboration-bootstrap')
+        ? () => doc.transact(sync, 'typedb:hydrate')
+        : sync;
+      // An update tagged history-merge (a link replacing a typed `[[`) completes
+      // the previous step. The write is synchronous, so the history manager sees
+      // it, and only it, with the widened capture window.
+      const undoManager = undoManagerRef?.current;
+      if (undoManager && tags.has(HISTORY_MERGE_TAG)) mergeIntoPreviousStep(undoManager, write);
+      else write();
     });
 
     const handleAwarenessUpdate = () => {
@@ -275,7 +286,7 @@ function useWikiCollaborationV2(editor, id, doc, provider, rootName, options = {
       provider.awareness.off('update', handleAwarenessUpdate);
       removeUpdateListener();
     };
-  }, [binding, doc, editor, provider]);
+  }, [binding, doc, editor, provider, undoManagerRef]);
 
   useEffect(() => {
     if (!provider) {
@@ -321,10 +332,14 @@ function WikiCollaborationBridge({
 }) {
   const [editor] = useLexicalComposerContext();
   const collaborationAwarenessData = useMemo(() => ({ entityId }), [entityId]);
+  // Written by the history plugin, read when Lexical updates are written to
+  // Yjs: a ref, so neither depends on which effect runs first.
+  const undoManagerRef = useRef(null);
   const binding = useWikiCollaborationV2(editor, entityId, ydoc, provider, rootName, {
     username,
     cursorColor,
     awarenessData: collaborationAwarenessData,
+    undoManagerRef,
   });
   const hasHydratedRef = useRef(false);
 
@@ -385,7 +400,12 @@ function WikiCollaborationBridge({
     };
   }, [binding, editor, entityId, initialEditorState, provider, rootName]);
 
-  return <CollaborationCursorLayer binding={binding} entityId={entityId} provider={provider} />;
+  return (
+    <>
+      <WikiYjsHistoryPlugin binding={binding} undoManagerRef={undoManagerRef} />
+      <CollaborationCursorLayer binding={binding} entityId={entityId} provider={provider} />
+    </>
+  );
 }
 
 // Plugin to handle link clicks

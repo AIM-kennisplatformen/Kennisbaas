@@ -79,6 +79,7 @@ After startup, inspect a flat record with `window.graphRecords.readGraphRecord(w
 - **Animation System:** `useFlowAnimation.js` interpolates positions with cubic ease-out, terminates at <0.5px movement for snap effect.
 - **Node Scaling:** CSS transforms (`scale(1.3)`) for selected nodes, NOT dimension changes. Maintains handle accuracy.
 - **Wiki Links:** `MarkdownEditor.jsx` (Lexical) parses `[[WikiLinks]]` which trigger graph selection in App.jsx.
+- **Wiki undo/redo:** `plugins/WikiYjsHistoryPlugin.jsx` owns a per-editor undo manager from `yjs/wikiHistory.js` (`createUndoManager` capped at 100 steps; dropped and cleared steps release their Yjs retention). It tracks only the user's own binding transactions: remote updates (provider origin) and the `typedb:hydrate`, `wiki:register` and `wiki:bulk-seed` origins never enter it, and closing the wiki discards the history. The plugin handles Mod+Z, Mod+Shift+Z and Mod+Y and stops those key events so they never reach graph shortcuts. Updates tagged `history-merge` (a link replacing a typed `[[`) join the previous step.
 - **Distance Highlighting:** BFS algorithm (`graphTraversal.js`) calculates degrees of separation for visual styling.
 
 ### Layout Algorithms

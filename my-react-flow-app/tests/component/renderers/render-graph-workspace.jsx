@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Provider as JotaiProvider, createStore } from 'jotai';
 import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import * as Y from 'yjs';
+import { HocuspocusProvider } from '@hocuspocus/provider';
 import '@xyflow/react/dist/style.css';
 
 import { CustomNode } from '@/components/CustomNode';
@@ -64,6 +65,11 @@ export function GraphWorkspace({
   initialDocumentState = null,
   onNavigate = NOOP,
   onDocumentReady = NOOP,
+  // Opt-in: run the wiki on a real HocuspocusProvider (configured like
+  // useYjsProvider, never connecting) instead of the lightweight stand-in, and
+  // hand it to the test, so remote updates can arrive through its own receiver.
+  realProvider = false,
+  onProviderReady = NOOP,
   onEntitiesChange = NOOP,
   realDetailPanel = false,
   initialSelectedIds = [],
@@ -123,9 +129,25 @@ export function GraphWorkspace({
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
     return document;
   }, [initialDocumentState, initialEdges, initialEntities, initialWiki]);
-  const provider = useMemo(() => ({
-    awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP,
-  }), [ydoc]);
+  const provider = useMemo(() => {
+    if (!realProvider) {
+      return { awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP };
+    }
+    const real = new HocuspocusProvider({
+      url: 'ws://127.0.0.1:1',
+      name: 'component-room',
+      document: ydoc,
+      autoConnect: false,
+      sessionAwareness: false,
+      flushDelay: false,
+    });
+    real.synced = true;
+    return real;
+  }, [realProvider, ydoc]);
+  useEffect(() => {
+    onProviderReady(provider);
+    return () => { if (realProvider) provider.destroy(); };
+  }, [onProviderReady, provider, realProvider]);
   const graphProjection = useMemo(() => createGraphProjection(), [ydoc]);
   useEffect(() => {
     onDocumentReady(ydoc);
