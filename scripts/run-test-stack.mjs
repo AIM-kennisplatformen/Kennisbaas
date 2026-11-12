@@ -73,6 +73,7 @@ async function compose(args, options = {}) {
  */
 async function resolveHostEndpoints() {
   const config = JSON.parse((await compose(['config', '--format', 'json'], { capture: true })).stdout);
+  if (!config.name?.trim()) throw new Error('Compose config resolves no project name.');
   const hostPort = (service, target) => {
     const published = config.services?.[service]?.ports?.find((port) => Number(port.target) === target)?.published;
     if (!published) throw new Error(`Compose config publishes no host port for ${service}:${target}.`);
@@ -97,6 +98,8 @@ async function resolveHostEndpoints() {
     // Names already read by the Playwright steps and config.
     e2eEnvironment: {
       ...roomTimeoutEnvironment,
+      COMPOSE_PROJECT_NAME: config.name,
+      E2E_TEST_STACK_CONTEXT: JSON.stringify({ projectName: config.name, backend, hocuspocusControl, frontend }),
       BACKEND_URL: backend,
       HOCUSPOCUS_CONTROL_URL: hocuspocusControl,
       HOCUSPOCUS_HEALTH_URL: hocuspocusControl,

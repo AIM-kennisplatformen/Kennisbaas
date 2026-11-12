@@ -232,6 +232,12 @@ images, lockfiles, and service source, starts one stack, waits for every health
 boundary, runs the selected lane, and tears down only its own stack. A live owner
 or mismatched existing stack is rejected rather than reused.
 
+The runner passes its resolved Compose project and published endpoints to E2E
+children. Default project names, `.env` prefixes, and explicit host-port overrides
+do not need to be repeated as shell exports. Changes container controls verify
+that context against the active runner lock and current Compose configuration;
+standalone Playwright invocation is not a replacement for the stack owner.
+
 A runner that is killed (a tool timeout, a double Ctrl-C, a closed terminal)
 never reaches teardown, so its stack keeps running and the next run fails with
 `Test stack lock is stale`. Run `docker compose down --remove-orphans` in the
@@ -349,6 +355,9 @@ These rules also apply to the native and component test owners above:
 - Stale-generation safety requires an actual authentication rejection before
   synchronization, retired stale transports, and accepted/applied processing
   barriers before comparing the authoritative graph with its pre-edit baseline.
+  Offline graph commands use semantic stateless frames, so the provider SDK's
+  raw-update dirty counter is not evidence that these edits are pending. Assert
+  unconfirmed persistence and the exact owned document, generation, and content.
 - Assert preconditions before preservation: seeded fields and relationships must
   have their expected values before comparing them after a change.
 - Test independent dirty-field categories in separate accepted revisions. A
@@ -362,6 +371,23 @@ These rules also apply to the native and component test owners above:
 - Count automatic layout completions from client-local evidence, independently
   of the final shared claim owner. Two completions remain a failure even if both
   clients eventually agree on one owner.
+- Bind retained details to the exact object kind, UUID, property, and Before/After
+  value. Finding all labels and values somewhere in a row does not establish
+  their association. Check each explicit clear and unavailable target separately.
+- Establish transitions before checking preservation: start active before
+  finalization, populate private history before denial, and verify a removed row
+  is absent or a longer detail is rendered before checking reading geometry.
+- A supplied Changes summary proves consumer behavior, not server recording,
+  hydration, or durable acceptance. Name mocked contracts at the boundary they
+  actually exercise; backend grouping and capture have their own owners.
+- Live Changes transport requires a current-KB/current-generation invalidation
+  followed by the matching feed update before periodic fallback can explain it.
+  Establish the completed pre-edit reader state, including a single-contributor
+  wiki entry before another contributor joins it.
+- Check intermediate saved values before a later action overwrites them. Reload
+  claims inspect reconstructed browser wiki text as well as backend markdown;
+  retention drains are verified before replay, and mismatched projection receipts
+  must preserve unretired journal payloads.
 
 ## Failure policy
 

@@ -451,7 +451,7 @@ test('real server sparse captures survive SQLite close and reopen with clears, t
 });
 
 
-test('captured action inputs survive real SQLite restart and reach the semantic format-three backend consumer', { timeout: 10_000 }, async (t) => {
+test('captured action inputs survive real SQLite restart and replay unchanged to the backend-client boundary', { timeout: 10_000 }, async (t) => {
   const conceptId = '2d6c7c1d-3fd4-4d65-87ec-c3cf11021270';
   const actorId = '1f50f919-6ef8-4673-b20e-21b92e311271';
   let projectionAvailable = false;
@@ -548,19 +548,28 @@ test('captured action inputs survive real SQLite restart and reach the semantic 
 
 test('format-three lifecycle-only input survives SQLite restart and retires only after matched projection', { timeout: 10_000 }, async (t) => {
   const unavailable = Promise.withResolvers();
+  const mismatchRejected = Promise.withResolvers();
   let online = false;
+  let matches = false;
   let projected;
   const stored = { concepts: [{ concept_uuid: 'a', label: 'Original', position_x: 1 }], arrows: [], checkpoint };
-  const { open, path } = await fixture(t, { backendClient: {
-    fetchGraph: async () => structuredClone(stored),
-    applyDelta: async (_slug, batch) => {
-      if (!online) { unavailable.resolve(); throw new Error('Projection is offline'); }
-      projected = structuredClone(batch);
-      stored.checkpoint = { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
-        applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
-      return { checkpoint: stored.checkpoint };
+  const { open, path } = await fixture(t, {
+    onTiming(type) {
+      if (type === 'projection-failed' && projected && !matches) mismatchRejected.resolve();
     },
-  } });
+    backendClient: {
+      fetchGraph: async () => structuredClone(stored),
+      applyDelta: async (_slug, batch) => {
+        if (!online) { unavailable.resolve(); throw new Error('Projection is offline'); }
+        projected = structuredClone(batch);
+        if (!matches) return { checkpoint: { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+          applied_sequence: batch.sequence, applied_batch_id: 'another-batch' } };
+        stored.checkpoint = { kb_id: batch.kb_id, data_epoch: batch.data_epoch,
+          applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
+        return { checkpoint: stored.checkpoint };
+      },
+    },
+  });
   const changes = {
     format_version: 3, batch_id: 'label-input-commit-only',
     concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [],
@@ -588,6 +597,7 @@ test('format-three lifecycle-only input survives SQLite restart and retires only
   assert.deepEqual(accepted.inputs, changes.inputs);
   assert.equal(saved.bytes, Buffer.byteLength(saved.payload));
   assert.equal(saved.payload_hash, createHash('sha256').update(saved.payload).digest('hex'));
+  online = true;
   const restarted = open();
   const recovered = await restarted.recover('demand');
   assert.deepEqual(recovered.concepts, stored.concepts);
@@ -598,7 +608,12 @@ test('format-three lifecycle-only input survives SQLite restart and retires only
   assert.equal(retry.accepted_sequence, 1);
   assert.equal(retry.batch_id, receipt.batch_id);
   assert.deepEqual(readPayload(), saved);
-  online = true;
+  await mismatchRejected.promise;
+  const rejected = await restarted.status(checkpoint.kb_id, checkpoint.data_epoch);
+  assert.equal(rejected.applied_sequence, 0);
+  assert.equal(rejected.retired_sequence, 0);
+  assert.deepEqual(readPayload(), saved);
+  matches = true;
   await restarted.waitForApplied(checkpoint.kb_id, checkpoint.data_epoch, 1);
   assert.deepEqual(projected, accepted);
   const retired = readPayload();

@@ -3862,7 +3862,37 @@ def sweep_with_accepted_input_renewal(
     assert result["failures"] == [], result
 
 
-@when("the accepted input renewal finishes projection")
+@then("cleanup has checkpointed the renewal and preserved its renewed input support")
+def read_drained_input_renewal(
+    real_backend_state: SimpleNamespace,
+    real_api_client: TestClient,
+    changes_state: dict[str, Any],
+) -> None:
+    state = real_backend_state
+    payload = changes_state["accepted_input_renewal"]
+    graph = read_projection_snapshot(real_api_client, state)
+    checkpoint = graph["checkpoint"]
+    assert checkpoint == {
+        **changes_state["checkpoint"],
+        "applied_sequence": payload["sequence"],
+        "applied_batch_id": payload["batch_id"],
+    }
+    concept = next(item for item in graph["concepts"] if item["concept_uuid"] == payload["concepts"][0]["concept_uuid"])
+    assert concept["label"] == "Miles Dewey Davis III"
+    input_id = changes_state["label_input_scope"]["label_input_id"]
+    with state.typedb.open_database(state.typedb.config.database_name(state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            inputs = tx.execute(
+                f'match $input isa activity_label_input, has activity_label_input_id "{input_id}", '
+                'has activity_latest_content_at 2027-02-06T11:59:59, '
+                'has activity_expires_at 2027-05-07T11:59:59; '
+                'fetch {"input_id": $input.activity_label_input_id};'
+            )
+    assert inputs == [{"input_id": input_id}]
+    changes_state["drained_input_checkpoint"] = checkpoint
+
+
+@when("the service retries the accepted input renewal after cleanup")
 def finish_accepted_input_renewal(
     real_backend_state: SimpleNamespace,
     real_api_client: TestClient,
@@ -3874,6 +3904,7 @@ def finish_accepted_input_renewal(
         headers=service_headers(real_backend_state), json=payload,
     )
     assert response.status_code == 200, response.text
+    assert response.json()["checkpoint"] == changes_state["drained_input_checkpoint"]
     changes_state.update(
         previous_checkpoint=changes_state["checkpoint"], checkpoint=response.json()["checkpoint"],
         projection=response, last_payload=payload, label_capture_ordinal=payload["inputs"][-1]["capture_ordinal"],
@@ -4433,7 +4464,10 @@ def read_saved_property_values(
     original_arrow, = before["arrows"]
     for field in ("arrow_uuid", "type_name", "source_concept_uuid", "target_concept_uuid", "label_forward", "label_backward", "created_at"):
         assert arrow[field] == original_arrow[field]
-    changes_by_field = {change["property"]: change for change in changes_state["property_action"]["changes"]}
+    changes_by_field = {
+        (change["object_kind"], change["object_id"], change["property"]): change
+        for change in changes_state["property_action"]["changes"]
+    }
     for change in changes_by_field.values():
         saved = arrow if change["object_kind"] == "arrow" else artist
         if change["property"] == "typed":
@@ -4442,13 +4476,14 @@ def read_saved_property_values(
             assert "birth_year" not in saved
         else:
             assert saved.get(change["property"]) == change["after"]
-    if "description" not in changes_by_field:
-        assert artist["description"] == "Trumpeter."
-        assert arrow["description"] == "Shared performance."
-    if "birth_year" not in changes_by_field and "typed" not in changes_by_field:
-        assert artist["birth_year"] == 1970
-    if "flipped_direction" not in changes_by_field:
-        assert arrow["flipped_direction"] is False
+    if ("concept", PROPERTY_CONCEPT_ID, "description") not in changes_by_field:
+        assert artist["description"] == original["description"]
+    if ("arrow", PROPERTY_ARROW_ID, "description") not in changes_by_field:
+        assert arrow["description"] == original_arrow["description"]
+    if not {("concept", PROPERTY_CONCEPT_ID, field) for field in ("birth_year", "typed")} & changes_by_field.keys():
+        assert artist["birth_year"] == original["birth_year"]
+    if ("arrow", PROPERTY_ARROW_ID, "flipped_direction") not in changes_by_field:
+        assert arrow["flipped_direction"] == original_arrow["flipped_direction"]
 
 
 def assert_saved_property_entry(entry: dict[str, Any], scenario: dict[str, Any], category: str) -> None:
@@ -5174,6 +5209,46 @@ def project_delayed_wiki_input(
                       content="A jazz trumpeter and bandleader.", occurred_at=datetime.fromisoformat(instant.replace("Z", "+00:00")))
 
 
+@when("the backend retention sweep checks the original wiki deadline")
+def sweep_original_wiki_deadline(
+    real_backend_state: SimpleNamespace, changes_clock: ChangesClock,
+) -> None:
+    result = changes.sweep_expired(
+        knowledgebases=real_backend_state.knowledgebases, typedb=real_backend_state.typedb,
+        clock=changes_clock.now, batch_size=1,
+    )
+    assert result["failures"] == [], result
+    assert result["removed_groups"] == 0
+    assert result["removed_contributors"] == 0
+
+
+@then("the renewed wiki group and participants survive the original retention deadline")
+def read_renewed_wiki_after_original_deadline(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
+    identity = changes_state["first_wiki"]["group_id"]
+    assert entry["group_id"] == identity
+    assert entry["first_content_at"] == "2026-11-08T12:00:00Z"
+    assert entry["latest_content_at"] == "2026-11-08T12:05:00Z"
+    assert entry["expires_at"] == "2027-02-06T12:05:00Z"
+    contributor, = entry["contributors"]
+    assert contributor["user_id"] == changes_state["alice"].user_id
+    assert contributor["latest_content_at"] == entry["latest_content_at"]
+    assert contributor["last_content_sequence"] == entry["content_sequence"]
+    with real_backend_state.typedb.open_database(real_backend_state.typedb.config.database_name(real_backend_state.music.slug)) as db:
+        with db.transaction("read") as tx:
+            assert tx.execute(
+                f'match $group isa activity_group, has activity_group_id "{identity}"; '
+                'fetch {"id": $group.activity_group_id};'
+            ) == [{"id": identity}]
+            assert tx.execute(
+                f'match $actor isa activity_contributor, has activity_group_id "{identity}"; '
+                'fetch {"user_id": $actor.activity_user_id};'
+            ) == [{"user_id": changes_state["alice"].user_id}]
+    read_current_wiki_and_preserved_graph(real_backend_state, real_api_client, changes_state)
+
+
 @then("the wiki group and participants are physically removed while current writing survives")
 def read_expired_wiki_storage(
     real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
@@ -5189,8 +5264,8 @@ def read_new_wiki_after_retention(
 ) -> None:
     entry, = wiki_entries(real_api_client, real_backend_state, changes_state)
     assert entry["group_id"] != changes_state["first_wiki"]["group_id"]
-    assert entry["first_content_at"] == entry["latest_content_at"] == "2027-02-06T12:00:00Z"
-    assert entry["expires_at"] == "2027-05-07T12:00:00Z"
+    assert entry["first_content_at"] == entry["latest_content_at"] == "2027-02-06T12:05:00Z"
+    assert entry["expires_at"] == "2027-05-07T12:05:00Z"
 
 
 @then(parsers.parse('startup "{result}" the wiki-aware collaboration contract'))
@@ -5622,7 +5697,7 @@ def no_unauthorized_filter_data(changes_state: dict[str, Any], status: int) -> N
         assert changes_state["alice"].user_id not in response.text
 
 
-@when("the reader browses contributor and category filters then clears both")
+@when("the reader browses contributor and category filters and a continuation page then clears both")
 def browse_and_clear_readonly_filters(real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any]) -> None:
     query_retained_filters(real_backend_state, real_api_client, changes_state, "Alice", "wiki")
     exact_retained_filter_results(changes_state, "shared-wiki")
@@ -5630,6 +5705,16 @@ def browse_and_clear_readonly_filters(real_backend_state: SimpleNamespace, real_
     assert changes_state["filter_choices"].status_code == 200
     refresh_filtered_identities(real_backend_state, real_api_client, changes_state)
     exact_filtered_known_identities(changes_state)
+    path = f"/knowledgebases/{real_backend_state.music.slug}/changes"
+    params = {**filter_params(changes_state, "Alice", "all"), "limit": 1}
+    first = real_api_client.get(path, headers=changes_state["reader_headers"], params=params)
+    assert first.status_code == 200, first.text
+    assert [entry["group_id"] for entry in first.json()["items"]] == [filter_group_id("alice-move")]
+    cursor = first.json()["next_cursor"]
+    assert cursor is not None
+    continuation = real_api_client.get(path, headers=changes_state["reader_headers"], params={**params, "cursor": cursor})
+    assert continuation.status_code == 200, continuation.text
+    assert [entry["group_id"] for entry in continuation.json()["items"]] == [filter_group_id("shared-wiki")]
     query_retained_filters(real_backend_state, real_api_client, changes_state, "all", "all")
 
 

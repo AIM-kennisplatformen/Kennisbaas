@@ -105,7 +105,7 @@ Feature: One shared Todo and Changes drawer
     When I open Changes
     And I expand the retained creation
     Then the historical identity is unavailable despite the surviving matching label
-    And expanding history does not select an object or offer restoration
+    And expanding history does not select the live namesake or offer restoration
 
   Scenario Outline: Refresh target availability without rewriting an older history entry
     Given Bob has a loaded "<category>" entry for an available concept
@@ -113,7 +113,7 @@ Feature: One shared Todo and Changes drawer
     And I expand the available history entry
     Then its recorded target is not presented as unavailable
     When a deletion invalidation refreshes the same group without changing its content revision
-    Then the expanded historical target becomes unavailable without losing its recorded values or edit time
+    Then the expanded historical target becomes unavailable without losing its recorded values or first and latest edit times
 
     Examples:
       | category |

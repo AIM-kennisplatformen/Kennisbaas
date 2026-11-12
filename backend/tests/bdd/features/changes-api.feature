@@ -606,7 +606,8 @@ Feature: Retained knowledgebase Changes
     And the journal accepts Alice's scoped correction to "Miles Dewey Davis III" without projecting it yet
     And the Changes clock reads "2027-02-06T12:00:01Z"
     And input expiry cleanup runs while that accepted renewal is still unprojected
-    And the accepted input renewal finishes projection
+    Then cleanup has checkpointed the renewal and preserved its renewed input support
+    When the service retries the accepted input renewal after cleanup
     And the trusted collaboration service projects Alice's Escape restoration and correlated input cancellation
     Then the renamed concept "Miles Davis" is checkpointed at (12, 34) with unchanged wiki "A jazz trumpeter."
     And the journal-delayed input leaves no retained provisional concept rename
@@ -1046,9 +1047,15 @@ Feature: Retained knowledgebase Changes
     And the Changes clock reads "2026-11-08T12:00:00Z"
     When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and composer."
     Then the reader records one content-free wiki entry attached to Miles Davis
-    When the Changes clock reads "2027-02-06T11:59:59.999Z"
-    Then the exact wiki entry and its contribution markers remain unchanged
+    When the Changes clock reads "2026-11-08T12:05:00Z"
+    And "Alice" saves the wiki of "Miles" as "A jazz trumpeter, composer, and arranger."
+    Then the wiki feed has "one original group" with the exact original and latest edit metadata
     When the Changes clock reads "2027-02-06T12:00:00Z"
+    And the backend retention sweep checks the original wiki deadline
+    Then the renewed wiki group and participants survive the original retention deadline
+    When the Changes clock reads "2027-02-06T12:04:59.999Z"
+    Then the renewed wiki group and participants survive the original retention deadline
+    When the Changes clock reads "2027-02-06T12:05:00Z"
     And the backend retention sweep runs without an open collaboration room
     Then the wiki group and participants are physically removed while current writing survives
     When "Alice" saves the wiki of "Miles" as "A jazz trumpeter and bandleader."
@@ -1172,7 +1179,7 @@ Feature: Retained knowledgebase Changes
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     And a musician pair with saved wikis and an arrow is ready for graph boundary edits
     And retained filter history includes own shared and same-name historical contributors
-    When the reader browses contributor and category filters then clears both
+    When the reader browses contributor and category filters and a continuation page then clears both
     Then graph wiki checkpoint retained groups and contributor content markers are unchanged
 
   Scenario Outline: Reject malformed filter values without interpreting persistence fields

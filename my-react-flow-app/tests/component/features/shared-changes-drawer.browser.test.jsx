@@ -184,6 +184,65 @@ async function noWikiComparisonOrSession() {
 
 const lifecycleRow = () => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
 
+function detailValue(scope, label) {
+  const terms = [...scope.querySelectorAll('dt')].filter((term) => term.textContent === label);
+  expect(terms).toHaveLength(1);
+  const value = terms[0].nextElementSibling;
+  expect(value?.tagName).toBe('DD');
+  return value;
+}
+
+async function savedDetail(scope, label, expected) {
+  const value = detailValue(scope, label);
+  await expect.element(value).toBeVisible();
+  expect(value.textContent).toEqual(expected);
+}
+
+const lifecycleSection = (kind, label) => lifecycleRow().getByText(`${kind}: ${label}`, { exact: true }).element().closest('section');
+const propertySection = (label) => lifecycleRow().getByText(label, { exact: true }).element().parentElement;
+const positionSection = (id) => lifecycleRow().getByText(id, { exact: true }).element().closest('dl').parentElement;
+
+async function savedCreationDetails() {
+  const concept = lifecycleSection('Concept', 'Nina Simone');
+  await savedDetail(concept, 'Concept ID', CREATED_ID);
+  await savedDetail(concept, 'Type', 'musician');
+  await savedDetail(concept, 'Label', 'Nina Simone');
+  await savedDetail(concept, 'Description', 'A different artist with the same label.');
+  await savedDetail(concept, 'Birth Year', '1926');
+  await savedDetail(concept, 'Position X', '200');
+  await savedDetail(concept, 'Position Y', '-34');
+  await savedDetail(concept, 'Unplaced', 'Yes');
+  const arrow = lifecycleSection('Arrow', 'records with');
+  await savedDetail(arrow, 'Arrow ID', CREATED_ARROW_ID);
+  await savedDetail(arrow, 'Type', 'generic arrow');
+  await savedDetail(arrow, 'Source concept ID', MILES_ID);
+  await savedDetail(arrow, 'Target concept ID', CREATED_ID);
+  await savedDetail(arrow, 'Forward label', 'records with');
+  await savedDetail(arrow, 'Backward label', 'recorded alongside');
+  await savedDetail(arrow, 'Description', 'One intentional related-concept creation.');
+  await savedDetail(arrow, 'Flipped direction', 'No');
+}
+
+async function availabilitySavedDetails(category) {
+  if (category === 'creation') await savedCreationDetails();
+  else if (category === 'rename') {
+    await savedDetail(lifecycleRow().element(), 'Before', 'Miles Davis');
+    await savedDetail(lifecycleRow().element(), 'After', 'Miles Dewey Davis');
+  } else {
+    const concept = positionSection(MILES_ID);
+    await savedDetail(concept, 'Concept ID', MILES_ID);
+    await savedDetail(concept, 'Before', '(12, 34)');
+    await savedDetail(concept, 'After', '(37, 25)');
+    await savedDetail(concept, 'Net movement', expect.stringMatching(/^\(\+?25, -9\)$/));
+  }
+  const firstEdit = detailValue(lifecycleRow().element(), 'First edit').querySelector('time');
+  const latestEdit = detailValue(lifecycleRow().element(), 'Latest edit').querySelector('time');
+  await expect.element(firstEdit).toBeVisible();
+  await expect.element(firstEdit).toHaveAttribute('datetime', CONTENT_AT);
+  await expect.element(latestEdit).toBeVisible();
+  await expect.element(latestEdit).toHaveAttribute('datetime', LATEST_CONTENT_AT);
+}
+
 async function expandLifecycle(verb) {
   await lifecycleRow().getByRole('button', { name: new RegExp(`^${verb} `), expanded: false }).click();
 }
@@ -350,16 +409,17 @@ function currentContent() {
     concepts: [...document.getMap('entities').values()].map(readGraphRecord),
     arrows: [...document.getMap('edges').values()].map(readGraphRecord),
     wikis: document.getMap('wikis').toJSON(),
-    article: document.getXmlElement(`wiki-root-${MILES_ID}`).toArray().map(currentWikiContent),
+    articles: Object.fromEntries([...document.share.keys()].filter((name) => name.startsWith('wiki-root-')).sort()
+      .map((name) => [name, currentWikiContent(document.getXmlElement(name))])),
   };
 }
 function navigationSurface() {
   return <MemoryRouter initialEntries={['/kb/music']}><GraphWorkspace {...navigationFixture.props} /></MemoryRouter>;
 }
-async function openNavigation(kind = 'concept', { blocked = false, bulk = false, unavailable = null } = {}) {
-  const feed = bulk ? selectedMovementFeed('movement') : kind === 'wiki' ? wikiFeed()
-    : kind === 'arrow' ? arrowRenameFeed('label_backward', 'works with', 'collaborates with') : structuredClone(retainedFeed);
-  feed.items[0].target_availability = feed.items[0].targets.map((target) => ({ ...target,
+async function openNavigation(kind = 'concept', { blocked = false, bulk = false, unavailable = null, history = null, selectedId = NINA_ID } = {}) {
+  const feed = history ?? (bulk ? selectedMovementFeed('movement') : kind === 'wiki' ? wikiFeed()
+    : kind === 'arrow' ? arrowRenameFeed('label_backward', 'works with', 'collaborates with') : structuredClone(retainedFeed));
+  feed.items[0].target_availability ??= feed.items[0].targets.map((target) => ({ ...target,
     available: unavailable !== 'deleted' && unavailable !== 'inaccessible' }));
   await openWorkspace(false, feed);
   await cleanup();
@@ -393,8 +453,8 @@ async function openNavigation(kind = 'concept', { blocked = false, bulk = false,
   }
   screen = await render(navigationSurface());
   await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toBeVisible();
-  await screen.getByTestId(`rf__node-${NINA_ID}`).click();
-  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
+  await screen.getByTestId(`rf__node-${selectedId}`).click();
+  await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', selectedId);
   await navigationFrame();
   navigationFixture.before = currentContent();
 }
@@ -635,16 +695,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I expand the retained creation', () => expandLifecycle('Created'));
     Then('the recorded concept and arrow values are readable inline with their exact identities', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ARROW_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent('musician');
-      await expect.element(lifecycleRow()).toHaveTextContent('1926');
-      await expect.element(lifecycleRow()).toHaveTextContent('A different artist with the same label.');
-      await expect.element(lifecycleRow()).toHaveTextContent('200');
-      await expect.element(lifecycleRow()).toHaveTextContent('-34');
-      await expect.element(lifecycleRow()).toHaveTextContent('records with');
-      await expect.element(lifecycleRow()).toHaveTextContent('recorded alongside');
-      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
+      await savedCreationDetails();
       await expect.element(lifecycleRow()).not.toHaveTextContent('"concept_uuid":');
       await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
     });
@@ -664,12 +715,17 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I expand the retained deletion', () => expandLifecycle('Deleted'));
     Then('its historical concept arrow and wiki identities remain readable and unavailable', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ARROW_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent('A different artist with the same label.');
-      await expect.element(lifecycleRow()).toHaveTextContent('recorded alongside');
-      await expect.element(lifecycleRow()).toHaveTextContent(/wiki/i);
-      await expect.element(lifecycleRow()).toHaveTextContent(/unavailable|deleted/i);
+      const concept = lifecycleSection('Concept', 'Nina Simone');
+      await savedDetail(concept, 'Concept ID', CREATED_ID);
+      await expect.element(concept).toHaveTextContent('Unavailable');
+      await savedDetail(concept, 'Description', 'A different artist with the same label.');
+      const arrow = lifecycleSection('Arrow', 'records with');
+      await savedDetail(arrow, 'Arrow ID', CREATED_ARROW_ID);
+      await expect.element(arrow).toHaveTextContent('Unavailable');
+      await savedDetail(arrow, 'Backward label', 'recorded alongside');
+      const wiki = lifecycleSection('Wiki', 'Nina Simone');
+      await savedDetail(wiki, 'Wiki ID', CREATED_ID);
+      await expect.element(wiki).toHaveTextContent('Unavailable');
       expect(onSelectNode).not.toHaveBeenCalled();
     });
     And('no deleted wiki text comparison or broken object link is offered', async () => {
@@ -681,24 +737,36 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   });
 
   Scenario('A removed creation does not navigate to a surviving namesake', ({ Given, When, Then, And }) => {
-    Given('Bob has a removed creation named Nina Simone and a different live namesake', () => openWorkspace(true, lifecycleFeed(false, true)));
+    Given('Bob has a removed creation named Nina Simone and a different live namesake', () => openNavigation('concept', {
+      history: lifecycleFeed(false, true), selectedId: MILES_ID,
+    }));
     When('I open Changes', () => changesHandle().click());
     And('I expand the retained creation', () => expandLifecycle('Created'));
     Then('the historical identity is unavailable despite the surviving matching label', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
-      await expect.element(lifecycleRow()).toHaveTextContent(CREATED_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent(/unavailable/i);
+      const historicalConcept = lifecycleSection('Concept', 'Nina Simone');
+      await savedDetail(historicalConcept, 'Concept ID', CREATED_ID);
+      await expect.element(historicalConcept).toHaveTextContent('Unavailable');
+      await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toBeVisible();
+      await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toHaveTextContent('Nina Simone');
       await expect.element(lifecycleRow()).not.toHaveTextContent(NINA_ID);
       await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
       await expect.element(lifecycleRow().getByRole('button', { name: /go to|open object/i })).not.toBeInTheDocument();
     });
-    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
+    And('expanding history does not select the live namesake or offer restoration', async () => {
+      await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', MILES_ID);
+      await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).not.toHaveClass(/selected/);
+      await unchangedContent();
+      await noRestorationOrSelection();
+    });
   });
   ScenarioOutline('Refresh target availability without rewriting an older history entry', ({ Given, When, Then, And }, variables) => {
     Given('Bob has a loaded "<category>" entry for an available concept', async () => {
       const feed = variables.category === 'creation' ? lifecycleFeed()
         : variables.category === 'rename' ? conceptRenameFeed('Miles Davis', 'Miles Dewey Davis') : structuredClone(retainedFeed);
       const entry = feed.items[0];
+      entry.latest_content_at = LATEST_CONTENT_AT;
+      entry.contributors = entry.contributors.map((contributor) => ({ ...contributor, latest_content_at: LATEST_CONTENT_AT }));
       entry.target_availability = entry.targets.map(({ object_id, object_kind }) => ({ object_id, object_kind, available: true }));
       availabilityOriginal = structuredClone(entry);
       await openWorkspace(false, feed);
@@ -708,6 +776,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('its recorded target is not presented as unavailable', async () => {
       await expect.element(lifecycleRow()).not.toHaveTextContent(/unavailable/i);
       await expect.element(lifecycleRow().getByRole('button', { expanded: true })).toBeVisible();
+      await availabilitySavedDetails(variables.category);
     });
     When('a deletion invalidation refreshes the same group without changing its content revision', async () => {
       fixtureFeed = { ...fixtureFeed, revision: fixtureFeed.revision + 1, items: [{
@@ -719,12 +788,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       }) });
       await expect.poll(() => fixtureKnownReads).toBe(1);
     });
-    Then('the expanded historical target becomes unavailable without losing its recorded values or edit time', async () => {
+    Then('the expanded historical target becomes unavailable without losing its recorded values or first and latest edit times', async () => {
       await expect.element(lifecycleRow()).toHaveTextContent(/unavailable/i);
       await expect.element(lifecycleRow().getByRole('button', { expanded: true })).toBeVisible();
       await expect.element(lifecycleRow()).toHaveTextContent(availabilityOriginal.targets[0].label);
-      const times = lifecycleRow().element().querySelectorAll('time');
-      expect([...times].every((time) => time.dateTime === CONTENT_AT)).toBe(true);
+      await availabilitySavedDetails(variables.category);
       await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
       expect(onSelectNode).not.toHaveBeenCalled();
     });
@@ -736,9 +804,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('the property row identifies Miles Davis and shows Birth Year from 1970 to 1971', async () => {
       await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
       await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
-      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
-      await expect.element(lifecycleRow()).toHaveTextContent(/\b1970\b/);
-      await expect.element(lifecycleRow()).toHaveTextContent(/\b1971\b/);
+      const birthYear = lifecycleRow().getByText('Birth Year:', { exact: true }).element().closest('p');
+      await expect.element(birthYear).toHaveTextContent(/^Birth Year:\s*1970\s*(?:to\s*→?|→)\s*1971$/);
       await expect.element(lifecycleRow()).not.toHaveTextContent('birth_year');
       await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
     });
@@ -761,12 +828,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I expand the retained property command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('both schema-labelled properties show their complete old and new values inline', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Birth Place');
-      await expect.element(lifecycleRow()).toHaveTextContent('Real Name');
-      await expect.element(lifecycleRow()).toHaveTextContent(LONG_OLD_PROPERTY);
-      await expect.element(lifecycleRow()).toHaveTextContent(LONG_NEW_PROPERTY);
-      await expect.element(lifecycleRow()).toHaveTextContent(LONG_OLD_SECOND_PROPERTY);
-      await expect.element(lifecycleRow()).toHaveTextContent(LONG_NEW_SECOND_PROPERTY);
+      const birthPlace = propertySection('Birth Place');
+      await savedDetail(birthPlace, 'Before', LONG_OLD_PROPERTY);
+      await savedDetail(birthPlace, 'After', LONG_NEW_PROPERTY);
+      const realName = propertySection('Real Name');
+      await savedDetail(realName, 'Before', LONG_OLD_SECOND_PROPERTY);
+      await savedDetail(realName, 'After', LONG_NEW_SECOND_PROPERTY);
       await expect.element(lifecycleRow()).not.toHaveTextContent('"birth_place":');
     });
     And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
@@ -781,12 +848,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     And('I expand the retained property command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('the scalar and collection clears are explicit without invented unchanged fields', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
-      await expect.element(lifecycleRow()).toHaveTextContent('1970');
-      await expect.element(lifecycleRow()).toHaveTextContent('Domain');
-      await expect.element(lifecycleRow()).toHaveTextContent('DataOps');
-      await expect.element(lifecycleRow()).toHaveTextContent('Data Governance');
-      await expect.element(lifecycleRow()).toHaveTextContent(/cleared|empty/i);
+      const birthYear = propertySection('Birth Year');
+      await savedDetail(birthYear, 'Before', '1970');
+      await savedDetail(birthYear, 'After', '(empty)');
+      const domain = propertySection('Domain');
+      await savedDetail(domain, 'Before', 'DataOps, Data Governance');
+      await savedDetail(domain, 'After', '(empty)');
       await expect.element(lifecycleRow()).not.toHaveTextContent('Description');
       await expect.element(lifecycleRow()).not.toHaveTextContent('Position');
       await expect.element(lifecycleRow()).not.toHaveTextContent('has_wiki');
@@ -828,11 +895,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I expand the retained type-change command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('Birth Year is removed and Formed Year is added with both exact saved values', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Birth Year');
-      await expect.element(lifecycleRow()).toHaveTextContent('1970');
-      await expect.element(lifecycleRow()).toHaveTextContent('Formed Year');
-      await expect.element(lifecycleRow()).toHaveTextContent('2000');
-      await expect.element(lifecycleRow()).toHaveTextContent(/removed|not set|empty/i);
+      const birthYear = propertySection('Birth Year');
+      await savedDetail(birthYear, 'Before', '1970');
+      await savedDetail(birthYear, 'After', '(not set)');
+      const formedYear = propertySection('Formed Year');
+      await savedDetail(formedYear, 'Before', '(not set)');
+      await savedDetail(formedYear, 'After', '2000');
       await expect.element(lifecycleRow()).not.toHaveTextContent('"type_name":');
       await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
     });
@@ -852,16 +920,18 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I expand the retained two-concept position action', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('both historical concept identities and their exact before after and net positions appear inline', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
-      await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
-      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent(NINA_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent('(12, 34)');
-      await expect.element(lifecycleRow()).toHaveTextContent('(37, 25)');
-      await expect.element(lifecycleRow()).toHaveTextContent('(100, 34)');
-      await expect.element(lifecycleRow()).toHaveTextContent('(125, 40)');
-      await expect.element(lifecycleRow()).toHaveTextContent(/\(\+?25, -9\)/);
-      await expect.element(lifecycleRow()).toHaveTextContent(/\(\+?25, \+?6\)/);
+      const miles = positionSection(MILES_ID);
+      await expect.element(miles).toHaveTextContent('Miles Davis');
+      await savedDetail(miles, 'Concept ID', MILES_ID);
+      await savedDetail(miles, 'Before', '(12, 34)');
+      await savedDetail(miles, 'After', '(37, 25)');
+      await savedDetail(miles, 'Net movement', expect.stringMatching(/^\(\+?25, -9\)$/));
+      const nina = positionSection(NINA_ID);
+      await expect.element(nina).toHaveTextContent('Nina Simone');
+      await savedDetail(nina, 'Concept ID', NINA_ID);
+      await savedDetail(nina, 'Before', '(100, 34)');
+      await savedDetail(nina, 'After', '(125, 40)');
+      await savedDetail(nina, 'Net movement', expect.stringMatching(/^\(\+?25, \+?6\)$/));
       await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
       await expect.element(lifecycleRow()).not.toHaveTextContent('cumulative');
       await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();

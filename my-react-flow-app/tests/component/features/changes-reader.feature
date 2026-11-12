@@ -92,19 +92,21 @@ Feature: Changes reader
     When I open the current Changes reader
     And I read an expanded older group partway through its visible row
     And the visible group expires from retained history
-    Then the next surviving older group remains at its previous visible offset
+    Then the expired group is gone and the next surviving older group remains at its previous visible offset
     And no New changes action is waiting
 
   Scenario: Status refresh is not fresh activity
-    Given Music has a scrollable live retained history
+    Given Music has a scrollable live retained history with an active older group
     When I open the current Changes reader
     And I read an expanded older group partway through its visible row
-    And only finalization and current target availability change
-    Then the same expanded group remains at the same visible pixel offset
+    Then the expanded older group is active and its target is available
+    When only finalization and current target availability change
+    Then the expanded older group is completed and its target is unavailable
+    And the same expanded group remains at the same visible pixel offset
     And no New changes action is waiting
 
-  Scenario Outline: Restore older reading without acknowledging newest activity
-    Given Music has a scrollable live retained history
+  Scenario Outline: Restore older reading with newer activity pending
+    Given Music has a scrollable live retained history with current collaborator sequences
     When I open the current Changes reader
     And I read an expanded older group partway through its visible row
     And I leave Changes through "<route>"
@@ -150,8 +152,13 @@ Feature: Changes reader
     Given Music has a scrollable live retained history
     When I open the current Changes reader
     And I read an expanded older group partway through its visible row
+    And I close and reopen older reading with new activity waiting
     And current access is refused on refresh
     Then private rows expansion and pending activity are removed
+    When I retry authorization while a fresh history response is held
+    Then no cached private history returns before reauthorization
+    When the fresh authorized history response arrives
+    Then only fresh history returns at latest with no restored expansion or pending activity
 
 
   Scenario: A growing expanded rename keeps the visible group through inline toggles
@@ -159,7 +166,8 @@ Feature: Changes reader
     When I open the current Changes reader
     And I read an expanded older group partway through its visible row
     And that expanded rename receives a much longer saved value
-    Then the same expanded group remains at the same visible pixel offset
+    Then the expanded After value is the longer saved title and the row has grown
+    And the same expanded group remains at the same visible pixel offset
     And New changes offers a deliberate return to newest activity
     When I collapse and reopen that updated inline detail
     Then inline toggling retains that expanded group's visible pixel offset
@@ -175,7 +183,11 @@ Feature: Changes reader
     Then the shared wiki is the only displayed group with both contributors and its combined summary
     And this latest reader remains explicitly filtered rather than latest unfiltered
     When I clear the Changes filters
-    Then the unfiltered first page returns without old filter rows or cursors
+    Then the unfiltered first page returns with its own continuation
+    When I load the next unfiltered Changes page
+    Then the first four unfiltered group identities are displayed in order
+    When I load the final unfiltered Changes page
+    Then all six unfiltered group identities are displayed with no older page remaining
 
   Scenario: Browse all filtered pages using the selected query
     Given Music has paginated filter history with a shared wiki beyond the loaded page
@@ -201,9 +213,13 @@ Feature: Changes reader
     And I choose Alice's contributor filter
     And an old-filter "<response>" response is held
     And I clear the Changes filters
-    Then the unfiltered first page returns without old filter rows or cursors
+    Then the unfiltered first page returns with its own continuation
     When the old-filter response finally arrives
     Then no old-filter result or option flashes over the current unfiltered query
+    When I load the next unfiltered Changes page
+    Then the first four unfiltered group identities are displayed in order
+    When I load the final unfiltered Changes page
+    Then all six unfiltered group identities are displayed with no older page remaining
 
     Examples:
       | response |
@@ -241,9 +257,11 @@ Feature: Changes reader
     When I open the current Changes reader
     And I choose Alice's contributor filter
     And old filter choices are held while "<replacement>" replaces the reader owner
-    Then no previous private choices or retained rows are displayed to the replacement owner
+    Then no previous private choices or retained rows are displayed while replacement access is pending
     When the old filter choices finally arrive
     Then no previous private choices or retained rows flash over the replacement owner
+    When the replacement owner receives an access denial
+    Then the replacement owner sees an access error without previous private choices or rows
 
     Examples:
       | replacement   |

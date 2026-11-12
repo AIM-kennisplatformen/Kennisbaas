@@ -108,6 +108,11 @@ async function filterPageResponse(current, request) {
   }
   return response;
 }
+async function filterAccessDenied(current) {
+  const gate = current.filterDenialGate;
+  if (gate) { gate.started.resolve(); await gate.released.promise; gate.responded.resolve(); }
+  return new HttpResponse(null, { status: 403 });
+}
 function installHandlers() {
   if (!fixture) return;
   const current = fixture;
@@ -122,10 +127,11 @@ function installHandlers() {
         || new URL(request.url).searchParams.get('team_id') !== TEAM_ID) return new HttpResponse(null, { status: 403 });
       return HttpResponse.json({ ...musicSchema, graph_subset_field: null, graph_subset: { field_name: null, values: [], assigned_values: [] } });
     }),
-    http.get('*/knowledgebases/music/changes/summary', ({ request }) => {
+    http.get('*/knowledgebases/music/changes/summary', async ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
-      if (current.filterDenied || current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return filterAccessDenied(current);
+      if (current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
       const items = current.filterHistory ?? current.liveFeed?.items ?? (current.clockEntry ? [current.clockEntry] : current.pending[0]?.body?.items ?? []);
       return HttpResponse.json({ kb_id: KB_ID, account_id: account.userId, revision: 5,
         latest_other_content_sequence: otherSequence(items, account.userId), next_expiry_at: null });
@@ -134,7 +140,7 @@ function installHandlers() {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
       if (current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
-      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return filterAccessDenied(current);
       if (current.filterHistory) return filterPageResponse(current, request);
       if (current.liveFeed) {
         current.liveReads += 1;
@@ -169,17 +175,17 @@ function installHandlers() {
     }),
     http.get('*/knowledgebases/music/changes/filters', async ({ request }) => {
       if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
-      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return filterAccessDenied(current);
       if (current.filterChoiceError) return HttpResponse.json({ detail: 'Filter choices are temporarily unavailable.' }, { status: 503 });
       const response = HttpResponse.json(current.filterChoicesOverride ?? filterChoices(current));
       const gate = current.filterChoiceGate;
       if (gate) { current.filterChoiceGate = null; gate.started.resolve(); await gate.released.promise; gate.responded.resolve(); }
       return response;
     }),
-    http.get('*/knowledgebases/music/changes/entries', ({ request }) => {
+    http.get('*/knowledgebases/music/changes/entries', async ({ request }) => {
       if (!current.accounts.has(request.headers.get('Authorization'))) return new HttpResponse(null, { status: 401 });
       if (current.filterFeedDenied) return new HttpResponse(null, { status: 403 });
-      if (current.filterDenied) return new HttpResponse(null, { status: 403 });
+      if (current.filterDenied) return filterAccessDenied(current);
       if (current.filterHistory) {
         const search = new URL(request.url).searchParams;
         const ids = search.getAll('group_ids');
@@ -424,6 +430,7 @@ async function expectUnfilteredPage() {
   await expect.element(contributorFilter()).toHaveValue('');
   await expect.element(categoryFilter()).toHaveValue('');
   await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-filters-active', 'false');
+  await expect.element(olderHandle()).toBeEnabled();
 }
 function filterGate(kind) {
   const gate = { kind, started: Promise.withResolvers(), released: Promise.withResolvers(), responded: Promise.withResolvers() };
@@ -662,30 +669,63 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       fixture.liveFeed.items = fixture.liveFeed.items.filter((entry) => entry.group_id !== 'reader-group-08');
       await invalidateLive();
     });
-    Then('the next surviving older group remains at its previous visible offset', () => anchorPreserved(fixture.successor, false));
+    Then('the expired group is gone and the next surviving older group remains at its previous visible offset', async () => {
+      await expect.poll(displayedGroupIds).not.toContain('reader-group-08');
+      await anchorPreserved(fixture.successor, false);
+    });
     And('no New changes action is waiting', noPendingChanges);
   });
 
   Scenario('Status refresh is not fresh activity', ({ Given, When, Then, And }) => {
-    Given('Music has a scrollable live retained history', openLiveFixture);
+    Given('Music has a scrollable live retained history with an active older group', async () => {
+      await openLiveFixture();
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 ? { ...entry, status: 'active' } : entry);
+    });
     When('I open the current Changes reader', openReader);
     And('I read an expanded older group partway through its visible row', readOlder);
-    And('only finalization and current target availability change', async () => {
+    Then('the expanded older group is active and its target is available', async () => {
+      await expect.element(screen.getByText('Active', { exact: true })).toBeVisible();
+      expect(rowNamed(fixture.anchor.summary).textContent).not.toContain('Unavailable');
+    });
+    When('only finalization and current target availability change', async () => {
       fixture.liveFeed.items = fixture.liveFeed.items.map((entry) => ({ ...entry, status: 'completed',
         target_availability: entry.target_availability.map((target) => ({ ...target, available: false })) }));
       await invalidateLive();
     });
-    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    Then('the expanded older group is completed and its target is unavailable', async () => {
+      await expect.poll(() => rowNamed(fixture.anchor.summary)?.textContent).toContain('Unavailable');
+      expect(rowNamed(fixture.anchor.summary).textContent).toContain('Completed');
+      expect(rowNamed(fixture.anchor.summary).textContent).not.toContain('Active');
+    });
+    And('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
     And('no New changes action is waiting', noPendingChanges);
   });
 
-  ScenarioOutline('Restore older reading without acknowledging newest activity', ({ Given, When, Then, And }, variables) => {
-    Given('Music has a scrollable live retained history', openLiveFixture);
+  ScenarioOutline('Restore older reading with newer activity pending', ({ Given, When, Then, And }, variables) => {
+    Given('Music has a scrollable live retained history with current collaborator sequences', async () => {
+      await openLiveFixture();
+      fixture.liveFeed.items = fixture.liveFeed.items.map((entry) => ({ ...entry,
+        contributors: entry.contributors.map((actor) => ({ ...actor, last_content_sequence: entry.content_sequence })) }));
+    });
     When('I open the current Changes reader', openReader);
     And('I read an expanded older group partway through its visible row', readOlder);
-    And('I leave Changes through "<route>"', () => variables.route === 'closing' ? changesHandle().click()
-      : screen.getByRole('button', { name: /^\d+ todos$/ }).click());
-    And('new activity arrives before I reopen Changes', async () => { addNewHead(); installHandlers(); await openReader(); });
+    And('I leave Changes through "<route>"', async () => {
+      if (variables.route === 'closing') {
+        await changesHandle().click();
+        await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
+      } else {
+        await screen.getByRole('button', { name: /^\d+ todos$/ }).click();
+        await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      }
+    });
+    And('new activity arrives before I reopen Changes', async () => {
+      addNewHead();
+      const head = fixture.liveFeed.items[0];
+      fixture.liveFeed.items[0] = { ...head, contributors: head.contributors.map((actor) => ({ ...actor,
+        latest_content_at: head.latest_content_at, last_content_sequence: 40 })) };
+      installHandlers();
+      await openReader();
+    });
     Then('the restored reader retains its expanded older group and pixel offset', async () => {
       await anchorPreserved();
       await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-reading-mode', 'restored');
@@ -768,10 +808,43 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given('Music has a scrollable live retained history', openLiveFixture);
     When('I open the current Changes reader', openReader);
     And('I read an expanded older group partway through its visible row', readOlder);
+    And('I close and reopen older reading with new activity waiting', async () => {
+      await changesHandle().click();
+      await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
+      addNewHead();
+      await openReader();
+      await anchorPreserved();
+      await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-reading-mode', 'restored');
+      await pendingChanges();
+    });
     And('current access is refused on refresh', async () => { fixture.liveError = true; fixture.liveStatus = 403; await invalidateLive(); });
     Then('private rows expansion and pending activity are removed', async () => {
       await invalidHistory();
       await noPendingChanges();
+    });
+    When('I retry authorization while a fresh history response is held', async () => {
+      fixture.liveError = false;
+      fixture.liveFeed = page(liveRows());
+      fixture.expectedOrder = fixture.liveFeed.items.map((entry) => entry.group_id);
+      fixture.liveGate = { started: Promise.withResolvers(), released: Promise.withResolvers() };
+      watchFilterPrivacy(() => displayedGroupIds().length > 0);
+      await screen.getByRole('button', { name: 'Try again', exact: true }).click();
+      await fixture.liveGate.started.promise;
+    });
+    Then('no cached private history returns before reauthorization', async () => {
+      await loading();
+      await noPendingChanges();
+      expect(fixture.forbiddenSeen).toEqual([]);
+    });
+    When('the fresh authorized history response arrives', async () => {
+      fixture.observer.disconnect();
+      fixture.liveGate.released.resolve();
+    });
+    Then('only fresh history returns at latest with no restored expansion or pending activity', async () => {
+      await expectGroups(fixture.expectedOrder);
+      await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toHaveAttribute('data-reading-mode', 'latest');
+      await latestPosition();
+      expect(renderedRows().every((row) => row.querySelector('button[aria-expanded]').getAttribute('aria-expanded') === 'false')).toBe(true);
     });
   });
   Scenario('A growing expanded rename keeps the visible group through inline toggles', ({ Given, When, Then, And }) => {
@@ -786,12 +859,19 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open the current Changes reader', openReader);
     And('I read an expanded older group partway through its visible row', readOlder);
     And('that expanded rename receives a much longer saved value', async () => {
+      fixture.renameHeight = rowNamed(fixture.anchorSummary).getBoundingClientRect().height;
+      fixture.longRenameAfter = 'A much longer corrected historical title '.repeat(45);
       fixture.liveFeed.items = fixture.liveFeed.items.map((entry, index) => index === 8 ? { ...entry,
         content_sequence: 50, revision: 50, latest_content_at: '2026-11-08T12:05:00Z',
-        details: { changes: [{ ...entry.details.changes[0], after: 'A much longer corrected historical title '.repeat(45) }] } } : entry);
+        details: { changes: [{ ...entry.details.changes[0], after: fixture.longRenameAfter }] } } : entry);
       await invalidateLive();
     });
-    Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
+    Then('the expanded After value is the longer saved title and the row has grown', async () => {
+      await expect.poll(() => [...rowNamed(fixture.anchorSummary).querySelectorAll('dt')]
+        .find((label) => label.textContent === 'After')?.nextElementSibling.textContent).toBe(fixture.longRenameAfter);
+      await expect.poll(() => rowNamed(fixture.anchorSummary).getBoundingClientRect().height).toBeGreaterThan(fixture.renameHeight);
+    });
+    And('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
     And('New changes offers a deliberate return to newest activity', pendingChanges);
     When('I collapse and reopen that updated inline detail', async () => {
       rowNamed(fixture.anchorSummary).querySelector('button[aria-expanded]').click();
@@ -818,7 +898,14 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('the shared wiki is the only displayed group with both contributors and its combined summary', expectSharedWiki);
     And('this latest reader remains explicitly filtered rather than latest unfiltered', () => filteredIntent());
     When('I clear the Changes filters', clearFilters);
-    Then('the unfiltered first page returns without old filter rows or cursors', expectUnfilteredPage);
+    Then('the unfiltered first page returns with its own continuation', expectUnfilteredPage);
+    When('I load the next unfiltered Changes page', () => olderHandle().click());
+    Then('the first four unfiltered group identities are displayed in order', () => expectGroups(groupIds.slice(0, 4)));
+    When('I load the final unfiltered Changes page', () => olderHandle().click());
+    Then('all six unfiltered group identities are displayed with no older page remaining', async () => {
+      await expectGroups([...groupIds, '4baaf54a-b17d-41ed-8bf6-dfa651d41340']);
+      await expect.element(olderHandle()).not.toBeInTheDocument();
+    });
   });
 
   Scenario('Browse all filtered pages using the selected query', ({ Given, When, Then, And }) => {
@@ -863,12 +950,19 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await fixture.heldFilter.started.promise;
     });
     And('I clear the Changes filters', clearFilters);
-    Then('the unfiltered first page returns without old filter rows or cursors', async () => {
+    Then('the unfiltered first page returns with its own continuation', async () => {
       await expectUnfilteredPage();
       watchFilterPrivacy(() => displayedGroupIds().some((id) => [groupIds[2], groupIds[3], groupIds[4]].includes(id)));
     });
     When('the old-filter response finally arrives', async () => { fixture.heldFilter.released.resolve(); await fixture.heldFilter.responded.promise; await frame(); });
     Then('no old-filter result or option flashes over the current unfiltered query', async () => { await expectUnfilteredPage(); expect(fixture.forbiddenSeen).toEqual([]); });
+    When('I load the next unfiltered Changes page', async () => { fixture.observer.disconnect(); await olderHandle().click(); });
+    Then('the first four unfiltered group identities are displayed in order', () => expectGroups(groupIds.slice(0, 4)));
+    When('I load the final unfiltered Changes page', () => olderHandle().click());
+    Then('all six unfiltered group identities are displayed with no older page remaining', async () => {
+      await expectGroups([...groupIds, '4baaf54a-b17d-41ed-8bf6-dfa651d41340']);
+      await expect.element(olderHandle()).not.toBeInTheDocument();
+    });
   });
 
   Scenario('Keep filtered older reading across close live refresh and credential renewal', ({ Given, When, Then, And }) => {
@@ -919,16 +1013,38 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       fixture.provider.emit('synced', { state: true });
       await fixture.heldFilter.started.promise;
       fixture.filterDenied = true;
-      enter(variables.replacement === 'knowledgebase' ? REPLACEMENT_KB_ID : KB_ID, variables.replacement === 'account' ? NAMESAKE : BOB);
+      fixture.replacementDenial = filterGate('denial');
+      fixture.filterDenialGate = fixture.replacementDenial;
+      const kbId = variables.replacement === 'knowledgebase' ? REPLACEMENT_KB_ID : KB_ID;
+      const account = variables.replacement === 'account' ? NAMESAKE : BOB;
+      watchFilterPrivacy(() => {
+        const owner = fixture.store.get(activeKnowledgebaseContextAtom);
+        return owner?.kbId === kbId && owner.accountId === account.userId
+          && (displayedGroupIds().length > 0 || [...document.querySelectorAll('select option')].some((option) => option.value !== ''));
+      });
+      enter(kbId, account);
+      await fixture.replacementDenial.started.promise;
     });
-    Then('no previous private choices or retained rows are displayed to the replacement owner', async () => {
-      await expect.poll(displayedGroupIds).toEqual([]);
-      await expect.element(screen.getByRole('alert')).toBeVisible();
-      expect([...document.querySelectorAll('select option')].some((option) => [ALICE.userId, BOB.userId, NAMESAKE.userId].includes(option.value))).toBe(false);
-      watchFilterPrivacy(() => displayedGroupIds().length > 0 || [...document.querySelectorAll('select option')].some((option) => option.value === ALICE.userId));
+    Then('no previous private choices or retained rows are displayed while replacement access is pending', async () => {
+      await expect.element(screen.getByRole('status')).toHaveTextContent(/loading/i);
+      await frame();
+      expect(displayedGroupIds()).toEqual([]);
+      expect([...document.querySelectorAll('select option')].some((option) => option.value !== '')).toBe(false);
+      await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
+      expect(fixture.forbiddenSeen).toEqual([]);
     });
     When('the old filter choices finally arrive', async () => { fixture.heldFilter.released.resolve(); await fixture.heldFilter.responded.promise; await frame(); });
-    Then('no previous private choices or retained rows flash over the replacement owner', () => { expect(displayedGroupIds()).toEqual([]); expect(fixture.forbiddenSeen).toEqual([]); });
+    Then('no previous private choices or retained rows flash over the replacement owner', () => {
+      expect(displayedGroupIds()).toEqual([]);
+      expect([...document.querySelectorAll('select option')].some((option) => option.value !== '')).toBe(false);
+      expect(fixture.forbiddenSeen).toEqual([]);
+    });
+    When('the replacement owner receives an access denial', () => fixture.replacementDenial.released.resolve());
+    Then('the replacement owner sees an access error without previous private choices or rows', async () => {
+      await invalidHistory();
+      expect([...document.querySelectorAll('select option')].some((option) => option.value !== '')).toBe(false);
+      expect(fixture.forbiddenSeen).toEqual([]);
+    });
   });
 
   Scenario('Reject foreign filter choices instead of offering them as current history', ({ Given, When, Then, And }) => {

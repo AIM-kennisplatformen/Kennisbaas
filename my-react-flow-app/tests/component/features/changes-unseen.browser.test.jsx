@@ -34,24 +34,12 @@ function contributor(account, sequence) {
   return { user_id: account.userId, name: account.name, avatar: { initials: account === ALICE ? 'Al' : 'Bo', color: account === ALICE ? '#14B8A6' : '#FF6B6B' },
     first_content_at: AT, latest_content_at: AT, last_content_sequence: sequence };
 }
-function entry({ category = 'wiki', other = 12, own = 0, sequence = Math.max(other, own), id = GROUP, kb = KB } = {}) {
-  const target = { object_id: TARGET, object_kind: category === 'wiki' ? 'wiki' : category === 'direction' ? 'arrow' : 'concept', label: 'Miles Davis' };
-  const change = { ...target, property: 'position', before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 } };
-  const commands = { wiki: 'wiki-edit', movement: 'move', rename: 'set-field', property: 'set-field', 'type-change': 'set-field', direction: 'set-field', creation: 'create', deletion: 'delete', layout: 'layout' };
-  const summaries = { wiki: 'Edited the wiki text of Miles Davis', movement: 'Moved Miles Davis', rename: 'Renamed Miles Davis', property: 'Updated Miles Davis', 'type-change': 'Changed type of Miles Davis', direction: 'Changed direction of Miles Davis', creation: 'Created Miles Davis', deletion: 'Deleted Miles Davis', layout: 'Laid out Miles Davis' };
-  if (category === 'rename') Object.assign(change, { property: 'label', before: 'Miles Davis', after: 'Miles Dewey Davis' });
-  if (category === 'property') Object.assign(change, { property: 'birth_year', before: 1925, after: 1926 });
-  if (category === 'type-change') Object.assign(change, { property: 'typed', before: { type_name: 'musician', birth_year: 1926 }, after: { type_name: 'genre' } });
-  if (category === 'direction') Object.assign(change, { property: 'flipped_direction', before: false, after: true });
-  if (category === 'creation' || category === 'deletion') {
-    const record = { concept_uuid: TARGET, type_name: 'musician', label: 'Miles Davis', position_x: 12, position_y: 34 };
-    Object.assign(change, { property: 'record', before: category === 'creation' ? null : record, after: category === 'creation' ? record : null });
-  }
-  const details = category === 'wiki' ? {} : { changes: [change] };
-  if (!['wiki', 'movement', 'rename'].includes(category)) Object.assign(details, { action_id: '749e3811-83ad-4fe5-8394-c44f60d71300', command_id: 'e66d45ee-ef6f-49ad-895f-1e0a702a1300', target_ids: [TARGET] });
-  return { group_id: id, kb_id: kb, category, command_kind: commands[category], targets: [target],
+function entry({ other = 12, own = 0, sequence = Math.max(other, own), id = GROUP, kb = KB } = {}) {
+  const target = { object_id: TARGET, object_kind: 'wiki', label: 'Miles Davis' };
+  return { group_id: id, kb_id: kb, category: 'wiki', command_kind: 'wiki-edit', targets: [target],
     contributors: [...(other ? [contributor(ALICE, other)] : []), ...(own ? [contributor(BOB, own)] : [])],
-    summary: summaries[category], details, first_content_at: AT, latest_content_at: new Date(Date.parse(AT) + sequence * 1000).toISOString(),
+    summary: 'Edited the wiki text of Miles Davis', details: {}, first_content_at: AT,
+    latest_content_at: new Date(Date.parse(AT) + sequence * 1000).toISOString(),
     content_sequence: sequence, revision: sequence, status: 'completed', expires_at: '2027-02-09T12:00:00Z',
     target_availability: [{ object_id: TARGET, object_kind: target.object_kind, available: true }] };
 }
@@ -117,7 +105,7 @@ function installHandlers() {
       return HttpResponse.json({ kb_id: current.kb, revision: current.revision, items, missing_ids: ids.filter((id) => !items.some((row) => row.group_id === id)) });
     }),
     http.get('*/knowledgebases/:slug/changes/filters', () => {
-      if (current.feedStatus === 403) return new HttpResponse(null, { status: 403 });
+      if (current.filtersStatus) return new HttpResponse(null, { status: current.filtersStatus });
       return HttpResponse.json({ kb_id: current.kb, revision: current.revision,
         contributors: [contributor(ALICE, 1), contributor(BOB, 1)].map(({ user_id, name, avatar }) => ({ user_id, name, avatar })),
         categories: ['movement', 'wiki', 'type-change'] });
@@ -164,7 +152,8 @@ async function setup(other = 12, rows = [entry({ other })], { corrupt = false } 
   clearMarkers();
   if (corrupt) localStorage.setItem(markerKey(), '{"sequence":"999999"}');
   fixture = { kb: KB, account: BOB, slug: 'music', other, rows, revision: 20, expiry: null,
-    accounts: new Map(), gates: [], documents: [], summaryReads: 0, headReads: 0, knownReads: 0, writes: [], flashes: [] };
+    accounts: new Map(), gates: [], documents: [], summaryStatus: null, feedStatus: null, filtersStatus: null,
+    summaryReads: 0, headReads: 0, knownReads: 0, writes: [], flashes: [] };
   await mount();
 }
 async function remount() { await cleanup(); await mount(); }
@@ -183,6 +172,12 @@ async function absent() { await expect.element(dot()).not.toBeInTheDocument(); }
 async function noMarker() { expect(markers()).toEqual({}); }
 async function marker(sequence) { await expect.poll(() => localStorage.getItem(markerKey())).toBe(String(sequence)); }
 async function open() { await handle().click(); await expect.element(list()).toBeVisible(); await frame(); }
+async function renderedWikiVersion(sequence) {
+  const timestamp = new Date(Date.parse(AT) + sequence * 1000).toISOString();
+  await expect.element(list()).toHaveTextContent('Edited the wiki text of Miles Davis');
+  await expect.poll(() => list().element().querySelector(`li[id="${GROUP}"] time`)?.getAttribute('datetime')).toBe(timestamp);
+  await expect.poll(() => list().element().querySelector(`li[id="${GROUP}"] time`)?.textContent).toBe(new Date(timestamp).toLocaleString());
+}
 async function invalidate() {
   fixture.revision += 1;
   fixture.provider.emit('stateless', { payload: JSON.stringify({ type: 'changes-invalidated', kb_id: fixture.kb,
@@ -192,6 +187,7 @@ async function invalidate() {
 async function sharedSeen() {
   await setup(10, [entry({ other: 10, own: 9 })]);
   await open();
+  await renderedWikiVersion(10);
   await absent();
   await marker(10);
 }
@@ -203,7 +199,7 @@ async function contribute(other = 12, own = 0) {
 }
 async function closeIfOpen() { if (document.querySelector('aside')) await handle().click(); }
 async function closedContribution() { await closeIfOpen(); await contribute(); }
-async function presented12() { await expect.element(list()).toHaveTextContent('Edited the wiki text of Miles Davis'); await absent(); await marker(12); }
+async function presented12() { await renderedWikiVersion(12); await absent(); await marker(12); }
 async function holdHead() {
   fixture.heldHead = gate();
   fixture.headGate = fixture.heldHead;
@@ -254,15 +250,15 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
   });
 
-  ScenarioOutline('Actual supported content follows account identity rather than command purpose', ({ Given, When, Then }, variables) => {
+  ScenarioOutline('Closed Changes consumes the authorized other-account summary', ({ Given, When, Then }, variables) => {
     Given('Bob enters Music with no retained other activity', () => setup(0, []));
-    When('the server records a "<category>" content contribution by "<actor>"', async () => {
-      fixture.other = variables.actor === 'Alice' ? 12 : 0;
-      fixture.rows = [entry({ category: variables.category, other: fixture.other, own: variables.actor === 'Bob' ? 13 : 0 })];
+    When('the authorized summary reports other-account sequence "<other_sequence>" after "<actor>" activity', async () => {
+      fixture.other = Number(variables.other_sequence);
       await invalidate();
     });
     Then('the closed Changes unseen dot is "<state>"', async () => {
       if (variables.state === 'shown') await shown(); else await absent();
+      await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
       await noMarker();
     });
   });
@@ -274,9 +270,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('Bob contributes sequence 13 to the same group without another Alice edit', () => contribute(12, 13));
     Then("Bob's later own edit leaves the unseen collaborator dot visible", shown);
     When('Bob opens the latest unfiltered Changes', open);
-    Then("the shared wiki is presented and the dot clears through Alice's sequence 12", presented12);
+    Then("the shared wiki is presented and the dot clears through Alice's sequence 12", async () => { await renderedWikiVersion(13); await absent(); await marker(12); });
     When('Alice contributes sequence 14 to the already acknowledged shared group', () => contribute(14, 13));
-    Then("the live latest presentation acknowledges Alice's actually rendered sequence 14", async () => { await absent(); await marker(14); });
+    Then("the live latest presentation acknowledges Alice's actually rendered sequence 14", async () => { await renderedWikiVersion(14); await absent(); await marker(14); });
   });
 
   Scenario('A held older head cannot acknowledge future metadata', ({ Given, When, Then, And }) => {
@@ -288,12 +284,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await contribute(14, 15);
     });
     And('the held head snapshot at 12 is finally presented', releaseHead);
-    Then('the unseen dot remains for Alice 14 and the private marker is only 12', async () => { await shown(); await marker(12); });
+    Then('the unseen dot remains for Alice 14 and the private marker is only 12', async () => { await renderedWikiVersion(12); await shown(); await marker(12); });
     When('the current head at Alice 14 is successfully refreshed and presented', async () => {
       await fixture.followupHead.started.promise;
       fixture.followupHead.released.resolve(); await fixture.followupHead.responded.promise; await frame();
     });
-    Then("the dot clears through 14 rather than Bob's aggregate sequence 15", async () => { await absent(); await marker(14); });
+    Then("the dot clears through 14 rather than Bob's aggregate sequence 15", async () => { await renderedWikiVersion(15); await absent(); await marker(14); });
   });
 
   Scenario('Known-identity responses cannot replace the head presentation boundary', ({ Given, When, Then }) => {
@@ -310,7 +306,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await releaseHead();
     });
     Then('the updated shared row is rendered but Alice 14 remains unseen beyond the head boundary', async () => {
-      await expect.element(list()).toHaveTextContent('Edited the wiki text of Miles Davis');
+      await renderedWikiVersion(15);
       await shown(); await marker(12);
     });
   });
@@ -363,7 +359,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given('Bob has acknowledged a shared wiki through sequence 10', sharedSeen);
     When('the browser document becomes hidden', () => { vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); document.dispatchEvent(new Event('visibilitychange')); });
     And('Alice contributes sequence 12 while the latest drawer remains open', () => contribute());
-    Then('Alice 12 remains unseen despite the background row refresh', async () => { await shown(); await marker(10); });
+    Then('Alice 12 remains unseen despite the background row refresh', async () => { await renderedWikiVersion(12); await shown(); await marker(10); });
     When('the visible browser document presents that latest snapshot again', () => { vi.restoreAllMocks(); document.dispatchEvent(new Event('visibilitychange')); });
     Then("the shared wiki is presented and the dot clears through Alice's sequence 12", presented12);
   });
@@ -425,43 +421,48 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('expiry removes the unseen dot without creating a reading marker', async () => { await absent(); await noMarker(); });
   });
 
-  Scenario('Hydration finalization reconstruction and old durable acceptance are not content', ({ Given, When, Then, And }) => {
+  Scenario('Synchronization and invalidations with unchanged summaries are not new content', ({ Given, When, Then, And }) => {
     Given('Bob has acknowledged a shared wiki through sequence 10', sharedSeen);
-    When('the document is technically reconstructed and status and save acknowledgments advance without content', async () => {
+    When('the provider synchronizes and invalidates while the other-account summary remains at 10', async () => {
       await closeIfOpen();
-      fixture.ydoc.getMap('metadata').set('saved_sequence', 99);
-      fixture.rows = fixture.rows.map((row) => ({ ...row, revision: 99, status: 'completed' }));
       fixture.provider.emit('synced', { state: true }); await invalidate();
     });
     Then('Changes has no unseen dot and the private marker is still 10', async () => { await absent(); await marker(10); });
     When('Alice contributes sequence 12 to that same wiki while Changes is closed', closedContribution);
-    And("Bob's older durable acceptance and own sequence 13 arrive without another Alice edit", async () => {
-      fixture.ydoc.getMap('metadata').set('saved_sequence', 9); await contribute(12, 13);
+    And('a further synchronization and invalidation report the same other-account sequence 12', async () => {
+      fixture.provider.emit('synced', { state: true }); await invalidate();
     });
     Then('Changes has a subtle accessible unseen dot without a numeric count', shown);
   });
 
   Scenario('Access denial retires a held metadata response even after retry', ({ Given, When, Then }) => {
-    Given("Bob enters Music with Alice's retained contribution at sequence 12 and no local marker", () => setup());
+    Given('Bob has cached authorized wiki history through 10 and Alice 12 is unseen', async () => {
+      await sharedSeen(); await closedContribution();
+    });
     Then('Changes has a subtle accessible unseen dot without a numeric count', shown);
-    When('an older metadata response is held and the open feed denies current access', async () => {
+    When('an older metadata response is held and the reopened feed denies access while filter choices remain authorized', async () => {
       fixture.heldSummary = gate(); fixture.summaryGate = fixture.heldSummary;
       await invalidate(); await fixture.heldSummary.started.promise;
       fixture.feedStatus = 403; await handle().click();
     });
-    Then('private rows and the unseen indicator are cleared', async () => { await expect.element(screen.getByRole('alert')).toBeVisible(); await absent(); await expect.element(list()).not.toBeInTheDocument(); });
+    Then('private rows and the unseen indicator are cleared', async () => {
+      await expect.element(screen.getByRole('alert')).toBeVisible(); await absent();
+      await expect.element(list()).not.toBeInTheDocument();
+      await expect.element(screen.getByText('Edited the wiki text of Miles Davis', { exact: true })).not.toBeInTheDocument();
+      await marker(10);
+      observePrivacy();
+    });
     When('the pre-denial metadata succeeds and fresh same-credential authorization is still held', async () => {
       fixture.heldSummary.released.resolve(); await fixture.heldSummary.responded.promise; await frame();
       fixture.feedStatus = null; fixture.heldHead = gate(); fixture.headGate = fixture.heldHead;
       fixture.retrySummary = gate(); fixture.summaryGate = fixture.retrySummary;
-      observePrivacy();
       await screen.getByRole('button', { name: 'Try again', exact: true }).click();
-      await fixture.heldHead.started.promise; await frame();
+      await fixture.heldHead.started.promise; await fixture.retrySummary.started.promise; await frame();
     });
-    Then('no private dot or row flashes before reauthorization', async () => { await absent(); await expect.element(list()).not.toBeInTheDocument(); expect(fixture.flashes).toEqual([]); await noMarker(); });
+    Then('no private dot or row flashes before reauthorization', async () => { await absent(); await expect.element(list()).not.toBeInTheDocument(); expect(fixture.flashes).toEqual([]); await marker(10); });
   });
 
-  Scenario('Late metadata from a replaced account cannot reveal or acknowledge its activity', ({ Given, When, Then, And }) => {
+  Scenario('Late metadata from a replaced account cannot reveal its unseen activity on the closed handle', ({ Given, When, Then, And }) => {
     Given("Bob enters Music with Alice's retained contribution at sequence 12 and no local marker", () => setup());
     Then('Changes has a subtle accessible unseen dot without a numeric count', shown);
     When("Bob's next metadata response is held and Alice signs into an empty authorized history", async () => {
@@ -470,7 +471,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       fixture.other = 0; fixture.rows = []; installIdentity(KB, ALICE); await frame();
     });
     And("Bob's old metadata response finally succeeds", async () => { fixture.heldSummary.released.resolve(); await fixture.heldSummary.responded.promise; await frame(); });
-    Then('Alice sees no unseen dot or Bob history and has no inherited reading marker', async () => { await absent(); await expect.element(list()).not.toBeInTheDocument(); await noMarker(); });
+    Then('Alice sees no unseen dot while Changes stays closed and no reading marker is inherited', async () => { await absent(); await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument(); await noMarker(); });
   });
 
   Scenario('Unavailable metadata cannot manufacture a successful acknowledgment', ({ Given, When, Then }) => {

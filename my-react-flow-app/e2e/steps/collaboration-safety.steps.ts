@@ -249,6 +249,7 @@ Given('the saved Music graph contains the complete original concept {string}', a
   expect(await collaborationGraph(alice)).toEqual(persistedGraphValues(saved));
   const checkpoint = saved.checkpoint;
   if (!checkpoint) throw new Error('The authoritative baseline has no applied checkpoint');
+  await expect.poll(() => alice.page.evaluate(() => window.yjsStartup?.persistence)).toBe('accepted');
   state.offlineBaseline = {
     kbSlug: alice.kbSlug, conceptUuid: String(concepts[0].concept_uuid), originalTitle: title,
     graph: persistedGraphValues(saved), checkpoint,
@@ -314,7 +315,16 @@ When(
     }
     await rename(alice, currentTitle, nextTitle);
     if (state.staleProbe && state.offlineBaseline) {
-      expect(await state.staleProbe.evaluate((probe) => probe.originalProvider.hasUnsyncedChanges)).toBe(true);
+      const probe = state.staleProbe;
+      // Graph commands retain unconfirmed content outside the SDK's raw-update counter.
+      await expect.poll(() => probe.evaluate((value) => ({
+        providerOwned: value.originalProvider === window.yjsProvider,
+        documentOwned: value.document === window.ydoc && value.originalProvider.document === value.document,
+        generationOwned: value.generation === window.yjsStartup?.roomGeneration,
+        persistence: window.yjsStartup?.persistence,
+      }))).toEqual({
+        providerOwned: true, documentOwned: true, generationOwned: true, persistence: 'unconfirmed',
+      });
       expect(await state.staleProbe.evaluate((probe, uuid) => (
         window.graphRecords.readGraphRecord(probe.document.getMap('entities').get(uuid))
       ), state.offlineBaseline.conceptUuid)).toMatchObject({

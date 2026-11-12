@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type ConsoleMessage, type Response } from '@playwright/test';
 import { After, Given, Then, When, test, type UserSession } from '../fixtures/test';
@@ -24,6 +25,7 @@ type RetainedEntry<Change> = {
   kb_id: string;
   category: string;
   command_kind: string;
+  status: string;
   targets: Array<{ object_id: string; object_kind: string; label: string }>;
   contributors: Array<{
     user_id: string; name: string; avatar: { initials: string; color: string };
@@ -68,6 +70,8 @@ type ChangesState = {
   receipt?: AcceptanceReceipt;
   movement?: Movement;
   liveResponse?: Promise<ObservedResponse>;
+  readerBaseline?: { revision: number; refreshNotBefore: number };
+  stopLiveObservation?: () => Promise<void>;
   typedbStopped: boolean;
   hocuspocusNeedsStart: boolean;
   journalVolume?: string;
@@ -85,8 +89,7 @@ type ChangesState = {
   bulkMovement?: Movement;
   wikiEntry?: Wiki;
   savedWikiMarkdown?: string;
-  wikiResponses?: Response[];
-  stopWikiResponses?: () => void;
+  originalWikiText?: string;
   wikiDiagnostics?: string[];
   stopWikiDiagnostics?: () => void;
 };
@@ -97,14 +100,28 @@ function stateFor(key: object): ChangesState {
   return state;
 }
 function requireChangesStack(): void {
-  const prefix = process.env.PORT_PREFIX?.trim();
-  if (!PROJECT || !prefix) throw new Error('Changes transport scenarios require an explicit isolated COMPOSE_PROJECT_NAME and PORT_PREFIX');
-  for (const [name, value, port] of [
-    ['BACKEND_URL', BACKEND_URL, `${prefix}8000`],
-    ['HOCUSPOCUS_CONTROL_URL', CONTROL_URL, `${prefix}1235`],
-    ['FRONTEND_URL', process.env.FRONTEND_URL || '', `${prefix}5173`],
-  ]) {
-    if (!value || new URL(value).port !== port) throw new Error(`${name} must explicitly target the configured isolated Changes stack`);
+  const contextValue = process.env.E2E_TEST_STACK_CONTEXT;
+  const runId = process.env.E2E_DOCKER_RUN_ID;
+  if (!PROJECT || !contextValue || !runId) throw new Error('Changes transport scenarios require the verified test-stack runner context');
+  const context: { projectName: string; backend: string; hocuspocusControl: string; frontend: string } = JSON.parse(contextValue);
+  if (PROJECT !== context.projectName) throw new Error('Changes container controls must target the runner-resolved Compose project');
+  const owner: { runId: string; pid: number } = JSON.parse(readFileSync(new URL('../../../.test-stack.lock/owner.json', import.meta.url), 'utf8'));
+  if (owner.runId !== runId || !Number.isInteger(owner.pid) || owner.pid <= 0) throw new Error('Changes container controls require the active test-stack owner');
+  process.kill(owner.pid, 0);
+  const config: { name: string; services: Record<string, { ports?: Array<{ target: number; published: string | number }> }> } = JSON.parse(execFileSync(
+    'docker', ['compose', '--project-name', PROJECT, 'config', '--format', 'json'],
+    { cwd: REPOSITORY_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  ));
+  if (config.name !== context.projectName) throw new Error('Changes Compose configuration no longer matches the runner-resolved project');
+  for (const [name, value, resolved, service, target] of [
+    ['BACKEND_URL', BACKEND_URL, context.backend, 'backend', 8000],
+    ['HOCUSPOCUS_CONTROL_URL', CONTROL_URL, context.hocuspocusControl, 'hocuspocus', 1235],
+    ['FRONTEND_URL', process.env.FRONTEND_URL || '', context.frontend, 'frontend', 5173],
+  ] as const) {
+    const url = new URL(value);
+    const port = config.services[service]?.ports?.find((port) => Number(port.target) === target)?.published;
+    if (value !== resolved || url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+      || !port || (url.port || '80') !== String(port)) throw new Error(`${name} must target the runner-resolved local Changes stack`);
   }
   if (!process.env.HOCUSPOCUS_SERVICE_TOKEN?.trim()) throw new Error('Changes transport scenarios require an explicit HOCUSPOCUS_SERVICE_TOKEN');
 }
@@ -179,13 +196,75 @@ function matchesConceptRename(entry: FeedEntry, state: ChangesState): entry is R
   return entry.category === 'rename' && entry.details.changes.some((change) => change.object_kind === 'concept'
     && change.object_id === state.before.concept_uuid && change.property === 'label');
 }
-function observeLiveRename(state: ChangesState, after: string, newerThan = 0): void {
+function isReaderFeed(state: ChangesState, response: Response): boolean {
+  return new URL(response.url()).pathname === `/knowledgebases/${state.bob.kbSlug}/changes` && response.status() === 200;
+}
+async function rememberReaderBaseline(state: ChangesState, response: Response): Promise<Feed> {
+  const feed: Feed = await response.json();
+  expect(feed.kb_id).toBe(state.bob.kbId);
+  await response.finished();
+  const timing = response.request().timing();
+  expect(timing.responseEnd).toBeGreaterThanOrEqual(0);
+  const completedAt = timing.startTime + timing.responseEnd;
+  // The reader schedules its fallback only after this response has completed.
+  // Keep the real deadline, including earlier status/expiry timers, rather than shortening the observation timeout.
+  let refreshNotBefore = completedAt + 30_000;
+  for (const entry of feed.items) {
+    refreshNotBefore = Math.min(refreshNotBefore, Math.max(completedAt + 1_000, Date.parse(entry.expires_at)));
+    if (entry.status === 'active' && (entry.category === 'movement' || entry.category === 'rename')) {
+      refreshNotBefore = Math.min(refreshNotBefore,
+        Math.max(completedAt + 1_000, Date.parse(entry.latest_content_at) + (entry.category === 'rename' ? 120_000 : 30_000)));
+    }
+  }
+  state.readerBaseline = { revision: feed.revision, refreshNotBefore };
+  return feed;
+}
+async function observeLiveFeed(state: ChangesState, matches: (feed: Feed) => boolean | Promise<boolean>): Promise<void> {
+  const baseline = state.readerBaseline;
+  if (!baseline) throw new Error('The reader must present a completed pre-edit feed before observing live transport');
+  const probe = await state.bob.page.evaluateHandle(({ kbId, slug }) => {
+    const provider = window.yjsProvider;
+    const generation = window.yjsStartup?.roomGeneration;
+    if (!provider || provider.configuration.name !== `kb-${slug}` || !generation) throw new Error('No current reader transport');
+    const signals: Array<{ revision: number; receivedAt: number }> = [];
+    const receive = ({ payload }: { payload: string }) => {
+      let message;
+      try { message = JSON.parse(payload); } catch { return; }
+      if (window.yjsProvider === provider && window.yjsStartup?.roomGeneration === generation
+        && message?.type === 'changes-invalidated' && message.kb_id === kbId && message.room_generation === generation
+        && Number.isSafeInteger(message.revision) && message.revision >= 0) {
+        signals.push({ revision: message.revision, receivedAt: performance.timeOrigin + performance.now() });
+      }
+    };
+    provider.on('stateless', receive);
+    return { signals, stop: () => provider.off('stateless', receive) };
+  }, { kbId: state.bob.kbId, slug: state.bob.kbSlug });
+  let stopped = false;
+  const stop = async () => {
+    if (stopped) return;
+    stopped = true;
+    state.stopLiveObservation = undefined;
+    await probe.evaluate((observation) => { observation.stop(); });
+    await probe.dispose();
+  };
+  state.stopLiveObservation = stop;
   state.liveResponse = state.bob.page.waitForResponse(async (response) => {
-    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
+    if (!isReaderFeed(state, response)) return false;
     const feed: Feed = await response.json();
-    return feed.kb_id === state.bob.kbId && feed.items.some((entry) => matchesConceptRename(entry, state)
-      && entry.revision > newerThan && entry.details.changes[0].after === after);
-  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+    if (feed.kb_id !== state.bob.kbId) return false;
+    const requestedAt = response.request().timing().startTime;
+    const signals = await probe.evaluate((observation) => observation.signals);
+    if (!await matches(feed)) return false;
+    return requestedAt < baseline.refreshNotBefore && signals.some((signal) => signal.receivedAt <= requestedAt
+      && signal.revision > baseline.revision && signal.revision <= feed.revision);
+  }, { timeout: 30_000 }).then(async (response) => {
+    await rememberReaderBaseline(state, response);
+    return response;
+  }).finally(stop).then((response) => ({ response }), (error: unknown) => ({ error }));
+}
+async function observeLiveRename(state: ChangesState, after: string, newerThan = 0): Promise<void> {
+  await observeLiveFeed(state, (feed) => feed.items.some((entry) => matchesConceptRename(entry, state)
+    && entry.revision > newerThan && entry.details.changes[0].after === after));
 }
 async function observedRename(state: ChangesState, after: string): Promise<Rename> {
   if (!state.liveResponse) throw new Error('No live rename response was armed before editing');
@@ -313,7 +392,7 @@ async function journalStatus(session: UserSession): Promise<AcceptanceReceipt & 
 After(async ({ scenarioKey, request }) => {
   const state = states.get(scenarioKey);
   if (!state) return;
-  state.stopWikiResponses?.();
+  await state.stopLiveObservation?.();
   state.stopWikiDiagnostics?.();
   if (state.hocuspocusNeedsStart) compose(['up', '-d', '--no-deps', 'hocuspocus']);
   if (state.typedbStopped) {
@@ -354,18 +433,16 @@ Given('Alice and Bob share the accepted Music seed graph for Changes', async ({ 
 
 Given('Bob opens latest Changes before Alice edits', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
+  const baseline = state.bob.page.waitForResponse((response) => isReaderFeed(state, response));
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  expect((await rememberReaderBaseline(state, await baseline)).items).toEqual([]);
   await expect(state.bob.page.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
   await expect(state.bob.page.getByText('No changes in the last 90 days.', { exact: true })).toBeVisible();
 });
 
 When('Alice completes a real concept drag and durably accepts it', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
-  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
-    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
-    const feed: Feed = await response.json();
-    return feed.kb_id === state.bob.kbId && feed.items.some((entry) => matchesTarget(entry, state));
-  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+  await observeLiveFeed(state, (feed) => feed.items.some((entry) => matchesTarget(entry, state)));
   await dragAndAccept(state);
 });
 
@@ -469,7 +546,7 @@ When('the journal retires the accepted change payload', async ({ scenarioKey }) 
 When('Alice saves the canvas concept title as {string}', async ({ scenarioKey }, label: string) => {
   const state = stateFor(scenarioKey);
   state.committedLabel = label;
-  observeLiveRename(state, label);
+  await observeLiveRename(state, label);
   const node = state.alice.graphPage.getNodeById(state.before.concept_uuid);
   await node.dblclick();
   const input = node.getByRole('textbox');
@@ -492,7 +569,7 @@ When('Alice leaves a live detail-title draft {string}', async ({ scenarioKey }, 
   const state = stateFor(scenarioKey);
   if (!state.rename || !state.committedLabel) throw new Error('The committed rename has not been observed');
   state.draftLabel = label;
-  observeLiveRename(state, label, state.rename.revision);
+  await observeLiveRename(state, label, state.rename.revision);
   await state.alice.graphPage.getNodeById(state.before.concept_uuid).click();
   const title = state.alice.page.getByTestId('detail-panel').getByRole('button', { name: state.committedLabel, exact: true });
   await expect(title).toHaveText(state.committedLabel);
@@ -516,7 +593,7 @@ Then('Bob sees the provisional concept rename without reopening Changes', async 
 When('Alice cancels the detail-title draft with Escape', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   if (!state.committedLabel || !state.provisionalRename) throw new Error('No observed provisional input');
-  observeLiveRename(state, state.committedLabel, state.provisionalRename.revision);
+  await observeLiveRename(state, state.committedLabel, state.provisionalRename.revision);
   const input = state.alice.page.getByLabel('Edit concept title', { exact: true });
   await input.press('Escape');
   await expect(input).not.toBeVisible();
@@ -546,12 +623,8 @@ Then('the same committed concept rename and unchanged wiki survive reload', asyn
 function lifecycleEntries(feed: Feed, category: Lifecycle['category']): Lifecycle[] {
   return feed.items.filter((entry): entry is Lifecycle => entry.category === category);
 }
-function observeLiveLifecycle(state: ChangesState, category: Lifecycle['category']): void {
-  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
-    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
-    const feed: Feed = await response.json();
-    return feed.kb_id === state.bob.kbId && lifecycleEntries(feed, category).length === 1;
-  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+async function observeLiveLifecycle(state: ChangesState, category: Lifecycle['category']): Promise<void> {
+  await observeLiveFeed(state, (feed) => lifecycleEntries(feed, category).length === 1);
 }
 async function observedLifecycle(state: ChangesState, category: Lifecycle['category']): Promise<Lifecycle> {
   if (!state.liveResponse) throw new Error('No live lifecycle response was armed before the action');
@@ -600,7 +673,7 @@ When('Alice creates a concept and arrow together from the original concept handl
     concepts: [...(window.ydoc?.getMap('entities').keys() ?? [])].filter((id) => !before.concepts.includes(id)),
     arrows: [...(window.ydoc?.getMap('edges').keys() ?? [])].filter((id) => !before.arrows.includes(id)),
   }), previous);
-  observeLiveLifecycle(state, 'creation');
+  await observeLiveLifecycle(state, 'creation');
   await state.alice.graphPage.dragHandleToEmpty(state.alice.graphPage.getNodeById(state.before.concept_uuid), 'right');
   await expect.poll(async () => { const ids = await newIds(); return { concepts: ids.concepts.length, arrows: ids.arrows.length }; }).toEqual({ concepts: 1, arrows: 1 });
   const ids = await newIds();
@@ -660,7 +733,7 @@ When('Alice confirms deletion of the original concept and its connected content'
   if (!state.graphAfterCreation || !state.createdArrow) throw new Error('No checkpointed compound creation');
   const parent = state.graphAfterCreation.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
   expect(parent?.wiki_content).toContain(state.before.label);
-  observeLiveLifecycle(state, 'deletion');
+  await observeLiveLifecycle(state, 'deletion');
   await state.alice.graphPage.clickNodeByLabel(state.before.label);
   await expect(state.alice.graphPage.getNodeById(state.before.concept_uuid)).toHaveClass(/selected/);
   await state.alice.graphPage.waitForViewportStable();
@@ -728,12 +801,8 @@ Then('the same creation and deletion identities and surviving graph remain reada
 function savedPropertyEntries(feed: Feed, category: SavedProperty['category']): SavedProperty[] {
   return feed.items.filter((entry): entry is SavedProperty => entry.category === category);
 }
-function observeSavedProperty(state: ChangesState, category: SavedProperty['category']): void {
-  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
-    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
-    const feed: Feed = await response.json();
-    return feed.kb_id === state.bob.kbId && savedPropertyEntries(feed, category).length === 1;
-  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+async function observeSavedProperty(state: ChangesState, category: SavedProperty['category']): Promise<void> {
+  await observeLiveFeed(state, (feed) => savedPropertyEntries(feed, category).length === 1);
 }
 async function observedSavedProperty(state: ChangesState, category: SavedProperty['category']): Promise<SavedProperty> {
   if (!state.liveResponse) throw new Error('No saved property response was armed before editing');
@@ -781,18 +850,36 @@ When('Alice increments the original musician birth year through its property inp
   await state.alice.graphPage.clickNodeByLabel(state.before.label);
   const input = state.alice.page.getByLabel(/^Birth Year:/);
   await expect(input).toHaveValue(String(previous));
-  observeSavedProperty(state, 'property');
+  await observeSavedProperty(state, 'property');
   await input.press('ArrowUp');
   await expect(input).toHaveValue(String(state.correctedBirthYear));
   state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
 });
 Then('Bob sees the actual saved birth-year correction live', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
+  if (!state.receipt || state.correctedBirthYear === undefined) throw new Error('No accepted numeric correction');
   const entry = await observedSavedProperty(state, 'property');
   expect(entry.details.changes).toEqual([{
     object_id: state.before.concept_uuid, object_kind: 'concept', label: state.before.label, property: 'birth_year',
     before: state.correctedBirthYear! - 1, after: state.correctedBirthYear,
   }]);
+  const receipt = state.receipt;
+  await expect.poll(async () => {
+    const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+    expect(saved.status).toBe(200);
+    expect(saved.json.checkpoint).toMatchObject({ kb_id: receipt.kb_id, data_epoch: receipt.data_epoch });
+    if (saved.json.checkpoint!.applied_sequence < receipt.accepted_sequence) return null;
+    return saved.json.concepts.find((record) => record.concept_uuid === state.before.concept_uuid)?.birth_year;
+  }, { timeout: 30_000 }).toBe(state.correctedBirthYear);
+  await expect.poll(async () => (await getYjsEntity(state.bob.page, state.before.concept_uuid))?.birth_year).toBe(state.correctedBirthYear);
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
+  await state.bob.graphPage.clickNodeByLabel(state.before.label);
+  await expect(state.bob.page.getByLabel(/^Birth Year:/)).toHaveValue(String(state.correctedBirthYear));
+  const reopened = state.bob.page.waitForResponse((response) => isReaderFeed(state, response));
+  await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+  await rememberReaderBaseline(state, await reopened);
+  await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeVisible();
 });
 When('Alice flips an existing arrow through its real direction command', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
@@ -802,7 +889,7 @@ When('Alice flips an existing arrow through its real direction command', async (
   await state.alice.page.getByRole('button', { name: 'Close panel', exact: true }).click();
   await state.alice.page.getByRole('button', { name: 'Fit Map', exact: true }).click();
   await state.alice.graphPage.waitForViewportStable();
-  observeSavedProperty(state, 'direction');
+  await observeSavedProperty(state, 'direction');
   await state.alice.graphPage.contextClickEdgeById(String(state.directionArrow.arrow_uuid));
   await state.alice.page.getByRole('button', { name: 'Flip Direction', exact: true }).click();
   state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
@@ -821,7 +908,7 @@ Then('Bob sees the saved direction without changed endpoints or labels', async (
 });
 When('Alice changes the original musician to a band through the type selector', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
-  observeSavedProperty(state, 'type-change');
+  await observeSavedProperty(state, 'type-change');
   await state.alice.graphPage.getNodeById(state.before.concept_uuid).click({ button: 'right' });
   await state.alice.page.getByRole('button', { name: 'Change Type', exact: true }).click();
   await expect(state.alice.page.getByTestId('type-selector-menu')).toBeVisible();
@@ -985,11 +1072,7 @@ When('Alice completes a real two-concept selected drag and durably accepts it', 
     await state.alice.graphPage.getNodeById(before.concept_uuid).getByTestId('node-drag-handle').click({ modifiers: ['Shift'] });
   }
   await expect(state.alice.page.locator('.react-flow__node.selected')).toHaveCount(2);
-  state.liveResponse = state.bob.page.waitForResponse(async (response) => {
-    if (new URL(response.url()).pathname !== `/knowledgebases/${state.bob.kbSlug}/changes` || response.status() !== 200) return false;
-    const feed: Feed = await response.json();
-    return feed.kb_id === state.bob.kbId && feed.items.some((entry) => entry.category === 'movement' && entry.targets.length === 2);
-  }, { timeout: 30_000 }).then((response) => ({ response }), (error: unknown) => ({ error }));
+  await observeLiveFeed(state, (feed) => feed.items.some((entry) => entry.category === 'movement' && entry.targets.length === 2));
   await state.alice.graphPage.dragNode(state.alice.graphPage.getNodeById(state.before.concept_uuid), 65, 40);
   await expect.poll(async () => Promise.all(state.selectedBefore!.map(async (before) => {
     const concept = await getYjsEntity(state.alice.page, before.concept_uuid);
@@ -1043,6 +1126,21 @@ async function openChangesWiki(state: ChangesState, session: UserSession): Promi
   await expect(panel).toHaveAttribute('data-node-id', state.before.concept_uuid);
   await expect(panel.locator('[contenteditable="true"]').first()).toBeEditable();
   await expect(panel.getByText('Loading wiki text…', { exact: true })).toHaveCount(0);
+}
+
+async function assertRecoveredWikiEditor(state: ChangesState, reopenChanges = false): Promise<void> {
+  if (!state.originalWikiText?.trim()) throw new Error('The original browser wiki text was not recorded');
+  if (reopenChanges) {
+    await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
+    await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
+  }
+  await openChangesWiki(state, state.bob);
+  const editor = state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+  await expect(editor).toContainText(state.originalWikiText);
+  await expect(editor).toContainText(BOB_WIKI_NOTE);
+  await expect(editor).toContainText(ALICE_WIKI_NOTE);
+  await expect(editor).toContainText(RECOVERY_WIKI_NOTE);
+  if (reopenChanges) await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
 }
 
 async function appendChangesWikiNote(session: UserSession, note: string): Promise<void> {
@@ -1144,34 +1242,56 @@ When('Alice and Bob contribute through their real wiki editors', async ({ scenar
   state.stopWikiDiagnostics = () => stopDiagnostics.forEach((stop) => stop());
   await openChangesWiki(state, state.alice);
   await openChangesWiki(state, state.bob);
+  const editor = state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+  await expect(editor).toContainText(state.before.label);
+  state.originalWikiText = await editor.innerText();
   await appendChangesWikiNote(state.bob, BOB_WIKI_NOTE);
   await acceptKnowledgebaseDocument(state.bob.page, state.bob.kbSlug);
   await flushKnowledgebaseDocument(state.bob.page, CONTROL_URL, state.bob.kbSlug, resolveHocuspocusServiceToken());
   await expect(state.alice.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first()).toContainText(BOB_WIKI_NOTE);
   assertChangesWikiEditorsHealthy(state, 'after the first contributor writes');
+  const initialResponse = state.bob.page.waitForResponse((response) => isReaderFeed(state, response));
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
-  state.wikiResponses = [];
-  const observe = (response: Response) => {
-    if (response.status() === 200 && new URL(response.url()).pathname === `/knowledgebases/${state.bob.kbSlug}/changes`) {
-      state.wikiResponses!.push(response);
-    }
-  };
-  state.bob.page.on('response', observe);
-  state.stopWikiResponses = () => state.bob.page.off('response', observe);
+  const baseline = await rememberReaderBaseline(state, await initialResponse);
+  expect(baseline.items).toHaveLength(1);
+  const [bobOnly] = baseline.items;
+  expect(bobOnly.category).toBe('wiki');
+  expect(bobOnly.contributors).toHaveLength(1);
+  expect(bobOnly.contributors[0]).toMatchObject({ user_id: state.readerId, name: state.readerName });
+  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('button', { name: bobOnly.summary, exact: true })).toBeVisible();
+  await expect(row.getByText(state.readerName, { exact: true })).toBeVisible();
+  await expect(row.getByText(state.actorName, { exact: true })).toHaveCount(0);
+  const completedWriting = Promise.withResolvers<Wiki>();
+  await observeLiveFeed(state, async (feed) => {
+    const saved = await completedWriting.promise;
+    return feed.items.some((entry) => entry.category === 'wiki' && entry.group_id === bobOnly.group_id
+      && entry.revision > bobOnly.revision && entry.revision >= saved.revision
+      && entry.contributors.some((contributor) => contributor.user_id === state.actorId)
+      && entry.contributors.some((contributor) => contributor.user_id === state.readerId));
+  });
   await appendChangesWikiNote(state.alice, ALICE_WIKI_NOTE);
   await expect(state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first()).toContainText(ALICE_WIKI_NOTE);
   state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
   await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());
+  completedWriting.resolve(await currentSharedWiki(state));
   assertChangesWikiEditorsHealthy(state, 'after both contributors write');
 });
 
 Then('Bob sees one shared wiki entry live with both actual contributors and saved writing', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   const entry = await currentSharedWiki(state);
-  await expect.poll(async () => {
-    const feeds: Feed[] = await Promise.all((state.wikiResponses ?? []).map((response) => response.json()));
-    return feeds.some((feed) => feed.items.some((item) => item.group_id === entry.group_id && item.revision >= entry.revision));
-  }, { timeout: 30_000 }).toBe(true);
+  if (!state.liveResponse) throw new Error('The shared wiki transport was not armed before Alice wrote');
+  const observed = await state.liveResponse;
+  if ('error' in observed) throw observed.error;
+  const feed: Feed = await observed.response.json();
+  expect(feed.items).toHaveLength(1);
+  const [liveEntry] = feed.items;
+  if (liveEntry.category !== 'wiki') throw new Error('The live shared wiki activity is missing');
+  expectSharedWiki(liveEntry, state);
+  expect(liveEntry.group_id).toBe(entry.group_id);
+  expect(liveEntry.revision).toBeGreaterThanOrEqual(entry.revision);
   state.wikiEntry = entry;
   await assertSharedWikiDrawer(state, entry);
   state.savedWikiMarkdown = await assertSharedWikiGraph(state);
@@ -1196,6 +1316,7 @@ Then('the shared wiki entry and all accepted writing recover without duplicate a
   expect(entry.group_id).toBe(state.wikiEntry.group_id);
   expect(entry.content_sequence).toBeGreaterThan(state.wikiEntry.content_sequence);
   state.savedWikiMarkdown = await assertSharedWikiGraph(state, true);
+  await assertRecoveredWikiEditor(state);
   state.wikiEntry = entry;
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
   await assertSharedWikiDrawer(state, entry);
@@ -1208,6 +1329,7 @@ Then('the same shared wiki activity and complete writing survive reload and reti
   const entry = await currentSharedWiki(state);
   expect(retainedContent(entry)).toEqual(retainedContent(state.wikiEntry));
   expect(await assertSharedWikiGraph(state, true)).toBe(state.savedWikiMarkdown);
+  await assertRecoveredWikiEditor(state, true);
   await assertSharedWikiDrawer(state, entry);
   assertChangesWikiEditorsHealthy(state, 'after reload and retirement');
 });

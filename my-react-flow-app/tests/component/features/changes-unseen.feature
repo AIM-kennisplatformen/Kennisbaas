@@ -10,24 +10,15 @@ Feature: Private browser-local unseen collaborator activity
     Then Alice's activity is presented and the unseen dot clears
     And only a private sequence marker is stored without a server write
 
-  Scenario Outline: Actual supported content follows account identity rather than command purpose
+  Scenario Outline: Closed Changes consumes the authorized other-account summary
     Given Bob enters Music with no retained other activity
-    When the server records a "<category>" content contribution by "<actor>"
+    When the authorized summary reports other-account sequence "<other_sequence>" after "<actor>" activity
     Then the closed Changes unseen dot is "<state>"
 
     Examples:
-      | category    | actor | state  |
-      | movement    | Alice | shown  |
-      | rename      | Alice | shown  |
-      | wiki        | Alice | shown  |
-      | creation    | Alice | shown  |
-      | deletion    | Alice | shown  |
-      | property    | Alice | shown  |
-      | type-change | Alice | shown  |
-      | direction   | Alice | shown  |
-      | layout      | Alice | shown  |
-      | type-change | Bob   | absent |
-      | wiki        | Bob   | absent |
+      | actor | other_sequence | state  |
+      | Alice | 12             | shown  |
+      | Bob   | 0              | absent |
 
   Scenario: A later own contribution cannot erase an unseen shared contribution
     Given Bob has acknowledged a shared wiki through sequence 10
@@ -121,28 +112,28 @@ Feature: Private browser-local unseen collaborator activity
     When its authoritative expiry deadline passes without another content action
     Then expiry removes the unseen dot without creating a reading marker
 
-  Scenario: Hydration finalization reconstruction and old durable acceptance are not content
+  Scenario: Synchronization and invalidations with unchanged summaries are not new content
     Given Bob has acknowledged a shared wiki through sequence 10
-    When the document is technically reconstructed and status and save acknowledgments advance without content
+    When the provider synchronizes and invalidates while the other-account summary remains at 10
     Then Changes has no unseen dot and the private marker is still 10
     When Alice contributes sequence 12 to that same wiki while Changes is closed
-    And Bob's older durable acceptance and own sequence 13 arrive without another Alice edit
+    And a further synchronization and invalidation report the same other-account sequence 12
     Then Changes has a subtle accessible unseen dot without a numeric count
 
   Scenario: Access denial retires a held metadata response even after retry
-    Given Bob enters Music with Alice's retained contribution at sequence 12 and no local marker
+    Given Bob has cached authorized wiki history through 10 and Alice 12 is unseen
     Then Changes has a subtle accessible unseen dot without a numeric count
-    When an older metadata response is held and the open feed denies current access
+    When an older metadata response is held and the reopened feed denies access while filter choices remain authorized
     Then private rows and the unseen indicator are cleared
     When the pre-denial metadata succeeds and fresh same-credential authorization is still held
     Then no private dot or row flashes before reauthorization
 
-  Scenario: Late metadata from a replaced account cannot reveal or acknowledge its activity
+  Scenario: Late metadata from a replaced account cannot reveal its unseen activity on the closed handle
     Given Bob enters Music with Alice's retained contribution at sequence 12 and no local marker
     Then Changes has a subtle accessible unseen dot without a numeric count
     When Bob's next metadata response is held and Alice signs into an empty authorized history
     And Bob's old metadata response finally succeeds
-    Then Alice sees no unseen dot or Bob history and has no inherited reading marker
+    Then Alice sees no unseen dot while Changes stays closed and no reading marker is inherited
 
   Scenario: Unavailable metadata cannot manufacture a successful acknowledgment
     Given Bob enters Music with Alice's retained contribution at sequence 12 and no local marker

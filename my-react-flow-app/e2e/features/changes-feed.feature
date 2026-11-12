@@ -1,5 +1,8 @@
 @changes-feed @multi-user @serial
 Feature: Retained graph change transport
+  An already open reader receives collaboration invalidations and their history updates before periodic refresh.
+  A saved correction reaches the stored graph and Bob's current property input before a type change removes it.
+  Recovered wiki writing is also reconstructed in Bob's browser after replacement and reload.
 
   Scenario: Live movement history
     Given Alice and Bob share the accepted Music seed graph for Changes
