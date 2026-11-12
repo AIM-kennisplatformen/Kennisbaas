@@ -56,7 +56,7 @@ async function setup(options = {}) {
   const instance = runtime.server.hocuspocus;
   const document = instance.documents.get('kb-music');
   const context = await runtime.server.configuration.onAuthenticate({ token: 'kb-token', documentName: 'kb-music',
-    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT),
+    connectionConfig: {}, requestParameters: new URLSearchParams({ roomGeneration: generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT),
       ...(options.activityCaptureFormat ? { activityCaptureFormat: options.activityCaptureFormat } : {}) }), socketId: 'socket' });
   const connection = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), document, 'socket', context);
   const replies = [];
@@ -200,7 +200,7 @@ test('authenticated interleaved actions retain exact before values before one co
   const instance = state.runtime.server.hocuspocus;
   const bobContext = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'bob-socket',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'bob-socket', bobContext);
   connections.push(bob);
@@ -318,7 +318,7 @@ async function remoteWikiCaptureFixture(t, wikiContent = '') {
   const instance = state.runtime.server.hocuspocus;
   const context = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'wiki-bob',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'wiki-bob', context);
   await state.runtime.server.configuration.connected({ context, documentName: 'kb-music', instance, socketId: 'wiki-bob', connection: bob });
@@ -740,7 +740,7 @@ async function capturedDescriptorFollowup(t, mutateAlice, targetIds) {
 
   const context = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'descriptor-bob',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'descriptor-bob', context);
   state.connections.push(bob);
@@ -1045,7 +1045,7 @@ test('authenticated label input cancellation freezes restoration and closure ato
 
     const context = await state.runtime.server.configuration.onAuthenticate({
       token: 'kb-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'label-cancel-renewal',
-      requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+      requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
     });
     const replacement = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), state.document, 'label-cancel-renewal', context);
     state.connections.push(replacement);
@@ -1367,7 +1367,7 @@ test('label input expiry uses its own latest edit and later restoration is fresh
   t.mock.timers.setTime(Date.parse('2027-02-07T11:59:59.999Z'));
   const context = await state.runtime.server.configuration.onAuthenticate({
     token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'expiry-bob',
-    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '2',
+    requestParameters: new URLSearchParams({ roomGeneration: state.generation, graphRecordFormat: '3',
       activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
   });
   const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'),

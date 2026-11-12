@@ -122,7 +122,7 @@ async function readyProbe() {
 beforeEach(() => {
   transport.instances.length = 0;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
+    room_generation: 'shared-generation', loadState: 'existing', graph_record_format: 3, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
   })));
 });
 
@@ -176,7 +176,7 @@ test('nested graph edits invalidate acceptance while derived metadata and supers
   expect(first.requests.length).toBe(afterReplacement);
 });
 
-test.each([undefined, 1, '2'])('startup format %s blocks editing before constructing a provider', async (format) => {
+test.each([undefined, 1, 2, '3'])('startup format %s blocks editing before constructing a provider', async (format) => {
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
     room_generation: 'shared-generation', loadState: 'existing', graph_record_format: format, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
   })));
@@ -192,7 +192,7 @@ test.each([undefined, 1, '2'])('startup format %s blocks editing before construc
 test('matching startup format is bound to the provider connection', async () => {
   const { captures, first } = await readyProbe();
   const parameters = new URL(first.options.url).searchParams;
-  expect(parameters.get('graphRecordFormat')).toBe('2');
+  expect(parameters.get('graphRecordFormat')).toBe('3');
   expect(parameters.get('roomGeneration')).toBe('shared-generation');
   expect(captures.at(-1).isSynced).toBe(true);
 });
@@ -394,7 +394,7 @@ test.each(['STALE_DOCUMENT', 'ROOM_GENERATION_CHANGED', 'GRAPH_DATA_UNAVAILABLE'
   const { captures, first } = await readyProbe();
   const outgoing = captures.at(-1).ydoc;
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'replacement-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
+    room_generation: 'replacement-generation', loadState: 'existing', graph_record_format: 3, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
   })));
   await act(async () => first.options.onClose({ event: { reason } }));
   await expect.poll(() => transport.instances.length).toBe(2);
@@ -540,7 +540,7 @@ test('a changed generation replaces the document and cannot reuse its accepted c
   const outgoing = captures.at(-1).ydoc;
   writeWiki(outgoing, 'Unconfirmed old-generation edit');
   mswWorker.use(http.get('*/startup-status/:room', () => HttpResponse.json({
-    room_generation: 'new-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
+    room_generation: 'new-generation', loadState: 'existing', graph_record_format: 3, activity_capture_format: ACTIVITY_CAPTURE_FORMAT,
   })));
 
   await act(async () => {

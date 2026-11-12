@@ -9,7 +9,6 @@ const edgeRecord = (id, source, target) => createEdgeRecord({ arrow_uuid: id, ty
 
 function fixture() {
   const doc = new Y.Doc();
-  doc.getArray('entityIds').push(['a', 'b']);
   doc.getMap('entities').set('a', entityRecord('a', 0, 0));
   doc.getMap('entities').set('b', entityRecord('b', 100, 100));
   doc.getMap('edges').set('ab', edgeRecord('ab', 'a', 'b'));
@@ -37,10 +36,7 @@ describe('initial layout authority', () => {
   it.each([
     ['coordinates', (doc) => setGraphPosition(doc.getMap('entities').get('a'), { x: 90, y: 90 }), 'coordinates-changed'],
     ['entity removal', (doc) => doc.getMap('entities').delete('a'), 'topology-changed'],
-    ['entity addition', (doc) => doc.transact(() => {
-      doc.getMap('entities').set('c', entityRecord('c', 200, 200));
-      doc.getArray('entityIds').push(['c']);
-    }), 'topology-changed'],
+    ['entity addition', (doc) => doc.getMap('entities').set('c', entityRecord('c', 200, 200)), 'topology-changed'],
     ['edge removal', (doc) => doc.getMap('edges').delete('ab'), 'topology-changed'],
     ['edge addition', (doc) => doc.getMap('edges').set('ba', edgeRecord('ba', 'b', 'a')), 'topology-changed'],
     ['edge endpoint', (doc) => setGraphField(doc.getMap('edges').get('ab'), 'target_concept_uuid', 'a', schema), 'topology-changed'],

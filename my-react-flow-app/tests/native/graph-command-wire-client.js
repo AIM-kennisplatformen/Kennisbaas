@@ -44,7 +44,6 @@ peer.transact(() => {
     concept_uuid: secondId, type_name: 'musician', label: 'Nina Simone', description: 'Pianist.',
     birth_year: 1933, position_x: 100, position_y: 134,
   }, schema));
-  peer.getArray('entityIds').push([firstId, secondId]);
 });
 
 function base64(bytes) {

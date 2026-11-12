@@ -77,12 +77,9 @@ async function getAllYjsEntities(page: Page): Promise<Record<string, unknown>[]>
     const ydoc = window.ydoc;
     if (!ydoc) return [];
     const entitiesMap = ydoc.getMap('entities');
-    const entityIds = ydoc.getArray('entityIds').toArray();
     const result: Record<string, unknown>[] = [];
-    for (const id of entityIds) {
+    for (const [id, value] of entitiesMap.entries()) {
       const key = String(id);
-      const value = entitiesMap.get(key);
-      if (!value) continue;
       const plain = window.graphRecords.readGraphRecord(value);
       result.push({ ...(plain as Record<string, unknown>), concept_uuid: key });
     }
@@ -110,9 +107,8 @@ async function getFirstEntityUuid(page: Page): Promise<string> {
     // @ts-expect-error - window.ydoc is exposed by the app
     const ydoc = window.ydoc;
     if (!ydoc) return null;
-    const entityIds = ydoc.getArray('entityIds').toArray();
-    if (entityIds.length === 0) return null;
-    return String(entityIds[0]);
+    const first = ydoc.getMap('entities').keys().next();
+    return first.done ? null : String(first.value);
   });
   if (!uuid) throw new Error('No entities found in Y.js document');
   return uuid;
@@ -406,7 +402,7 @@ Then(
       // @ts-expect-error - window.ydoc is exposed by the app
       if (!window.ydoc) return 0;
       // @ts-expect-error - accessing Y.js API
-      return window.ydoc.getArray('entityIds').length;
+      return window.ydoc.getMap('entities').size;
     });
     expect(count).toBeGreaterThanOrEqual(minCount);
   },

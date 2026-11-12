@@ -2,17 +2,17 @@ Feature: Matching Changes capture before collaborative editing
   A version mismatch pauses editing without pretending local work was saved or retrying an incompatible protocol.
 
   Scenario: Missing Changes capture support blocks startup
-    Given the collaboration service advertises graph format 2 without Changes capture support
+    Given the collaboration service advertises graph format 3 without Changes capture support
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
   Scenario: A different Changes capture format blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 7
+    Given the collaboration service advertises graph format 3 and Changes capture format 7
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
   Scenario: Legacy action-only Changes capture blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 1
+    Given the collaboration service advertises graph format 3 and Changes capture format 1
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
@@ -22,8 +22,8 @@ Feature: Matching Changes capture before collaborative editing
     And no connection or retry loop can bypass that version block
 
   Scenario: Matching Changes capture permits normal ready editing
-    Given graph format 2 and Changes capture format 6 open the shared graph
-    Then the ready connection sends activity capture format 6 independently of graph format 2
+    Given graph format 3 and Changes capture format 6 open the shared graph
+    Then the ready connection sends activity capture format 6 independently of graph format 3
     And a real guarded concept label edit updates the shared document
 
   Scenario: Capture authentication denial permanently pauses an open editor
@@ -46,21 +46,21 @@ Feature: Matching Changes capture before collaborative editing
     And no connection or retry loop can bypass that version block
 
   Scenario: Legacy label-only Changes capture blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 2
+    Given the collaboration service advertises graph format 3 and Changes capture format 2
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
   Scenario: Legacy lifecycle-only Changes capture blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 3
+    Given the collaboration service advertises graph format 3 and Changes capture format 3
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
   Scenario: Legacy property-only Changes capture blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 4
+    Given the collaboration service advertises graph format 3 and Changes capture format 4
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block
 
   Scenario: Legacy layout-only Changes capture blocks startup
-    Given the collaboration service advertises graph format 2 and Changes capture format 5
+    Given the collaboration service advertises graph format 3 and Changes capture format 5
     Then editing is paused for a matching-version update without a retry control
     And no connection or retry loop can bypass that version block

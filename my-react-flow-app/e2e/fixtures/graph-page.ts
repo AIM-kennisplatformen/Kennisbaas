@@ -118,10 +118,8 @@ export class GraphPage {
         const startup = window.yjsStartup ?? null;
         // @ts-expect-error - Y.Doc is intentionally exposed for E2E diagnostics.
         const ydoc = window.ydoc ?? null;
-        let entityIdsCount = 0;
         let entitiesMapSize = 0;
         if (ydoc) {
-          entityIdsCount = ydoc.getArray('entityIds').length;
           entitiesMapSize = ydoc.getMap('entities').size;
         }
         return {
@@ -153,7 +151,6 @@ export class GraphPage {
           },
           document: {
             present: ydoc !== null,
-            entityIdsCount,
             entitiesMapSize,
           },
         };

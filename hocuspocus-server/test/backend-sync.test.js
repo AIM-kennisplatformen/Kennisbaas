@@ -65,7 +65,7 @@ test('room load uses recovered semantic values and deduplicates matching graph a
   ], arrows: [] }, { logError: (message) => errors.push(message) });
   const document = new Y.Doc();
   await extension.onLoadDocument({ document, documentName: 'kb-music' });
-  assert.deepEqual(document.getArray('entityIds').toArray(), ['one']);
+  assert.deepEqual([...document.getMap('entities').keys()], ['one']);
   assert.equal(readGraphRecord(document.getMap('entities').get('one')).label, 'Accepted');
   assert.equal(yDocToMarkdown(document, 'wiki-root-one'), '# Accepted wiki');
   assert.equal(errors.length, 1);
@@ -135,7 +135,7 @@ test('population indexes each UUID once and normalizes rendering fields', () => 
   document.__graphSchema = graphSchema;
   const result = populateYDocFromGraph(document, [{ concept_uuid: 'one', type_name: 'person', label: 'First' }, { concept_uuid: 'one', type_name: 'person', label: 'Duplicate' }], [{ arrow_uuid: 'edge', type_name: 'generic_arrow', source_concept_uuid: 'one', target_concept_uuid: 'one' }]);
   assert.deepEqual(result, { duplicateConcepts: 1 });
-  assert.deepEqual(document.getArray('entityIds').toArray(), ['one']);
+  assert.deepEqual([...document.getMap('entities').keys()], ['one']);
   assert.equal(document.getMap('entities').get('one').get('is_unplaced'), false);
   assert.equal(document.getMap('edges').get('edge').get('flipped_direction'), false);
   document.destroy();

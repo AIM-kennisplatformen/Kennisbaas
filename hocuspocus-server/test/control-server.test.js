@@ -50,7 +50,7 @@ test('startup requires KB-entry authentication and preserves room generation rea
   assert.equal(response.status, 200);
   const startup = await response.json();
   assert.equal(startup.room_generation, 'A'.repeat(32));
-  assert.equal(startup.graph_record_format, 2);
+  assert.equal(startup.graph_record_format, 3);
 });
 
 test('startup returns HTTP503 for authentication service unavailability without opening the room', async (t) => {

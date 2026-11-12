@@ -4,8 +4,8 @@ import { afterEach, expect, test } from 'vitest';
 import { render } from 'vitest-browser-react';
 import * as Y from 'yjs';
 import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
-import { allEntitiesAtom, entityAtomFamily, edgesDataAtom } from '@/store/knowledgeGraphAtoms';
-import { createEntityRecord, createEdgeRecord, readGraphRecord } from '@/yjs/graphRecords';
+import { allEntitiesAtom, entityAtomFamily, entityIdsAtom, edgesDataAtom } from '@/store/knowledgeGraphAtoms';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphPosition } from '@/yjs/graphRecords';
 import schema from '../fixtures/musicSchema.json';
 import { act as reactAct } from './react-act';
 
@@ -19,7 +19,6 @@ function createDocument(label) {
   document.getMap('entities').set('shared-id', createEntityRecord({
     concept_uuid: 'shared-id', type_name: 'musician', label, birth_year: 1926,
   }, schema));
-  document.getArray('entityIds').push(['shared-id']);
   documents.push(document);
   return document;
 }
@@ -56,10 +55,7 @@ test('hydration and remote edits stay in the mounted graph store even when anoth
   await reactAct(() => firstDocument.getMap('entities').get('shared-id').set('label', 'First graph renamed'));
   await expect.element(screen.getByTestId('first-graph')).toHaveTextContent('First graph renamed');
   await expect.element(screen.getByTestId('second-graph')).toHaveTextContent('Second graph');
-  await reactAct(() => firstDocument.transact(() => {
-    firstDocument.getMap('entities').delete('shared-id');
-    firstDocument.getArray('entityIds').delete(0, 1);
-  }));
+  await reactAct(() => firstDocument.getMap('entities').delete('shared-id'));
   await expect.element(screen.getByTestId('first-graph')).toBeEmptyDOMElement();
   await expect.element(screen.getByTestId('second-graph')).toHaveTextContent('Second graph');
 });
@@ -67,7 +63,6 @@ test('hydration and remote edits stay in the mounted graph store even when anoth
 test('nested entity and edge edits refresh rendered values without invalidating unrelated snapshots', async () => {
   const document = createDocument('Touched');
   document.getMap('entities').set('stable', createEntityRecord({ concept_uuid: 'stable', label: 'Stable' }, schema));
-  document.getArray('entityIds').push(['stable']);
   document.getMap('edges').set('edge', createEdgeRecord({
     arrow_uuid: 'edge', type_name: 'generic_arrow', source_concept_uuid: 'shared-id', target_concept_uuid: 'stable',
     label_forward: 'before',
@@ -90,6 +85,41 @@ test('nested entity and edge edits refresh rendered values without invalidating 
   expect(store.get(edgesDataAtom)[0]).not.toBe(edgeBefore);
   expect(entityBefore.birth_year).toBe(1926);
   expect(edgeBefore.label_forward).toBe('before');
+});
+
+test('entity ID index keeps its reference through field edits and changes only on membership', async () => {
+  const document = createDocument('Indexed');
+  document.getMap('entities').set('stable', createEntityRecord({ concept_uuid: 'stable', label: 'Stable' }, schema));
+  const entities = document.getMap('entities');
+  const store = createStore();
+  const screen = await render(<Workspace document={document} store={store} name="graph" />);
+  await expect.element(screen.getByTestId('shared-id')).toHaveTextContent('1926');
+  const index = store.get(entityIdsAtom);
+  expect(index).toEqual(['shared-id', 'stable']);
+  const unrelated = store.get(entityAtomFamily('stable'));
+  let notifications = 0;
+  const unsubscribe = store.sub(entityIdsAtom, () => { notifications += 1; });
+  try {
+    await reactAct(() => entities.get('shared-id').set('label', 'Renamed'));
+    await reactAct(() => setGraphPosition(entities.get('shared-id'), { x: 30, y: 40 }));
+    await reactAct(() => entities.get('shared-id').get('typed').set('birth_year', 1930));
+    await expect.element(screen.getByTestId('shared-id')).toHaveTextContent('Renamed musician 1930 30,40');
+    expect(notifications).toBe(0);
+    expect(store.get(entityIdsAtom)).toBe(index);
+    expect(store.get(entityAtomFamily('stable'))).toBe(unrelated);
+
+    await reactAct(() => entities.set('added', createEntityRecord({ concept_uuid: 'added', label: 'Added' }, schema)));
+    await expect.element(screen.getByTestId('added')).toBeVisible();
+    expect(notifications).toBe(1);
+    expect(store.get(entityIdsAtom)).toEqual(['shared-id', 'stable', 'added']);
+    expect(store.get(entityIdsAtom)).not.toBe(index);
+
+    await reactAct(() => entities.delete('stable'));
+    expect(notifications).toBe(2);
+    expect(store.get(entityIdsAtom)).toEqual(['shared-id', 'added']);
+  } finally {
+    unsubscribe();
+  }
 });
 
 test('guarded field operations report stale and missing writes without creating records', async () => {

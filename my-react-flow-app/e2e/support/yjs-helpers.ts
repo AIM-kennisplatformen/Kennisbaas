@@ -59,7 +59,6 @@ export interface YjsConnectionState {
 
 export interface YjsReadinessSnapshot extends YjsConnectionState {
   hasEntitiesMap: boolean;
-  entityIdsCount: number;
   entitiesMapSize: number;
   sampleLabels: string[];
 }
@@ -141,7 +140,7 @@ export async function getYjsEntityIds(page: Page): Promise<string[]> {
       return [];
     }
     // @ts-expect-error - accessing Y.js API
-    return window.ydoc.getArray('entityIds').toArray().map((id: unknown) => String(id));
+    return [...window.ydoc.getMap('entities').keys()].map((id: unknown) => String(id));
   });
 }
 
@@ -224,14 +223,11 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
         loadState: startup?.loadState ?? null,
         errorKind: startup?.errorKind ?? null,
         hasEntitiesMap: false,
-        entityIdsCount: 0,
         entitiesMapSize: 0,
         sampleLabels: [],
       };
     }
 
-    // @ts-expect-error - accessing Y.js API
-    const entityIds = window.ydoc.getArray('entityIds').toArray();
     // @ts-expect-error - accessing Y.js API
     const entitiesMap = window.ydoc.getMap('entities');
     const sampleLabels: string[] = [];
@@ -261,7 +257,6 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
       loadState: startup?.loadState ?? null,
       errorKind: startup?.errorKind ?? null,
       hasEntitiesMap: true,
-      entityIdsCount: entityIds.length,
       entitiesMapSize: entitiesMap.size,
       sampleLabels,
     };
@@ -373,7 +368,6 @@ export function formatYjsReadinessSnapshot(snapshot: YjsReadinessSnapshot): stri
     `loadState=${snapshot.loadState ?? '<null>'}`,
     `errorKind=${snapshot.errorKind ?? '<null>'}`,
     `hasEntitiesMap=${snapshot.hasEntitiesMap}`,
-    `entityIdsCount=${snapshot.entityIdsCount}`,
     `entitiesMapSize=${snapshot.entitiesMapSize}`,
     `sampleLabels=${sampleLabels}`,
   ].join(' | ');
@@ -401,7 +395,6 @@ export async function waitForYjsReady(
     expect(isYjsConnectionReady(snapshot), message).toBe(true);
 
     if (minEntities > 0) {
-      expect(snapshot.entityIdsCount, message).toBeGreaterThanOrEqual(minEntities);
       expect(snapshot.entitiesMapSize, message).toBeGreaterThanOrEqual(minEntities);
     }
   }).toPass({
@@ -451,7 +444,7 @@ export async function waitForYjs(page: Page, timeout = 10000): Promise<YjsReadin
 
 /**
  * Wait for Y.js to have entities loaded.
- * Checks that both the entityIds array AND entities MAP have data.
+ * Checks that the entities MAP has data.
  */
 export async function waitForYjsEntities(
   page: Page,

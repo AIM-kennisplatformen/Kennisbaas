@@ -173,7 +173,7 @@ Reset, deletion and schema replacement acquire service-authenticated `/maintenan
 
 ### Collaborative record format
 
-Startup advertises `graph_record_format: 2`; browsers send `graphRecordFormat=2`. Authentication and the connection context enforce that value before binary synchronization, independently of the room generation. Missing/mismatching clients receive `GRAPH_FORMAT_MISMATCH`. New clients block editing and explain refresh/update requirements without an offline-grace or retry loop. Existing unconfirmed edits are not silently declared saved or migrated.
+Startup advertises `graph_record_format: 3`; browsers send `graphRecordFormat=3`. Authentication and the connection context enforce that value before binary synchronization, independently of the room generation. Missing/mismatching clients receive `GRAPH_FORMAT_MISMATCH`. New clients block editing and explain refresh/update requirements without an offline-grace or retry loop. Existing unconfirmed edits are not silently declared saved or migrated.
 
 The format change requires a coordinated frontend/server/backend maintenance release. Follow the complete [cutover and abort procedure](../plans/field-grained-graph-sync.md#coordinated-maintenance-cutover). Inventory unloaded streams as well as active rooms, fence all public editing/mutations, acquire exact per-KB ownership, and drain every accepted tail before replacing matching images. Existing tabs/WebSockets survive stopping a frontend container. Keep IDs, epochs, journal versions/hashes and durable volumes unchanged. There is no mixed-format bridge or automatic migration of unaccepted offline edits.
 
@@ -181,7 +181,7 @@ See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for confli
 
 ### Retained Changes transport
 
-Activity capture capability `6` is separate from live graph format `2`. Startup
+Activity capture capability `6` is separate from live graph format `3`. Startup
 advertises `activity_capture_format: 6`; browsers send `activityCaptureFormat=6`.
 Hocuspocus requests backend startup with `activity_capture_format=6` and requires
 that exact response capability plus durable semantic format `3` support. The

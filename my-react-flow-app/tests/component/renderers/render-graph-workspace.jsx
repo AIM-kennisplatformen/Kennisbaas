@@ -112,12 +112,10 @@ export function GraphWorkspace({
       return document;
     }
     const entities = document.getMap('entities');
-    const entityIds = document.getArray('entityIds');
     const edges = document.getMap('edges');
     for (const entity of initialEntities) {
       const id = String(entity.concept_uuid);
       entities.set(id, createEntityRecord(entity, schema));
-      entityIds.push([id]);
     }
     for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
     const primaryId = String(initialEntities[0].concept_uuid);
@@ -253,11 +251,8 @@ export function GraphWorkspace({
   const deleteEntity = (entityId) => userMutationGuard(() => {
     const normalizedId = String(entityId);
     ydoc.getMap('entities').delete(normalizedId);
-    const ids = ydoc.getArray('entityIds');
     store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => String(id) !== normalizedId));
     store.set(entityAtomFamily(normalizedId), null);
-    const index = ids.toArray().map(String).indexOf(normalizedId);
-    if (index >= 0) ids.delete(index, 1);
     setEntitiesState((current) => current.filter((entity) => String(entity.concept_uuid) !== normalizedId));
     const connected = edgesState.filter((edge) => (
       String(edge.source_concept_uuid) === normalizedId || String(edge.target_concept_uuid) === normalizedId

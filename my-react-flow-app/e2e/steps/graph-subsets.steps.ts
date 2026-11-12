@@ -104,7 +104,6 @@ async function addRelatedConcepts(
     const targetId = randomId();
     const edgeId = randomId();
     const edgesMap = ydoc.getMap('edges');
-    const entityIds = ydoc.getArray('entityIds');
     const sourceX = 0;
     const sourceY = 0;
 
@@ -129,7 +128,6 @@ async function addRelatedConcepts(
         has_wiki: false,
         is_unplaced: false,
       }, window.graphSchema));
-      entityIds.push([targetId]);
       edgesMap.set(edgeId, window.graphRecords.createEdgeRecord({
         arrow_uuid: edgeId,
         type_name: 'demand_arrow',
@@ -286,7 +284,6 @@ When(
           has_wiki: false,
           is_unplaced: false,
         }, window.graphSchema));
-        ydoc.getArray('entityIds').push([id]);
       });
       return id;
     }, { title, subset });

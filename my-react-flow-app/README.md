@@ -87,7 +87,7 @@ The editor now requires activity capability 6 from the collaboration service.
 That service also negotiates capability 6 with the backend in both request and
 response. Older combinations fail closed before editing. Releases must still
 fence and drain active writers and use matched images. Semantic journal format
-3, live graph format 2 and SQLite schema 2 are unchanged.
+3, live graph format 3 and SQLite schema 2 are unchanged.
 
 Frontend and collaboration-server Lexical packages move together to `0.46.0`,
 the first release with the upstream fix for false update-cascade errors during

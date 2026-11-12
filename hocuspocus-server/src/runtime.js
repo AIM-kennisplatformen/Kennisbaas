@@ -393,7 +393,7 @@ export function createRuntime({
         });
         return document;
       }
-      if (document.__loadState === 'loaded' || document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
+      if (document.__loadState === 'loaded' || document.getMap('entities').size > 0 || seedDataBySchema.size === 0) {
         memoryDiagnostics?.snapshot('seed-check:skipped', {
           documentName,
           document,

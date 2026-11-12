@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { createEntityAndEdgeTransaction } from '../../src/yjs/graphTransactions';
+import { getEntityIds } from '../../src/yjs/graphRecords';
 
 import schema from '../fixtures/musicSchema.json';
 
@@ -33,7 +34,7 @@ it('publishes a wiki-created entity, edge, and empty wiki registry as one Y.js u
   );
 
   expect(updates).toHaveLength(1);
-  expect(ydoc.getArray('entityIds').toArray()).toEqual(['new-concept']);
+  expect(getEntityIds(ydoc.getMap('entities'))).toEqual(['new-concept']);
   const entity = ydoc.getMap('entities').get('new-concept');
   const edge = ydoc.getMap('edges').get('new-edge');
   expect(entity).toBeInstanceOf(Y.Map);
@@ -72,7 +73,6 @@ it.each([
     expect(ydoc.getMap('entities').has('new')).toBe(allowed);
     expect(ydoc.getMap('edges').has('new-edge')).toBe(allowed);
     expect(ydoc.getMap('wikis').has('new')).toBe(allowed);
-    expect(ydoc.getArray('entityIds').toArray()).toEqual(allowed ? ['new'] : []);
     expect(ydoc.getMap('entities').size + ydoc.getMap('edges').size).toBe(total);
   } finally {
     ydoc.destroy();

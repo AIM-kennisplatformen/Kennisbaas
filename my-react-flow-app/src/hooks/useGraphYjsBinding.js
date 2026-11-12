@@ -13,7 +13,7 @@ import {
 } from '../collaboration/graphCommands';
 import { canAddGraphRecords, GRAPH_CAPACITY_MESSAGE, MAX_GRAPH_RECORDS } from '../yjs/graphCapacity';
 import {
-  createEntityRecord, createEdgeRecord, readGraphRecord, getChangedRecordIds,
+  createEntityRecord, createEdgeRecord, readGraphRecord, getChangedRecordIds, getEntityIds, entityIdsChanged,
   setGraphField, setGraphPosition, replaceGraphType,
 } from '../yjs/graphRecords';
 export { normalizeEdgeRecord, normalizeEntityRecord } from '../utils/graphRecordNormalizers';
@@ -69,45 +69,38 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     cancelGraphLabelInput(ydoc, handle, restore)
   ), [ydoc]);
 
-  const { entitiesMap, entityIdsArray, edgesMap } = useMemo(() => ydoc ? {
+  const { entitiesMap, edgesMap } = useMemo(() => ydoc ? {
     entitiesMap: ydoc.getMap('entities'),
-    entityIdsArray: ydoc.getArray('entityIds'),
     edgesMap: ydoc.getMap('edges'),
-  } : { entitiesMap: null, entityIdsArray: null, edgesMap: null }, [ydoc]);
+  } : { entitiesMap: null, edgesMap: null }, [ydoc]);
 
   useEffect(() => {
     if (!ydoc) return;
     setCapacityError(null);
     const edgeIndex = createEdgeRecordIndex(edgesMap);
-    const observeEntityIds = () => {
-      setEntityIds([...new Set(entityIdsArray.toArray().map(String))]);
-    };
     const observeEntities = (events) => {
       const changes = Array.from(getChangedRecordIds(events, entitiesMap), (id) => ({
         id, entity: readGraphRecord(entitiesMap.get(id)),
       }));
       if (changes.length > 0) applyEntityChanges(changes);
+      if (entityIdsChanged(events, entitiesMap)) setEntityIds(getEntityIds(entitiesMap));
     };
     const observeEdges = (events) => {
       const edges = edgeIndex.update(events);
       setEdgesData(edges);
       setRelationships(edges);
     };
-    entityIdsArray.observe(observeEntityIds);
     entitiesMap.observeDeep(observeEntities);
     edgesMap.observeDeep(observeEdges);
-    observeEntityIds();
-    const initialChanges = entityIdsArray.toArray().map(String)
-      .filter((id) => entitiesMap.has(id))
-      .map((id) => ({ id, entity: readGraphRecord(entitiesMap.get(id)) }));
-    applyEntityChanges(initialChanges);
+    const initialIds = getEntityIds(entitiesMap);
+    setEntityIds(initialIds);
+    applyEntityChanges(initialIds.map((id) => ({ id, entity: readGraphRecord(entitiesMap.get(id)) })));
     observeEdges();
     return () => {
-      entityIdsArray.unobserve(observeEntityIds);
       entitiesMap.unobserveDeep(observeEntities);
       edgesMap.unobserveDeep(observeEdges);
     };
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, setEntityIds, applyEntityChanges, setEdgesData, setRelationships]);
+  }, [ydoc, entitiesMap, edgesMap, setEntityIds, applyEntityChanges, setEdgesData, setRelationships]);
 
   const initializeYjs = useCallback(({ entities, edges }) => {
     if (!ydoc || !schema) return false;
@@ -120,14 +113,12 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     const edgeRecords = edges.map((edge) => [String(edge.arrow_uuid), createEdgeRecord(edge, schema)]);
     ydoc.transact(() => {
       entitiesMap.clear();
-      entityIdsArray.delete(0, entityIdsArray.length);
       edgesMap.clear();
       for (const [id, record] of entityRecords) entitiesMap.set(id, record);
-      entityIdsArray.push(entityRecords.map(([id]) => id));
       for (const [id, record] of edgeRecords) edgesMap.set(id, record);
     });
     return true;
-  }, [ydoc, entitiesMap, entityIdsArray, edgesMap, schema]);
+  }, [ydoc, entitiesMap, edgesMap, schema]);
 
   const updateField = useCallback((objectKind, map, id, field, value, options) => {
     const scoped = options != null && Object.hasOwn(options, 'labelInput');
@@ -194,12 +185,9 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     const id = String(data.concept_uuid);
     if (!schema || entitiesMap.has(id)) return false;
     const record = createEntityRecord(data, schema);
-    ydoc.transact(() => {
-      entitiesMap.set(id, record);
-      entityIdsArray.push([id]);
-    });
+    entitiesMap.set(id, record);
     return true;
-  }, { entityIds: [data.concept_uuid] }, { kind: 'create', targets: [String(data.concept_uuid)] }), [ydoc, entitiesMap, entityIdsArray, mutate, schema]);
+  }, { entityIds: [data.concept_uuid] }, { kind: 'create', targets: [String(data.concept_uuid)] }), [entitiesMap, mutate, schema]);
   const createEdge = useCallback((data) => mutate(() => {
     const id = String(data.arrow_uuid);
     if (!schema || edgesMap.has(id)) return false;
@@ -222,14 +210,9 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
           || idsToDelete.has(String(edge.get('target_concept_uuid')))) edgesMap.delete(id);
       }
       for (const id of idsToDelete) entitiesMap.delete(id);
-      const remaining = entityIdsArray.toArray().map(String).filter((id) => !idsToDelete.has(id));
-      if (remaining.length !== entityIdsArray.length) {
-        entityIdsArray.delete(0, entityIdsArray.length);
-        if (remaining.length > 0) entityIdsArray.push(remaining);
-      }
     });
     return true;
-  }, undefined, { kind: 'delete', targets: (Array.isArray(entityIds) ? entityIds : [entityIds]).map(String).filter(Boolean) }), [ydoc, entitiesMap, entityIdsArray, edgesMap, mutate]);
+  }, undefined, { kind: 'delete', targets: (Array.isArray(entityIds) ? entityIds : [entityIds]).map(String).filter(Boolean) }), [ydoc, entitiesMap, edgesMap, mutate]);
   const deleteEntity = useCallback((id) => deleteEntities([id]), [deleteEntities]);
   const deleteEdge = useCallback((id) => mutate(() => edgesMap.delete(String(id)), undefined, { kind: 'delete', targets: [String(id)] }), [edgesMap, mutate]);
 
@@ -239,6 +222,6 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     updateEntityField, updateEntityType, getEntityTypedScope,
     updateEntityPosition, syncAllPositions, createEntity, deleteEntity, deleteEntities,
     createEdge, createEntityAndEdge, deleteEdge, updateEdgeField, updateEdgeType, getEdgeTypedScope,
-    ydoc, entitiesMap, entityIdsArray, edgesMap,
+    ydoc, entitiesMap, edgesMap,
   };
 }

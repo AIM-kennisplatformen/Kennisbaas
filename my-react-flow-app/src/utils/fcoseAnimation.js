@@ -1,4 +1,4 @@
-import { getChangedRecordIds, readGraphRecord } from '../yjs/graphRecords';
+import { getChangedRecordIds, getEntityIds, readGraphRecord } from '../yjs/graphRecords';
 
 function dimension(node, name, fallback) {
   const measured = Number(node.measured?.[name]);
@@ -40,13 +40,12 @@ export function createFcoseAnimation({
   const topology = new Map(edges.map((edge) => [String(edge.id), edgeEndpoints(edge)]));
   const entitiesMap = ydoc?.getMap('entities');
   const edgesMap = ydoc?.getMap('edges');
-  const entityIds = ydoc?.getArray('entityIds');
   const authoritativePositions = new Map(Array.from(entitiesMap ?? [], ([id, record]) => {
     const entity = readGraphRecord(record);
     return [String(id), { x: entity.position_x, y: entity.position_y }];
   }));
   const authoritativeEdges = new Map(Array.from(edgesMap ?? [], ([id, record]) => [String(id), edgeEndpoints(readGraphRecord(record))]));
-  const authoritativeIds = new Set(entityIds?.toArray().map(String));
+  const authoritativeIds = new Set(entitiesMap ? getEntityIds(entitiesMap) : []);
   const expectedNodeIds = options.expectedNodeIds ? new Set(options.expectedNodeIds.map(String)) : authoritativeIds;
   const initialViewport = getViewport();
   let lastViewport = initialViewport;
@@ -101,7 +100,6 @@ export function createFcoseAnimation({
     if (!subscribed) return;
     entitiesMap.unobserveDeep(observeEntities);
     edgesMap.unobserveDeep(observeEdges);
-    entityIds.unobserve(observeIds);
     subscribed = false;
   }
 
@@ -160,11 +158,6 @@ export function createFcoseAnimation({
         return;
       }
     }
-  }
-
-  function observeIds() {
-    const current = new Set(entityIds.toArray().map(String));
-    if (current.size !== authoritativeIds.size || Array.from(current).some((id) => !authoritativeIds.has(id))) cancel('topology-changed');
   }
 
   function check() {
@@ -253,7 +246,6 @@ export function createFcoseAnimation({
     if (ydoc) {
       entitiesMap.observeDeep(observeEntities);
       edgesMap.observeDeep(observeEdges);
-      entityIds.observe(observeIds);
       subscribed = true;
     }
     if (reducedMotion) animate(true);

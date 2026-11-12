@@ -376,11 +376,9 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
     .poll(
       async () => page.evaluate(() => {
         const entities = window.ydoc?.getMap('entities');
-        const entityIds = window.ydoc?.getArray('entityIds');
         const edges = window.ydoc?.getMap('edges');
         return {
           entities: entities?.size ?? 0,
-          entityIds: entityIds?.length ?? 0,
           edges: edges?.size ?? 0,
           renderedNodes: document.querySelectorAll('.react-flow__node').length,
         };
@@ -392,7 +390,6 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
     )
     .toEqual({
       entities: 34,
-      entityIds: 34,
       edges: 52,
       renderedNodes: 34,
     });
@@ -488,7 +485,6 @@ Given(
       const idA = crypto.randomUUID();
       const idB = crypto.randomUUID();
       const entities = ydoc.getMap('entities');
-      const entityIds = ydoc.getArray('entityIds');
       ydoc.transact(() => {
         entities.set(idA, window.graphRecords.createEntityRecord({
           concept_uuid: idA,
@@ -512,7 +508,6 @@ Given(
           has_wiki: true,
           is_unplaced: false,
         }, window.graphSchema));
-        entityIds.push([idA, idB]);
         const wikiRoot = ydoc.getXmlElement(`wiki-root-${idA}`);
         wikiRoot.setAttribute('issue-106-draft', 'Wiki state survives team switching');
         ydoc.getMap('wikis').set(idA, 'registered');

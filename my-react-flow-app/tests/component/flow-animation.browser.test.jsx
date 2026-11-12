@@ -27,7 +27,6 @@ function makeDocument(positions = START) {
   const doc = new Y.Doc();
   documents.push(doc);
   doc.transact(() => {
-    doc.getArray('entityIds').push(['a', 'b']);
     doc.getMap('entities').set('a', createEntityRecord({ concept_uuid: 'a', type_name: 'musician', label: 'A', position_x: positions.a.x, position_y: positions.a.y }, schema));
     doc.getMap('entities').set('b', createEntityRecord({ concept_uuid: 'b', type_name: 'band', label: 'B', position_x: positions.b.x, position_y: positions.b.y }, schema));
     doc.getMap('edges').set('ab', createEdgeRecord({ arrow_uuid: 'ab', type_name: 'generic_arrow', source_concept_uuid: 'a', target_concept_uuid: 'b', label_forward: 'connects' }, schema));

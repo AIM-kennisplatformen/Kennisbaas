@@ -40,7 +40,7 @@ Groups and private aggregate details expire ninety days after their latest actua
 
 Activity capability `6` is required exactly in backend startup requests/responses,
 frontend startup and socket admission. Semantic envelope `3`, live graph format
-`2` and SQLite schema `2` remain unchanged. This ticket adds no
+`3` and SQLite schema `2` remain unchanged. This ticket adds no
 TypeDB schema migration, new store or data-epoch reset.
 
 Existing `activity_group` details JSON keeps a single starting/latest whole-content

@@ -5,7 +5,7 @@ import * as Y from 'yjs';
  *
  * This document structure mirrors the Jotai atom architecture:
  * - entitiesMap: Y.Map<string, Y.Map> → flat snapshots in entityAtomFamily
- * - entityIdsArray: Y.Array<string> → corresponds to entityIdsAtom
+ * - entitiesMap keys → correspond to entityIdsAtom
  * - edgesMap: Y.Map<string, Y.Map> → flat snapshots in edgesDataAtom
  *
  * In Phase 0, this runs entirely locally (no network sync).
@@ -20,14 +20,6 @@ export const ydoc = new Y.Doc();
  * @type {Y.Map<Y.Map>}
  */
 export const entitiesMap = ydoc.getMap('entities');
-
-/**
- * Array of entity IDs - determines which entities exist.
- * Changes to this array trigger entityIdsAtom updates.
- *
- * @type {Y.Array<string>}
- */
-export const entityIdsArray = ydoc.getArray('entityIds');
 
 /**
  * Edge/relationship data storage - keyed by edge ID (as string).

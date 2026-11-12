@@ -62,7 +62,7 @@ test('the current hook does not retain retired providers or documents across tok
         'access-control-allow-headers': 'Authorization',
         'access-control-allow-methods': 'GET, OPTIONS',
       },
-      body: JSON.stringify({ room_generation: 'same-generation', loadState: 'existing', graph_record_format: 2, activity_capture_format: 6 }),
+      body: JSON.stringify({ room_generation: 'same-generation', loadState: 'existing', graph_record_format: 3, activity_capture_format: 6 }),
     }));
     const address = http.address();
     await page.goto(`http://127.0.0.1:${address.port}/__retention-test.html`);

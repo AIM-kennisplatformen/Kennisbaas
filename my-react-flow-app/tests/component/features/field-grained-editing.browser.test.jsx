@@ -112,7 +112,6 @@ async function openArrowEditor() {
       position_x: node.position.x, position_y: node.position.y,
     }, schema));
   }
-  ydoc.getArray('entityIds').push(arrowNodes.map((node) => node.id));
   ydoc.getMap('edges').set('arrow', createEdgeRecord({
     arrow_uuid: 'arrow', type_name: 'generic_arrow', source_concept_uuid: 'source', target_concept_uuid: 'target',
     label_forward: 'member of', label_backward: 'has member', flipped_direction: false,
@@ -130,7 +129,6 @@ async function openEditor(blocked = false, surface = 'detail') {
     concept_uuid: 'musician', type_name: 'musician', label: 'Luna', description: '', birth_year: 1926,
     topics: ['Jazz'], position_x: 40, position_y: 60,
   }, schema));
-  ydoc.getArray('entityIds').push(['musician']);
   const store = createStore();
   store.set(activeKnowledgebaseContextAtom, { kbSlug: 'field-editing', teamId: 'team' });
   screen = await render(<Provider store={store}><Editor document={ydoc} blocked={blocked} surface={surface} /></Provider>);

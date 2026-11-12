@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import * as Y from 'yjs';
-import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, setGraphPosition, replaceGraphType, getChangedRecordIds, validateGraphSchema } from '../../src/yjs/graphRecords.js';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, setGraphPosition, replaceGraphType, getChangedRecordIds, getEntityIds, entityIdsChanged, validateGraphSchema } from '../../src/yjs/graphRecords.js';
 
 const schema = {
   concept_types: [
@@ -379,4 +379,64 @@ test('edge typed edits merge independently and type replacement preserves endpoi
     assert.equal(result.label_backward, 'Independent');
     assert.deepEqual(readGraphRecord(remote), result);
   } finally { left.destroy(); right.destroy(); }
+});
+
+const entity = (id) => createEntityRecord({ concept_uuid: id, type_name: 'musician', label: id }, schema);
+
+test('entity ID list derives from the entities map after concurrent create and delete', () => {
+  const left = graph();
+  left.getMap('entities').set('keep', entity('keep'));
+  const right = fork(left);
+  try {
+    left.transact(() => {
+      left.getMap('entities').set('left-new', entity('left-new'));
+      left.getMap('entities').set('both-new', entity('both-new'));
+      left.getMap('entities').delete('n');
+    });
+    right.transact(() => {
+      right.getMap('entities').set('right-new', entity('right-new'));
+      right.getMap('entities').set('both-new', entity('both-new'));
+      right.getMap('entities').delete('n');
+      right.getMap('entities').delete('keep');
+    });
+    merge(left, right);
+    for (const doc of [left, right]) {
+      const entities = doc.getMap('entities');
+      const ids = getEntityIds(entities);
+      assert.deepEqual([...ids].sort(), ['both-new', 'left-new', 'right-new']);
+      assert.equal(new Set(ids).size, ids.length);
+      assert.ok(ids.every((id) => entities.has(id)));
+    }
+    assert.deepEqual(getEntityIds(left.getMap('entities')).sort(), getEntityIds(right.getMap('entities')).sort());
+  } finally { left.destroy(); right.destroy(); }
+});
+
+test('entity ID membership events fire for added or removed entities and not for field edits', () => {
+  const doc = graph();
+  const entities = doc.getMap('entities');
+  const observed = [];
+  entities.observeDeep((events) => observed.push(entityIdsChanged(events, entities)));
+  try {
+    setGraphField(entities.get('n'), 'label', 'Renamed', schema);
+    setGraphPosition(entities.get('n'), { x: 1, y: 2 });
+    assert.deepEqual(observed, [false, false]);
+    entities.set('n', entity('n'));
+    assert.deepEqual(observed, [false, false, false]);
+    entities.set('m', entity('m'));
+    entities.delete('m');
+    doc.transact(() => { entities.set('p', entity('p')); entities.delete('p'); });
+    assert.deepEqual(observed.slice(3), [true, true, false]);
+    assert.deepEqual(getEntityIds(entities), ['n']);
+  } finally { doc.destroy(); }
+});
+
+test('a document that still carries a legacy entityIds array loads and the array is ignored', () => {
+  const legacy = graph();
+  legacy.getArray('entityIds').push(['n', 'n', 'ghost']);
+  const replica = fork(legacy);
+  try {
+    assert.deepEqual(getEntityIds(replica.getMap('entities')), ['n']);
+    replica.getMap('entities').set('m', entity('m'));
+    assert.deepEqual(getEntityIds(replica.getMap('entities')).sort(), ['m', 'n']);
+  } finally { legacy.destroy(); replica.destroy(); }
 });

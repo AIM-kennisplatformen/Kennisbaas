@@ -20,7 +20,7 @@ Deep observation maintains pending logical-field versions and active-scope seman
 
 Durable patches stay flat version-1 batches. Omission preserves values, null clears optional scalars, empty lists clear collections, and deletion uses the existing arrays. Type replacements include historical removal tombstones. The backend validates their names against the generated catalogue, accepts already-absent known null removals on repeated, coalesced or missing-record upserts, and rejects unknown names or incompatible non-null values. Ordinary database updates read supplied ownerships without hydrating unrelated attributes or unchanged endpoints. Structural conversion and cascading deletion retain their broader dependency reads.
 
-Live collaborative format `2` is independent of journal format and room generation. Startup advertises `graph_record_format`; browsers send `graphRecordFormat`. Missing/mismatching formats are rejected with `GRAPH_FORMAT_MISMATCH` before binary synchronization. The frontend blocks editing rather than treating mismatch as offline grace.
+Live collaborative format `3` is independent of journal format and room generation. Startup advertises `graph_record_format`; browsers send `graphRecordFormat`. Missing/mismatching formats are rejected with `GRAPH_FORMAT_MISMATCH` before binary synchronization. The frontend blocks editing rather than treating mismatch as offline grace. Format `3` removed the `entityIds` array: entity IDs are the keys of the `entities` map, so there is a single source of truth for existence.
 
 ## Consequences
 

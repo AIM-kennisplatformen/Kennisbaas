@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-export const GRAPH_RECORD_FORMAT = 2;
+export const GRAPH_RECORD_FORMAT = 3;
 export const ACTIVITY_CAPTURE_FORMAT = 6;
 
 const GENERATION_PATTERN = /^[A-Za-z0-9_-]{32}$/;

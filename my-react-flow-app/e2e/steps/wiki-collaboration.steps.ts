@@ -15,7 +15,7 @@ const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://loc
 
 type WikiCreationBaseline = {
   sourceId: string;
-  entityIds: string[];
+  knownEntityIds: string[];
   edgeIds: string[];
   position: { x: number; y: number };
 };
@@ -434,7 +434,7 @@ Given('{string} has room south-east of the current concept for wiki creation', a
     const bottomRight = transform.transformPoint({ x: position.x + 160, y: position.y + 80 });
     return {
       sourceId,
-      entityIds: [...ydoc.getMap('entities').keys()],
+      knownEntityIds: [...ydoc.getMap('entities').keys()],
       edgeIds: [...ydoc.getMap('edges').keys()],
       position,
       southEastIsVisible: topLeft.x + bounds.left >= panel.getBoundingClientRect().right
@@ -469,10 +469,10 @@ Then(
     const page = getSession(userSessions, userName).page;
     const baseline = wikiCreationBaselines.get(page);
     if (!baseline) throw new Error('No source and placement baseline was captured before wiki creation');
-    await expect.poll(() => page.evaluate(({ entityIds, edgeIds }) => {
+    await expect.poll(() => page.evaluate(({ knownEntityIds, edgeIds }) => {
       const ydoc = window.ydoc;
       return {
-        entities: [...ydoc.getMap('entities')].filter(([id]) => !entityIds.includes(String(id)))
+        entities: [...ydoc.getMap('entities')].filter(([id]) => !knownEntityIds.includes(String(id)))
           .map(([id, record]) => ({ id: String(id), ...window.graphRecords.readGraphRecord(record) })),
         edges: [...ydoc.getMap('edges')].filter(([id]) => !edgeIds.includes(String(id)))
           .map(([id, record]) => ({ id: String(id), ...window.graphRecords.readGraphRecord(record) })),
@@ -481,11 +481,11 @@ Then(
       entities: [{ label, type_name: typeName, is_unplaced: true, position_x: baseline.position.x, position_y: baseline.position.y }],
       edges: [{ source_concept_uuid: baseline.sourceId, label_forward: '????' }],
     });
-    const created = await page.evaluate(({ entityIds, edgeIds }) => {
+    const created = await page.evaluate(({ knownEntityIds, edgeIds }) => {
       const ydoc = window.ydoc;
-      const entityIdsAdded = [...ydoc.getMap('entities').keys()].filter((id) => !entityIds.includes(String(id)));
+      const addedEntityIds = [...ydoc.getMap('entities').keys()].filter((id) => !knownEntityIds.includes(String(id)));
       const edgeIdsAdded = [...ydoc.getMap('edges').keys()].filter((id) => !edgeIds.includes(String(id)));
-      const id = String(entityIdsAdded[0]);
+      const id = String(addedEntityIds[0]);
       const edgeId = String(edgeIdsAdded[0]);
       const entity = window.graphRecords.readGraphRecord(ydoc.getMap('entities').get(id));
       const edge = window.graphRecords.readGraphRecord(ydoc.getMap('edges').get(edgeId));

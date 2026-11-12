@@ -266,3 +266,19 @@ export function getChangedRecordIds(events, rootMap) {
   }
   return ids;
 }
+
+/** The entity IDs are exactly the keys of the `entities` map. */
+export function getEntityIds(entitiesMap) {
+  return Array.from(entitiesMap.keys(), String);
+}
+
+/** True when a deep-observer batch added or removed a key of the root map, not merely edited a record. */
+export function entityIdsChanged(events, rootMap) {
+  for (const event of events) {
+    if (event.target !== rootMap) continue;
+    for (const { action } of event.changes.keys.values()) {
+      if (action !== 'update') return true;
+    }
+  }
+  return false;
+}

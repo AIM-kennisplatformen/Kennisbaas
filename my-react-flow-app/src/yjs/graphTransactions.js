@@ -23,7 +23,6 @@ export function createEntityAndEdgeTransaction(
       conceptUuid,
       entity,
     );
-    ydoc.getArray('entityIds').push([conceptUuid]);
 
     ydoc.getMap('edges').set(
       arrowUuid,

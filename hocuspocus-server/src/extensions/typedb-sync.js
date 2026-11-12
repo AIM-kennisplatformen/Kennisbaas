@@ -276,16 +276,12 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
     + new Set(arrows.map((arrow) => String(arrow.arrow_uuid))).size,
   );
   const entitiesMap = document.getMap('entities');
-  const entityIdsArray = document.getArray('entityIds');
   const edgesMap = document.getMap('edges');
   const resolveTemplate = typeof templateFor === 'function' ? templateFor : () => '';
   let duplicateConcepts = 0;
 
   document.transact(() => {
     entitiesMap.forEach((_, key) => entitiesMap.delete(key));
-    while (entityIdsArray.length > 0) {
-      entityIdsArray.delete(0, 1);
-    }
     edgesMap.forEach((_, key) => edgesMap.delete(key));
 
     const indexedUuids = new Set();
@@ -314,7 +310,6 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
         is_unplaced: rest.is_unplaced ?? false,
       };
       entitiesMap.set(uuid, createEntityRecord(cleaned, document.__graphSchema));
-      entityIdsArray.push([uuid]);
     }
 
     for (const arrow of arrows) {

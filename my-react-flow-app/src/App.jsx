@@ -43,6 +43,7 @@ import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import * as graphRecords from './yjs/graphRecords';
+import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { isFormatMismatchKind, StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsProvider, useYjs } from './contexts/YjsContext';
@@ -3322,7 +3323,7 @@ function YjsInitializer({
     return () => { window.graphSchema = null; };
   }, [contextMatches, schema]);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
-  const { entityIdsArray, entitiesMap } = yjsBinding;
+  const { entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
 
   // Log connection state changes
@@ -3338,36 +3339,12 @@ function YjsInitializer({
   }, [teamSlug, userName]);
 
   useEffect(() => {
-    if (!isSynced || loadState === null || !entityIdsArray || !entitiesMap || hasSeededInitialWikisRef.current) {
+    if (!isSynced || loadState === null || !entitiesMap || hasSeededInitialWikisRef.current) {
       return undefined;
     }
 
-    const seedInitialWikis = () => {
-      if (hasSeededInitialWikisRef.current) {
-        return;
-      }
-
-      const entityIds = entityIdsArray.toArray();
-      if (entityIds.length === 0) {
-        return;
-      }
-
-      hasSeededInitialWikisRef.current = true;
-      void seedWikisIfEmpty(entityIds, entitiesMap);
-    };
-
-    seedInitialWikis();
-
-    if (hasSeededInitialWikisRef.current) {
-      return undefined;
-    }
-
-    entityIdsArray.observe(seedInitialWikis);
-
-    return () => {
-      entityIdsArray.unobserve(seedInitialWikis);
-    };
-  }, [entityIdsArray, entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
+    return seedInitialWikisWhenPopulated(entitiesMap, hasSeededInitialWikisRef, seedWikisIfEmpty);
+  }, [entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
 
   useEffect(() => {
     if (!userName || !(isConnected || isSynced) || !provider?.awareness) {

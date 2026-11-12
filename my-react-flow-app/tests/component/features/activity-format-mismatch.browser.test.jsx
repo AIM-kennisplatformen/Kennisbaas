@@ -76,7 +76,6 @@ async function openStartup(body, { status = 200, kind = 'activity-format-mismatc
           concept_uuid: conceptId, type_name: 'musician', label: 'Miles Davis', description: 'Trumpeter.',
           birth_year: 1926, position_x: 12, position_y: 34,
         }, musicSchema));
-        provider.options.document.getArray('entityIds').push([conceptId]);
       }, 'typedb:hydrate');
       provider.options.onSynced({ state: true });
     });
@@ -86,7 +85,7 @@ async function openStartup(body, { status = 200, kind = 'activity-format-mismatc
   }
 }
 
-const matchedStartup = () => ({ room_generation: generation, loadState: 'loaded', graph_record_format: 2, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
+const matchedStartup = () => ({ room_generation: generation, loadState: 'loaded', graph_record_format: 3, activity_capture_format: ACTIVITY_CAPTURE_FORMAT });
 
 async function readyWithUnconfirmedLabel() {
   await openStartup(matchedStartup());
@@ -167,19 +166,19 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   });
 
   for (const row of [
-    { name: 'Missing Changes capture support blocks startup', given: 'the collaboration service advertises graph format 2 without Changes capture support',
-      body: { room_generation: generation, loadState: 'loaded', graph_record_format: 2 } },
-    { name: 'A different Changes capture format blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 7',
+    { name: 'Missing Changes capture support blocks startup', given: 'the collaboration service advertises graph format 3 without Changes capture support',
+      body: { room_generation: generation, loadState: 'loaded', graph_record_format: 3 } },
+    { name: 'A different Changes capture format blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 7',
       body: { ...matchedStartup(), activity_capture_format: 7 } },
-    { name: 'Legacy action-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 1',
+    { name: 'Legacy action-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 1',
       body: { ...matchedStartup(), activity_capture_format: 1 } },
-    { name: 'Legacy label-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 2',
+    { name: 'Legacy label-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 2',
       body: { ...matchedStartup(), activity_capture_format: 2 } },
-    { name: 'Legacy lifecycle-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 3',
+    { name: 'Legacy lifecycle-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 3',
       body: { ...matchedStartup(), activity_capture_format: 3 } },
-    { name: 'Legacy property-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 4',
+    { name: 'Legacy property-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 4',
       body: { ...matchedStartup(), activity_capture_format: 4 } },
-    { name: 'Legacy layout-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 2 and Changes capture format 5',
+    { name: 'Legacy layout-only Changes capture blocks startup', given: 'the collaboration service advertises graph format 3 and Changes capture format 5',
       body: { ...matchedStartup(), activity_capture_format: 5 } },
     { name: 'An incompatible backend cannot be opened as an offline graph', given: 'startup reports HTTP 409 ACTIVITY_BACKEND_INCOMPATIBLE',
       body: { status: 'error', documentName: 'kb-music', errorCode: 'ACTIVITY_BACKEND_INCOMPATIBLE' },
@@ -193,12 +192,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   }
 
   Scenario('Matching Changes capture permits normal ready editing', ({ Given, Then, And }) => {
-    Given('graph format 2 and Changes capture format 6 open the shared graph', () => openStartup(matchedStartup()));
-    Then('the ready connection sends activity capture format 6 independently of graph format 2', async () => {
+    Given('graph format 3 and Changes capture format 6 open the shared graph', () => openStartup(matchedStartup()));
+    Then('the ready connection sends activity capture format 6 independently of graph format 3', async () => {
       expect(scenario.value).toMatchObject({ readyForIdentity: true, isReady: true, editingState: 'enabled', error: null });
       const parameters = new URL(transport.instances[0].options.url).searchParams;
       expect(parameters.get('activityCaptureFormat')).toBe('6');
-      expect(parameters.get('graphRecordFormat')).toBe('2');
+      expect(parameters.get('graphRecordFormat')).toBe('3');
       expect(parameters.get('roomGeneration')).toBe(generation);
       await expect.element(screen.getByRole('status')).toBeVisible();
       await expect.element(screen.getByTestId('collaboration-error-state')).not.toBeInTheDocument();

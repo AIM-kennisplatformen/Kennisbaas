@@ -23,7 +23,7 @@ const MAX_APPLICATION_RETRIES = 8;
 const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
 const ACCEPTANCE_TIMEOUT_MS = 10_000;
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
-export const GRAPH_RECORD_FORMAT = 2;
+export const GRAPH_RECORD_FORMAT = 3;
 export const ACTIVITY_CAPTURE_FORMAT = 6;
 
 export const ConnectionState = Object.freeze({
@@ -940,7 +940,6 @@ export function useYjsProvider({
 export function getYjsTypes(ydoc) {
   return {
     entitiesMap: ydoc.getMap('entities'),
-    entityIdsArray: ydoc.getArray('entityIds'),
     edgesMap: ydoc.getMap('edges'),
     wikisMap: ydoc.getMap('wikis'),
   };

@@ -81,7 +81,6 @@ async function addSpreadNodes(
       const rect = paneEl.getBoundingClientRect();
 
       const entitiesMap = ydoc.getMap('entities');
-      const entityIds = ydoc.getArray('entityIds');
 
       const boundsWidth = rect.width * multiplier;
       const boundsHeight = rect.height * multiplier;
@@ -104,7 +103,6 @@ async function addSpreadNodes(
             has_wiki: false,
             is_unplaced: false,
           }, window.graphSchema));
-          entityIds.push([id]);
         }
       });
     },
