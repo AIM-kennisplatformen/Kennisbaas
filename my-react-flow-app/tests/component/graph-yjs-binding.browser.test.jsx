@@ -8,6 +8,8 @@ import { allEntitiesAtom, entityAtomFamily, entityIdsAtom, edgesDataAtom } from 
 import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphPosition } from '@/yjs/graphRecords';
 import schema from '../fixtures/musicSchema.json';
 import { act as reactAct } from './react-act';
+import { attachGraphUndoManager, isUndoableTransaction } from '@/collaboration/graphCommands';
+import { isUndoableLayoutSource } from '@/utils/layoutSource';
 
 const documents = [];
 afterEach(() => {
@@ -172,4 +174,117 @@ test('edge common updates preserve labels and reject clearing persisted-required
   expect(document.getMap('edges').get('edge')).toBe(record);
   expect(document.getMap('edges').has('missing-edge')).toBe(false);
   await expect.element(screen.getByText('plays', { exact: true })).toBeVisible();
+});
+
+test('every undoable graph action is one undo step and the automatic initial layout is none', async () => {
+  const document = createDocument('Original');
+  const entities = document.getMap('entities');
+  const edges = document.getMap('edges');
+  const undoManager = new Y.UndoManager([entities, edges], { captureTransaction: isUndoableTransaction });
+  const detach = attachGraphUndoManager(document, undoManager);
+  let binding;
+  const screen = await render(<Workspace document={document} store={createStore()} name="graph" onBinding={(value) => { binding = value; }} />);
+  await expect.element(screen.getByTestId('shared-id')).toHaveTextContent('Original');
+  try {
+    const read = (map) => Object.fromEntries([...map].map(([id, record]) => [id, readGraphRecord(record)]));
+    const snapshot = () => ({ entities: read(entities), edges: read(edges) });
+    const node = (id) => ({ concept_uuid: id, type_name: 'musician', label: id, position_x: 1, position_y: 2 });
+    const arrow = (id, source, target) => ({ arrow_uuid: id, type_name: 'generic_arrow', source_concept_uuid: source, target_concept_uuid: target });
+    const actions = [
+      ['create node', () => binding.createEntity(node('n1'))],
+      ['create node and edge', () => binding.createEntityAndEdge(node('n2'), arrow('e1', 'shared-id', 'n2'))],
+      ['create edge', () => binding.createEdge(arrow('e2', 'shared-id', 'n1'))],
+      ['rename concept', () => binding.updateEntityField('shared-id', 'label', 'Renamed')],
+      ['rename arrow', () => binding.updateEdgeField('e1', 'label_forward', 'plays')],
+      ['type change', () => binding.updateEntityType('shared-id', 'band')],
+      ['move', () => binding.updateEntityPosition('n1', { x: 9, y: 9 })],
+      ['user layout', () => binding.syncAllPositions([
+        { id: 'n1', position: { x: 20, y: 20 } }, { id: 'shared-id', position: { x: 30, y: 30 } },
+      ], { kind: 'layout', undoable: isUndoableLayoutSource('cleanup-button') })],
+      ['delete edge', () => binding.deleteEdge('e2')],
+      ['delete node with its edges', () => binding.deleteEntities(['n2'])],
+    ];
+    // The automatic initial layout is saved and shared, but is no step of the user.
+    await reactAct(() => expect(binding.syncAllPositions([
+      { id: 'shared-id', position: { x: 500, y: 500 } },
+    ], { kind: 'layout', undoable: isUndoableLayoutSource('auto-seeded') })).toBe(true));
+    expect(undoManager.undoStack).toHaveLength(0);
+    expect(readGraphRecord(entities.get('shared-id'))).toMatchObject({ position_x: 500, position_y: 500 });
+
+    const states = [snapshot()];
+    for (const [name, action] of actions) {
+      await reactAct(() => expect(action(), name).toBe(true));
+      expect(undoManager.undoStack, name).toHaveLength(states.length);
+      states.push(snapshot());
+    }
+    // The user layout is one step with its saved coordinates; the automatic one kept its own.
+    const layoutStep = 1 + actions.findIndex(([name]) => name === 'user layout');
+    expect(states[layoutStep].entities['shared-id']).toMatchObject({ position_x: 30, position_y: 30 });
+    expect(states[layoutStep].entities.n1).toMatchObject({ position_x: 20, position_y: 20 });
+    expect(states[layoutStep - 1].entities['shared-id']).toMatchObject({ position_x: 500, position_y: 500 });
+
+    for (let step = actions.length; step > 0; step -= 1) {
+      await reactAct(() => expect(undoManager.undo(), actions[step - 1][0]).not.toBeNull());
+      expect(snapshot(), `undo ${actions[step - 1][0]}`).toEqual(states[step - 1]);
+    }
+    expect(undoManager.canUndo()).toBe(false);
+    for (let step = 1; step <= actions.length; step += 1) {
+      await reactAct(() => expect(undoManager.redo(), actions[step - 1][0]).not.toBeNull());
+      expect(snapshot(), `redo ${actions[step - 1][0]}`).toEqual(states[step]);
+    }
+    expect(undoManager.undoStack).toHaveLength(actions.length);
+  } finally {
+    detach();
+  }
+});
+
+test('Escape on a label input goes through the mutation guard: refused, it keeps the document and the history', async () => {
+  const document = createDocument('Original');
+  const entities = document.getMap('entities');
+  const undoManager = new Y.UndoManager([entities, document.getMap('edges')], { captureTransaction: isUndoableTransaction });
+  const detach = attachGraphUndoManager(document, undoManager);
+  let binding;
+  let permitted = true;
+  const guard = (mutation) => {
+    if (!permitted) return false;
+    mutation();
+    return true;
+  };
+  const screen = await render(<Workspace document={document} store={createStore()} name="graph" guard={guard} onBinding={(value) => { binding = value; }} />);
+  await expect.element(screen.getByTestId('shared-id')).toHaveTextContent('Original');
+  try {
+    const handle = binding.startLabelInput({ objectKind: 'concept', objectId: 'shared-id', property: 'label' });
+    expect(handle).not.toBeNull();
+    await reactAct(() => expect(binding.updateEntityField('shared-id', 'label', 'Typed', { labelInput: handle })).toBe(true));
+    permitted = false;
+    const restore = () => binding.updateEntityField('shared-id', 'label', 'Original', { labelInput: handle });
+    await reactAct(() => expect(binding.cancelLabelInput(handle, restore)).toBe(true));
+
+    expect(readGraphRecord(entities.get('shared-id')).label).toBe('Typed');
+    expect(undoManager.undoStack).toHaveLength(1);
+    expect(undoManager.redoStack).toHaveLength(0);
+  } finally {
+    detach();
+  }
+});
+
+test('Escape on a label input undoes its own step when mutation is permitted', async () => {
+  const document = createDocument('Original');
+  const entities = document.getMap('entities');
+  const undoManager = new Y.UndoManager([entities, document.getMap('edges')], { captureTransaction: isUndoableTransaction });
+  const detach = attachGraphUndoManager(document, undoManager);
+  let binding;
+  const guard = (mutation) => { mutation(); return true; };
+  const screen = await render(<Workspace document={document} store={createStore()} name="graph" guard={guard} onBinding={(value) => { binding = value; }} />);
+  await expect.element(screen.getByTestId('shared-id')).toHaveTextContent('Original');
+  try {
+    const handle = binding.startLabelInput({ objectKind: 'concept', objectId: 'shared-id', property: 'label' });
+    await reactAct(() => binding.updateEntityField('shared-id', 'label', 'Typed', { labelInput: handle }));
+    await reactAct(() => expect(binding.cancelLabelInput(handle, () => false)).toBe(true));
+    expect(readGraphRecord(entities.get('shared-id')).label).toBe('Original');
+    expect(undoManager.undoStack).toHaveLength(0);
+    expect(undoManager.redoStack).toHaveLength(0);
+  } finally {
+    detach();
+  }
 });

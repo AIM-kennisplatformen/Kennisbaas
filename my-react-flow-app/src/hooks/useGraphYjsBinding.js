@@ -66,8 +66,8 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     runControl(() => commitGraphLabelInput(ydoc, handle)) === true
   ), [ydoc, runControl]);
   const cancelLabelInput = useCallback((handle, restore) => (
-    cancelGraphLabelInput(ydoc, handle, restore)
-  ), [ydoc]);
+    cancelGraphLabelInput(ydoc, handle, restore, (apply) => { runControl(apply); })
+  ), [ydoc, runControl]);
 
   const { entitiesMap, edgesMap } = useMemo(() => ydoc ? {
     entitiesMap: ydoc.getMap('entities'),
@@ -163,7 +163,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
       return accepted;
     }, undefined, { kind: 'move', targets: [String(id)], isEffective: () => effective });
   }, [entitiesMap, mutate]);
-  const syncAllPositions = useCallback((positions, { kind = 'move' } = {}) => {
+  const syncAllPositions = useCallback((positions, { kind = 'move', undoable } = {}) => {
     let effective = false;
     return mutate(() => {
       if (!['move', 'layout'].includes(kind) || new Set(positions.map(({ id }) => String(id))).size !== positions.length
@@ -178,7 +178,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
         }
       });
       return true;
-    }, undefined, { kind, targets: positions.map(({ id }) => String(id)), isEffective: () => effective });
+    }, undefined, { kind, undoable, targets: positions.map(({ id }) => String(id)), isEffective: () => effective });
   }, [ydoc, entitiesMap, mutate]);
 
   const createEntity = useCallback((data) => mutate(() => {

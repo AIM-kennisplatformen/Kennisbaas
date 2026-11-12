@@ -225,7 +225,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     }
   }, [isEditing]);
 
-  // Click-outside detection via document mousedown (immune to React re-render blur)
+  // Click-outside detection via document pointerdown (mouse, touch and pen; immune to React re-render blur)
   useEffect(() => {
     if (!isEditing) return;
 
@@ -239,12 +239,12 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     // Use a microtask delay so the listener isn't triggered by the same
     // double-click that opened editing
     const rafId = requestAnimationFrame(() => {
-      document.addEventListener('mousedown', handleClickOutside, true);
+      document.addEventListener('pointerdown', handleClickOutside, true);
     });
 
     return () => {
       cancelAnimationFrame(rafId);
-      document.removeEventListener('mousedown', handleClickOutside, true);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
     };
   }, [isEditing, exitEditMode]);
 

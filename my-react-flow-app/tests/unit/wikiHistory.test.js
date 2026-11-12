@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { WIKI_HISTORY_DEPTH, createWikiUndoManager, mergeIntoPreviousStep } from '@/yjs/wikiHistory';
+import { WIKI_HISTORY_DEPTH, createWikiUndoManager } from '@/yjs/wikiHistory';
+import { mergeIntoPreviousStep } from '@/yjs/undoHistory';
 
 // The history only needs the binding as an origin identity and for its root.
 function createHistory() {
@@ -95,5 +96,26 @@ describe('merging into the previous step', () => {
     const captureTimeout = manager.captureTimeout;
     expect(() => mergeIntoPreviousStep(manager, () => { throw new Error('write failed'); })).toThrow('write failed');
     expect(manager.captureTimeout).toBe(captureTimeout);
+  });
+
+  it('restores the capture window once when called twice inside one outer transaction', () => {
+    const { doc, root, binding, manager } = createHistory();
+    root.doc.transact(() => root.insert(0, [new Y.XmlElement('first')]), binding);
+    expect(manager.captureTimeout).toBe(500);
+    doc.transact(() => {
+      mergeIntoPreviousStep(manager, () => root.insert(1, [new Y.XmlElement('second')]));
+      mergeIntoPreviousStep(manager, () => root.insert(2, [new Y.XmlElement('third')]));
+      // Still widened: the outer transaction has not been recorded yet.
+      expect(manager.captureTimeout).toBe(Infinity);
+    }, binding);
+    expect(manager.captureTimeout).toBe(500);
+  });
+
+  it('restores the capture window when a merged write calls it again', () => {
+    const { root, binding, manager } = createHistory();
+    mergeIntoPreviousStep(manager, () => {
+      mergeIntoPreviousStep(manager, () => root.doc.transact(() => root.insert(0, [new Y.XmlElement('inner')]), binding));
+    });
+    expect(manager.captureTimeout).toBe(500);
   });
 });

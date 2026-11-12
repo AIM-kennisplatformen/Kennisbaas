@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import * as Y from 'yjs';
-import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, setGraphPosition, replaceGraphType, getChangedRecordIds, getEntityIds, entityIdsChanged, validateGraphSchema } from '../../src/yjs/graphRecords.js';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphField, setGraphPosition, replaceGraphType, getChangedRecordIds, getTransactionRecordIds, getEntityIds, entityIdsChanged, validateGraphSchema } from '../../src/yjs/graphRecords.js';
 
 const schema = {
   concept_types: [
@@ -439,4 +439,27 @@ test('a document that still carries a legacy entityIds array loads and the array
     replica.getMap('entities').set('m', entity('m'));
     assert.deepEqual(getEntityIds(replica.getMap('entities')).sort(), ['m', 'n']);
   } finally { legacy.destroy(); replica.destroy(); }
+});
+
+test('transaction record IDs name the records a finished transaction touched, whatever the depth', () => {
+  const doc = graph();
+  const entities = doc.getMap('entities');
+  entities.set('other', entity('other'));
+  const touched = [];
+  doc.on('afterTransaction', (transaction) => touched.push([...getTransactionRecordIds(transaction, entities)].sort()));
+  try {
+    entities.get('n').set('label', 'Renamed');
+    entities.get('n').get('typed').set('birth_year', 1930);
+    setGraphPosition(entities.get('n'), { x: 3, y: 4 });
+    entities.delete('other');
+    entities.set('added', entity('added'));
+    doc.transact(() => {
+      entities.get('n').set('label', 'Again');
+      entities.delete('added');
+    });
+    assert.deepEqual(touched, [['n'], ['n'], ['n'], ['other'], ['added'], ['added', 'n']]);
+    // The edges map is another root: its records are never reported for entities.
+    doc.getMap('edges').get('e').set('label_forward', 'plays on');
+    assert.deepEqual(touched.at(-1), []);
+  } finally { doc.destroy(); }
 });

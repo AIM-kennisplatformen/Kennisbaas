@@ -267,6 +267,25 @@ export function getChangedRecordIds(events, rootMap) {
   return ids;
 }
 
+/**
+ * IDs of the records of `rootMap` that a finished transaction touched: added,
+ * removed, or edited anywhere inside the record. Unlike `getChangedRecordIds`
+ * it needs no deep-observer events, so it also works outside an observer.
+ */
+export function getTransactionRecordIds(transaction, rootMap) {
+  const ids = new Set();
+  for (const [type, keys] of transaction.changed) {
+    if (type === rootMap) {
+      for (const key of keys) if (key !== null) ids.add(String(key));
+      continue;
+    }
+    let record = type;
+    while (record._item && record._item.parent !== rootMap) record = record._item.parent;
+    if (record._item?.parent === rootMap && record._item.parentSub !== null) ids.add(String(record._item.parentSub));
+  }
+  return ids;
+}
+
 /** The entity IDs are exactly the keys of the `entities` map. */
 export function getEntityIds(entitiesMap) {
   return Array.from(entitiesMap.keys(), String);

@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import * as Y from 'yjs';
 import { Connection, MessageType } from '@hocuspocus/server';
 import { createEncoder, toUint8Array, writeVarString, writeVarUint, writeVarUint8Array } from 'lib0/encoding';
 import { createRuntime } from '../src/runtime.js';
 import { captureDocumentChanges } from '../src/extensions/typedb-sync.js';
-import { readGraphRecord, setGraphField, setGraphPosition } from '../src/graph-records.js';
+import { readGraphRecord, replaceGraphType, setGraphField, setGraphPosition } from '../src/graph-records.js';
 import { createBindingV2__EXPERIMENTAL } from '@lexical/yjs';
 import { createHeadlessWikiEditor } from '../src/lexical/editor-config.js';
 import { markdownToYDoc, yDocToMarkdown } from '../src/lexical/wiki-serializer.js';
 import { createJournalFake } from './journal-fake.js';
-import { graphSchema as schema, entityRecord } from './graph-fixtures.js';
+import { graphSchema as schema, entityRecord, edgeRecord } from './graph-fixtures.js';
 import { ACTIVITY_CAPTURE_FORMAT } from '../src/room-registry.js';
 
 function frame(type, payload) {
@@ -1464,4 +1465,521 @@ test('encoded label cancellation after concurrent deletion closes as rejected an
     { ...state.unchanged, position_x: 110 });
   assert.deepEqual(captureDocumentChanges(state.document).changes.inputs.map((input) => [input.kind, input.capture_ordinal]),
     [['action', 3], ['label-input-cancel', 4], ['action', 5]]);
+});
+
+// An undo or redo is an ordinary command: the client's UndoManager transaction leaves as
+// a `changes-command` of the inverse kind (create <-> delete) from the invoking connection.
+const ALICE_ID = '1f50f919-6ef8-4673-b20e-21b92e311271';
+const BOB_ID = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
+const aliceActor = { user_id: ALICE_ID, name: 'Alice Vermeer', avatar: { initials: 'Al', color: '#14B8A6' } };
+
+async function undoFixture(t) {
+  const state = await wrappedGraphCommandFixture(t, async (token) => ({
+    user_id: token === 'bob-token' ? BOB_ID : ALICE_ID, kb_id: 'kb-id',
+    username: token === 'bob-token' ? 'Bob Jansen' : 'Alice Vermeer',
+    kb_slug: 'music', schema_name: 'music', team_id: 'team-a', is_admin_context: false,
+  }));
+  const history = (client = state.client) => new Y.UndoManager(
+    [client.getMap('entities'), client.getMap('edges')], { captureTimeout: Infinity });
+  let counter = 0;
+  /** Run `edit` on `client` as one command and send it from `connection` with the given kind and targets. */
+  const command = async (client, kind, targets, edit, connection = state.connection) => {
+    const vector = Y.encodeStateVector(client);
+    client.transact(edit);
+    return await send(client, kind, targets, Y.encodeStateAsUpdate(client, vector), connection);
+  };
+  const send = async (_client, kind, targets, update, connection = state.connection) => {
+    const frame = {
+      type: 'changes-command', request_id: `undo-fixture-${++counter}`, room_generation: state.generation,
+      command_id: randomUUID(), command_kind: kind, target_ids: targets,
+      update: Buffer.from(update).toString('base64'),
+    };
+    assert.equal((await state.send(frame, connection)).status, 'ok');
+    return frame;
+  };
+  /** Perform `um.undo()` or `um.redo()` un-nested and send exactly the update it produced. */
+  const step = async (client, um, direction, kind, targets, connection = state.connection) => {
+    const updates = [];
+    const collect = (update) => updates.push(update);
+    client.on('update', collect);
+    try { assert.notEqual(um[direction](), null); } finally { client.off('update', collect); }
+    um.stopCapturing();
+    assert.equal(updates.length, 1);
+    return await send(client, kind, targets, updates[0], connection);
+  };
+  let captured = 0;
+  /** The actions captured since the previous call. */
+  const newActions = () => {
+    const inputs = captureDocumentChanges(state.document).changes.inputs;
+    const added = inputs.slice(captured);
+    captured = inputs.length;
+    return added;
+  };
+  return { ...state, history, command, step, newActions };
+}
+
+const newNode = (id, x = 5, y = 6) => entityRecord({ concept_uuid: id, label: id, description: `${id}.`, position_x: x, position_y: y });
+const newArrow = (id, source, target) => edgeRecord({ arrow_uuid: id, source_concept_uuid: source, target_concept_uuid: target,
+  label_forward: 'knows', label_backward: 'known by', description: '' });
+
+test('undo of a created concept with its arrow is accepted as one deletion of both and redo as one creation', { timeout: 5_000 }, async (t) => {
+  const f = await undoFixture(t);
+  const um = f.history();
+  const entities = f.client.getMap('entities');
+  const edges = f.client.getMap('edges');
+  const created = await f.command(f.client, 'create', ['arrow-1', 'node-1'], () => {
+    entities.set('node-1', newNode('node-1'));
+    edges.set('arrow-1', newArrow('arrow-1', f.conceptId, 'node-1'));
+  });
+  um.stopCapturing();
+  const [creation] = f.newActions();
+  assert.equal(creation.command_kind, 'create');
+
+  const undo = await f.step(f.client, um, 'undo', 'delete', ['arrow-1', 'node-1']);
+  assert.equal(f.document.getMap('entities').has('node-1'), false);
+  assert.equal(f.document.getMap('edges').has('arrow-1'), false);
+  const [deletion] = f.newActions();
+  assert.equal(deletion.command_id, undo.command_id);
+  assert.notEqual(deletion.command_id, created.command_id);
+  assert.equal(deletion.command_kind, 'delete');
+  assert.deepEqual(deletion.target_ids, ['arrow-1', 'node-1']);
+  assert.deepEqual(deletion.actor, aliceActor);
+  assert.deepEqual(deletion.changes.map(({ object_id, object_kind, property, after }) => [object_id, object_kind, property, after]).sort(),
+    [['arrow-1', 'arrow', 'record', null], ['node-1', 'concept', 'record', null]]);
+  assert.ok(deletion.changes.every((change) => change.before !== null));
+
+  const redo = await f.step(f.client, um, 'redo', 'create', ['arrow-1', 'node-1']);
+  assert.equal(readGraphRecord(f.document.getMap('entities').get('node-1')).label, 'node-1');
+  assert.equal(readGraphRecord(f.document.getMap('edges').get('arrow-1')).source_concept_uuid, f.conceptId);
+  const [recreation] = f.newActions();
+  assert.equal(recreation.command_id, redo.command_id);
+  assert.equal(recreation.command_kind, 'create');
+  assert.deepEqual(recreation.target_ids, ['arrow-1', 'node-1']);
+  assert.deepEqual(recreation.actor, aliceActor);
+  assert.ok(recreation.changes.every((change) => change.before === null && change.after !== null));
+  assert.deepEqual(f.journal.batches, []);
+});
+
+for (const [choice, targets] of [
+  ['the records the undo changed', ['arrow-in', 'arrow-out', 'node-2']],
+  ['the original deletion target only', ['node-2']],
+]) {
+  test(`undo of a cascaded concept deletion is accepted as a creation of the concept and its arrows, naming ${choice}`, { timeout: 5_000 }, async (t) => {
+    const f = await undoFixture(t);
+    const um = f.history();
+    const entities = f.client.getMap('entities');
+    const edges = f.client.getMap('edges');
+    await f.command(f.client, 'create', ['arrow-in', 'arrow-out', 'node-2'], () => {
+      entities.set('node-2', newNode('node-2', 7, 8));
+      edges.set('arrow-in', newArrow('arrow-in', f.conceptId, 'node-2'));
+      edges.set('arrow-out', newArrow('arrow-out', 'node-2', f.unchangedId));
+    });
+    um.stopCapturing();
+    const original = {
+      node: readGraphRecord(f.document.getMap('entities').get('node-2')),
+      incoming: readGraphRecord(f.document.getMap('edges').get('arrow-in')),
+      outgoing: readGraphRecord(f.document.getMap('edges').get('arrow-out')),
+    };
+    f.newActions();
+
+    await f.command(f.client, 'delete', ['node-2'], () => {
+      edges.delete('arrow-in');
+      edges.delete('arrow-out');
+      entities.delete('node-2');
+    });
+    um.stopCapturing();
+    const [cascade] = f.newActions();
+    assert.equal(cascade.command_kind, 'delete');
+    assert.deepEqual(cascade.target_ids, ['node-2']);
+    assert.equal(cascade.changes.length, 3);
+
+    const undo = await f.step(f.client, um, 'undo', 'create', targets);
+    assert.deepEqual(readGraphRecord(f.document.getMap('entities').get('node-2')), original.node);
+    assert.deepEqual(readGraphRecord(f.document.getMap('edges').get('arrow-in')), original.incoming);
+    assert.deepEqual(readGraphRecord(f.document.getMap('edges').get('arrow-out')), original.outgoing);
+    const [restoration] = f.newActions();
+    assert.equal(restoration.command_id, undo.command_id);
+    assert.equal(restoration.command_kind, 'create');
+    // Targets the client left out are repaired from the actual effects, so either choice is stored whole.
+    assert.deepEqual(restoration.target_ids, ['arrow-in', 'arrow-out', 'node-2']);
+    assert.deepEqual(restoration.actor, aliceActor);
+    assert.deepEqual(restoration.changes.map(({ object_id, property, before }) => [object_id, property, before]).sort(),
+      [['arrow-in', 'record', null], ['arrow-out', 'record', null], ['node-2', 'record', null]]);
+    assert.ok(restoration.changes.every((change) => change.after !== null));
+    assert.equal(f.document.getMap('entities').has(f.conceptId), true);
+  });
+}
+
+/** The `before` or `after` value of every change of an action, by object and property. */
+const valuesOf = (action, side) => action.changes
+  .map((change) => [change.object_id, change.property, change[side]])
+  .sort(([first, firstProperty], [second, secondProperty]) => `${first}:${firstProperty}`.localeCompare(`${second}:${secondProperty}`));
+
+test('undo and redo of move, layout, rename, type change and direction flip are accepted with the original kind', { timeout: 5_000 }, async (t) => {
+  const f = await undoFixture(t);
+  const um = f.history();
+  const entities = f.client.getMap('entities');
+  const edges = f.client.getMap('edges');
+  await f.command(f.client, 'create', ['flip-arrow'], () => edges.set('flip-arrow', newArrow('flip-arrow', f.conceptId, f.unchangedId)));
+  um.stopCapturing();
+  f.newActions();
+  const cases = [
+    ['move', [f.conceptId], () => setGraphPosition(entities.get(f.conceptId), { x: 50, y: 60 })],
+    ['layout', [f.conceptId, f.unchangedId].sort(), () => {
+      setGraphPosition(entities.get(f.conceptId), { x: 70, y: 80 });
+      setGraphPosition(entities.get(f.unchangedId), { x: 90, y: 95 });
+    }],
+    ['set-field', [f.conceptId], () => setGraphField(entities.get(f.conceptId), 'label', 'Miles Davis Quintet', schema)],
+    ['set-field', [f.conceptId], () => replaceGraphType(entities.get(f.conceptId), 'band', schema)],
+    ['set-field', ['flip-arrow'], () => setGraphField(edges.get('flip-arrow'), 'flipped_direction', true, schema)],
+  ];
+  for (const [kind, targets, edit] of cases) {
+    await f.command(f.client, kind, targets, edit);
+    um.stopCapturing();
+    const [original] = f.newActions();
+    assert.equal(original.command_kind, kind);
+
+    const undo = await f.step(f.client, um, 'undo', kind, targets);
+    const [undone] = f.newActions();
+    assert.equal(undone.command_id, undo.command_id);
+    assert.equal(undone.command_kind, kind);
+    assert.deepEqual(undone.target_ids, targets);
+    assert.deepEqual(undone.actor, aliceActor);
+    assert.deepEqual(valuesOf(undone, 'after'), valuesOf(original, 'before'));
+
+    const redo = await f.step(f.client, um, 'redo', kind, targets);
+    const [redone] = f.newActions();
+    assert.equal(redone.command_id, redo.command_id);
+    assert.equal(redone.command_kind, kind);
+    assert.deepEqual(valuesOf(redone, 'after'), valuesOf(original, 'after'));
+    assert.equal(new Set([original.command_id, undone.command_id, redone.command_id]).size, 3);
+    um.stopCapturing();
+  }
+  assert.equal(readGraphRecord(f.document.getMap('entities').get(f.conceptId)).label, 'Miles Davis Quintet');
+});
+
+test('an undo is attributed to the account whose connection sent it, even for work another account authored', { timeout: 5_000 }, async (t) => {
+  const f = await undoFixture(t);
+  const aliceHistory = f.history();
+  await f.command(f.client, 'create', ['node-alice'], () => f.client.getMap('entities').set('node-alice', newNode('node-alice')));
+  aliceHistory.stopCapturing();
+
+  const context = await f.runtime.server.configuration.onAuthenticate({
+    token: 'bob-token', documentName: 'kb-music', connectionConfig: {}, socketId: 'undo-bob',
+    requestParameters: new URLSearchParams({ roomGeneration: f.generation, graphRecordFormat: '3', activityCaptureFormat: String(ACTIVITY_CAPTURE_FORMAT) }),
+  });
+  const bob = new Connection({ readyState: 1, send() {}, close() {} }, new Request('http://localhost/kb-music'), f.document, 'undo-bob', context);
+  f.connections.push(bob);
+  await f.runtime.server.configuration.connected({ context, documentName: 'kb-music', instance: f.runtime.server.hocuspocus, socketId: 'undo-bob', connection: bob });
+  const bobClient = new Y.Doc();
+  f.clients.push(bobClient);
+  Y.applyUpdate(bobClient, Y.encodeStateAsUpdate(f.document));
+  const bobHistory = f.history(bobClient);
+  await f.command(bobClient, 'create', ['node-bob'], () => bobClient.getMap('entities').set('node-bob', newNode('node-bob')), bob);
+  bobHistory.stopCapturing();
+  await f.step(bobClient, bobHistory, 'undo', 'delete', ['node-bob'], bob);
+  await f.step(bobClient, bobHistory, 'redo', 'create', ['node-bob'], bob);
+  // The same undo of Alice's own work, sent over Bob's connection, belongs to Bob.
+  await f.step(f.client, aliceHistory, 'undo', 'delete', ['node-alice'], bob);
+
+  const actions = f.newActions();
+  assert.deepEqual(actions.map((action) => [action.actor.user_id, action.command_kind, action.target_ids]), [
+    [ALICE_ID, 'create', ['node-alice']],
+    [BOB_ID, 'create', ['node-bob']],
+    [BOB_ID, 'delete', ['node-bob']],
+    [BOB_ID, 'create', ['node-bob']],
+    [BOB_ID, 'delete', ['node-alice']],
+  ]);
+  const bobUser = { user_id: BOB_ID, name: 'Bob Jansen', avatar: { initials: 'Bo', color: '#14B8A6' } };
+  assert.deepEqual(actions[2].actor, bobUser);
+  assert.deepEqual(actions[4].actor, bobUser);
+  assert.equal(f.document.getMap('entities').has('node-alice'), false);
+});
+
+// Real client -> real server: the frames below are emitted by the frontend's own command
+// transport (`runGraphCommand` + `attachGraphUndoManager` over a real `Y.UndoManager`) and
+// fed to the real Connection path (descriptor, capacity guard, action capture). Nothing is
+// hand-built. It needs the frontend's dependencies (`npm ci` in my-react-flow-app).
+const frontendRoot = new URL('../../my-react-flow-app/', import.meta.url);
+const frontend = await (async () => {
+  try {
+    const [ClientY, commands, records] = await Promise.all([
+      import(new URL('node_modules/yjs/dist/yjs.mjs', frontendRoot)),
+      import(new URL('src/collaboration/graphCommands.js', frontendRoot)),
+      import(new URL('src/yjs/graphRecords.js', frontendRoot)),
+    ]);
+    const clientSchema = JSON.parse(await readFile(new URL('tests/fixtures/musicSchema.json', frontendRoot), 'utf8'));
+    return { Y: ClientY, ...commands, ...records, schema: clientSchema };
+  } catch (error) {
+    if (error?.code === 'ERR_MODULE_NOT_FOUND') return null;
+    throw error;
+  }
+})();
+const contract = { skip: frontend ? false : 'my-react-flow-app dependencies are not installed', timeout: 5_000 };
+
+async function clientContractFixture(t) {
+  const f = await undoFixture(t);
+  const { Y: ClientY } = frontend;
+  const client = new ClientY.Doc();
+  t.after(() => client.destroy());
+  ClientY.applyUpdate(client, Y.encodeStateAsUpdate(f.document));
+  const outgoing = [];
+  const provider = {
+    boundDocumentUpdateHandler() {},
+    startSync() {},
+    sendStateless: (json) => outgoing.push(JSON.parse(json)),
+    configuration: { websocketProvider: { webSocket: { readyState: 1 } } },
+  };
+  frontend.attachGraphCommandTransport({
+    document: client, provider, generation: f.generation, ownerIsCurrent: () => true,
+    owner: { knowledgebase: 'music', token: 'kb-token', accountId: ALICE_ID, localOnly: false },
+  });
+  const undoManager = new ClientY.UndoManager(
+    [client.getMap('entities'), client.getMap('edges')], { captureTransaction: frontend.isUndoableTransaction });
+  frontend.attachGraphUndoManager(client, undoManager);
+  const entities = client.getMap('entities');
+  const edges = client.getMap('edges');
+  /** Everything the client has emitted so far goes to the server, in order, and must be accepted. */
+  const flush = async () => {
+    const frames = outgoing.splice(0);
+    for (const emitted of frames) {
+      const reply = await f.send(emitted);
+      assert.equal(reply.status, 'ok', `${emitted.type} ${emitted.command_kind ?? emitted.operation}`);
+    }
+    return frames;
+  };
+  const read = (map, id) => (map.get(id) ? frontend.readGraphRecord(map.get(id)) : undefined);
+  /** The client's graph must equal the server's, record by record. */
+  const assertConverged = () => {
+    for (const [name, serverMap, clientMap] of [
+      ['entities', f.document.getMap('entities'), entities], ['edges', f.document.getMap('edges'), edges],
+    ]) {
+      assert.deepEqual([...clientMap.keys()].sort(), [...serverMap.keys()].sort(), name);
+      for (const id of clientMap.keys()) assert.deepEqual(read(clientMap, id), readGraphRecord(serverMap.get(id)), `${name} ${id}`);
+    }
+  };
+  const node = (id, x = 5, y = 6) => frontend.createEntityRecord(
+    { concept_uuid: id, type_name: 'musician', label: id, position_x: x, position_y: y }, frontend.schema);
+  const arrow = (id, source, target) => frontend.createEdgeRecord(
+    { arrow_uuid: id, type_name: 'generic_arrow', source_concept_uuid: source, target_concept_uuid: target,
+      label_forward: 'knows', label_backward: 'known by' }, frontend.schema);
+  const run = (descriptor, mutation) => assert.equal(frontend.runGraphCommand(client, descriptor, mutation), true);
+  return { ...f, client, outgoing, undoManager, entities, edges, flush, read, assertConverged, node, arrow, run };
+}
+
+test('real client frames: undo and redo of a created concept with its arrow', contract, async (t) => {
+  const c = await clientContractFixture(t);
+  c.run({ kind: 'create', targets: ['node-1', 'arrow-1'] }, () => {
+    c.client.transact(() => {
+      c.entities.set('node-1', c.node('node-1'));
+      c.edges.set('arrow-1', c.arrow('arrow-1', c.conceptId, 'node-1'));
+    });
+    return true;
+  });
+  await c.flush();
+  c.assertConverged();
+
+  assert.notEqual(c.undoManager.undo(), null);
+  const [undo] = await c.flush();
+  assert.equal(undo.command_kind, 'delete');
+  assert.deepEqual(undo.target_ids, ['arrow-1', 'node-1']);
+  assert.equal(c.document.getMap('entities').has('node-1'), false);
+  assert.equal(c.document.getMap('edges').has('arrow-1'), false);
+  c.assertConverged();
+
+  assert.notEqual(c.undoManager.redo(), null);
+  const [redo] = await c.flush();
+  assert.equal(redo.command_kind, 'create');
+  assert.equal(c.document.getMap('entities').has('node-1'), true);
+  c.assertConverged();
+
+  const actions = c.newActions();
+  assert.deepEqual(actions.map((action) => [action.command_kind, action.target_ids, action.actor.user_id]), [
+    ['create', ['arrow-1', 'node-1'], ALICE_ID],
+    ['delete', ['arrow-1', 'node-1'], ALICE_ID],
+    ['create', ['arrow-1', 'node-1'], ALICE_ID],
+  ]);
+  assert.equal(actions[1].command_id, undo.command_id);
+  assert.deepEqual(actions[1].changes.map(({ object_id, after }) => [object_id, after]).sort(), [['arrow-1', null], ['node-1', null]]);
+});
+
+test('real client frames: undo and redo of a cascaded concept deletion', contract, async (t) => {
+  const c = await clientContractFixture(t);
+  c.run({ kind: 'create', targets: ['node-2', 'arrow-in', 'arrow-out'] }, () => {
+    c.client.transact(() => {
+      c.entities.set('node-2', c.node('node-2', 7, 8));
+      c.edges.set('arrow-in', c.arrow('arrow-in', c.conceptId, 'node-2'));
+      c.edges.set('arrow-out', c.arrow('arrow-out', 'node-2', c.unchangedId));
+    });
+    return true;
+  });
+  await c.flush();
+  c.newActions();
+  const before = { node: c.read(c.entities, 'node-2'), incoming: c.read(c.edges, 'arrow-in'), outgoing: c.read(c.edges, 'arrow-out') };
+
+  // The same cascade the graph binding performs for a deleted concept.
+  c.run({ kind: 'delete', targets: ['node-2'] }, () => {
+    c.client.transact(() => {
+      for (const [id, record] of c.edges) {
+        if (['source_concept_uuid', 'target_concept_uuid'].some((field) => record.get(field) === 'node-2')) c.edges.delete(id);
+      }
+      c.entities.delete('node-2');
+    });
+    return true;
+  });
+  await c.flush();
+  c.assertConverged();
+
+  assert.notEqual(c.undoManager.undo(), null);
+  const [undo] = await c.flush();
+  assert.equal(undo.command_kind, 'create');
+  assert.deepEqual(undo.target_ids, ['arrow-in', 'arrow-out', 'node-2']);
+  assert.deepEqual(c.read(c.entities, 'node-2'), before.node);
+  assert.deepEqual(c.read(c.edges, 'arrow-in'), before.incoming);
+  assert.deepEqual(c.read(c.edges, 'arrow-out'), before.outgoing);
+  c.assertConverged();
+
+  assert.notEqual(c.undoManager.redo(), null);
+  const [redo] = await c.flush();
+  assert.equal(redo.command_kind, 'delete');
+  assert.equal(c.document.getMap('entities').has('node-2'), false);
+  c.assertConverged();
+
+  const actions = c.newActions();
+  assert.deepEqual(actions.map((action) => [action.command_kind, action.actor.user_id]),
+    [['delete', ALICE_ID], ['create', ALICE_ID], ['delete', ALICE_ID]]);
+  assert.deepEqual(actions[1].target_ids, ['arrow-in', 'arrow-out', 'node-2']);
+  assert.deepEqual(actions[1].changes.map(({ object_id, before: previous }) => [object_id, previous]).sort(),
+    [['arrow-in', null], ['arrow-out', null], ['node-2', null]]);
+});
+
+test('real client frames: undo and redo of move, layout and set-field', contract, async (t) => {
+  const c = await clientContractFixture(t);
+  c.run({ kind: 'create', targets: ['node-3', 'node-4'] }, () => {
+    c.client.transact(() => { c.entities.set('node-3', c.node('node-3', 1, 2)); c.entities.set('node-4', c.node('node-4', 3, 4)); });
+    return true;
+  });
+  await c.flush();
+  c.newActions();
+  const cases = [
+    ['move', ['node-3'], () => frontend.setGraphPosition(c.entities.get('node-3'), { x: 50, y: 60 }),
+      { 'node-3': { position_x: 1, position_y: 2 } }, { 'node-3': { position_x: 50, position_y: 60 } }],
+    ['layout', ['node-3', 'node-4'], () => {
+      c.client.transact(() => {
+        frontend.setGraphPosition(c.entities.get('node-3'), { x: 70, y: 80 });
+        frontend.setGraphPosition(c.entities.get('node-4'), { x: 90, y: 95 });
+      });
+      return true;
+    }, { 'node-3': { position_x: 50, position_y: 60 }, 'node-4': { position_x: 3, position_y: 4 } },
+    { 'node-3': { position_x: 70, position_y: 80 }, 'node-4': { position_x: 90, position_y: 95 } }],
+    ['set-field', ['node-3'], () => frontend.setGraphField(c.entities.get('node-3'), 'label', 'Renamed', frontend.schema),
+      { 'node-3': { label: 'node-3' } }, { 'node-3': { label: 'Renamed' } }],
+  ];
+  for (const [kind, targets, mutation, before, after] of cases) {
+    c.run({ kind, targets }, mutation);
+    await c.flush();
+    c.newActions();
+    const serverRecord = (id) => readGraphRecord(c.document.getMap('entities').get(id));
+
+    assert.notEqual(c.undoManager.undo(), null);
+    const [undo] = await c.flush();
+    assert.equal(undo.command_kind, kind);
+    assert.deepEqual(undo.target_ids, targets);
+    for (const [id, values] of Object.entries(before)) assert.deepEqual({ ...serverRecord(id), ...values }, serverRecord(id));
+    c.assertConverged();
+
+    assert.notEqual(c.undoManager.redo(), null);
+    const [redo] = await c.flush();
+    assert.equal(redo.command_kind, kind);
+    for (const [id, values] of Object.entries(after)) assert.deepEqual({ ...serverRecord(id), ...values }, serverRecord(id));
+    c.assertConverged();
+
+    const [undone, redone] = c.newActions();
+    assert.equal(undone.command_kind, kind);
+    assert.equal(redone.command_kind, kind);
+    assert.deepEqual(undone.actor, aliceActor);
+    assert.deepEqual(redone.actor, aliceActor);
+    assert.equal(undone.command_id, undo.command_id);
+    assert.equal(redone.command_id, redo.command_id);
+    c.undoManager.stopCapturing();
+  }
+});
+
+test('real client frames: Escape on a label input is accepted as its cancellation and keeps the earlier rename undoable', contract, async (t) => {
+  const c = await clientContractFixture(t);
+  c.run({ kind: 'create', targets: ['node-5'] }, () => { c.entities.set('node-5', c.node('node-5')); return true; });
+  await c.flush();
+  c.newActions();
+
+  const session = (value) => {
+    const handle = frontend.startGraphLabelInput(c.client, { objectKind: 'concept', objectId: 'node-5', property: 'label' });
+    const write = (text) => c.run({
+      kind: 'set-field', targets: ['node-5'], objectKind: 'concept', property: 'label', labelInput: handle,
+    }, () => frontend.setGraphField(c.entities.get('node-5'), 'label', text, frontend.schema, { labelInput: handle }));
+    write(value);
+    return { handle, write };
+  };
+  const renamed = session('B');
+  assert.equal(frontend.commitGraphLabelInput(c.client, renamed.handle), true);
+  await c.flush();
+  c.newActions();
+
+  const typing = session('BX');
+  typing.write('BXY');
+  assert.equal(frontend.cancelGraphLabelInput(c.client, typing.handle, () => typing.write('B')), true);
+  const frames = await c.flush();
+  assert.deepEqual(frames.map((emitted) => emitted.operation ?? emitted.command_kind), ['start', 'set-field', 'set-field', 'cancel']);
+  assert.ok(frames.at(-1).update, 'the cancellation carries the restoring update');
+  assert.equal(readGraphRecord(c.document.getMap('entities').get('node-5')).label, 'B');
+  c.assertConverged();
+  assert.equal(c.undoManager.undoStack.length, 2);
+  assert.equal(c.undoManager.redoStack.length, 0);
+  // Two keystrokes and the restoration, which is the undo of the session's step, then the closure.
+  const captured = captureDocumentChanges(c.document).changes.inputs.slice(-5).map((input) => input.kind);
+  assert.deepEqual(captured, ['label-input-start', 'action', 'action', 'action', 'label-input-cancel']);
+  const cancel = captureDocumentChanges(c.document).changes.inputs.at(-1);
+  assert.equal(cancel.restoration.result, 'applied');
+  assert.equal(cancel.actor.user_id, ALICE_ID);
+
+  // One undo now undoes the committed rename.
+  assert.notEqual(c.undoManager.undo(), null);
+  await c.flush();
+  assert.equal(readGraphRecord(c.document.getMap('entities').get('node-5')).label, 'node-5');
+  c.assertConverged();
+});
+
+test('real client frames: a command run during an open label input is its own step and Escape passes the scope check', contract, async (t) => {
+  const c = await clientContractFixture(t);
+  c.run({ kind: 'create', targets: ['node-6'] }, () => { c.entities.set('node-6', c.node('node-6', 1, 2)); return true; });
+  await c.flush();
+  c.newActions();
+
+  const handle = frontend.startGraphLabelInput(c.client, { objectKind: 'concept', objectId: 'node-6', property: 'label' });
+  const write = (text) => c.run({
+    kind: 'set-field', targets: ['node-6'], objectKind: 'concept', property: 'label', labelInput: handle,
+  }, () => frontend.setGraphField(c.entities.get('node-6'), 'label', text, frontend.schema, { labelInput: handle }));
+  write('typed');
+  // A touch drag moves the concept while its label input is still open.
+  c.run({ kind: 'move', targets: ['node-6'] }, () => frontend.setGraphPosition(c.entities.get('node-6'), { x: 50, y: 60 }));
+  assert.equal(c.undoManager.undoStack.length, 3, 'create, label step and move are separate steps');
+  assert.equal(frontend.cancelGraphLabelInput(c.client, handle, () => write('node-6')), true);
+
+  const frames = await c.flush();
+  assert.deepEqual(frames.map((emitted) => emitted.operation ?? emitted.command_kind), ['start', 'set-field', 'move', 'cancel']);
+  const record = readGraphRecord(c.document.getMap('entities').get('node-6'));
+  assert.equal(record.label, 'node-6');
+  assert.deepEqual([record.position_x, record.position_y], [50, 60]);
+  c.assertConverged();
+  assert.equal(c.undoManager.undoStack.length, 2);
+  assert.equal(c.undoManager.redoStack.length, 0);
+  const cancel = captureDocumentChanges(c.document).changes.inputs.at(-1);
+  assert.equal(cancel.kind, 'label-input-cancel');
+  assert.equal(cancel.restoration.result, 'applied');
+
+  // The move survived the Escape and is still the newest step.
+  assert.notEqual(c.undoManager.undo(), null);
+  await c.flush();
+  const undone = readGraphRecord(c.document.getMap('entities').get('node-6'));
+  assert.deepEqual([undone.position_x, undone.position_y], [1, 2]);
+  c.assertConverged();
 });

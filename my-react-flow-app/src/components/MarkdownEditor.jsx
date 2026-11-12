@@ -38,7 +38,7 @@ import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
 import { WikiYjsHistoryPlugin } from '../plugins/WikiYjsHistoryPlugin';
-import { mergeIntoPreviousStep } from '../yjs/wikiHistory';
+import { mergeIntoPreviousStep } from '../yjs/undoHistory';
 import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
 import { UnmentionedRelations } from './UnmentionedRelations';
 import * as Y from 'yjs';

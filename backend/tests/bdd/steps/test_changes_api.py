@@ -3965,6 +3965,16 @@ def project_intentional_lifecycle(
             captured.append(lifecycle_record_change("arrow", LIFECYCLE_ARROW, deleted=True))
         targets = [LIFECYCLE_CONCEPT_ID]
         payload["deleted_concepts"] = targets
+    elif operation == "restored concept creation":
+        # What undoing a cascaded concept deletion saves: the concept and its arrow again, same identities.
+        concept, arrow = scenario["boundary_other"], scenario["boundary_arrow"]
+        payload["concepts"] = [deepcopy(concept)]
+        payload["arrows"] = [deepcopy(arrow)]
+        captured = [
+            lifecycle_record_change("concept", deepcopy(concept), deleted=False),
+            lifecycle_record_change("arrow", deepcopy(arrow), deleted=False),
+        ]
+        targets = [change["object_id"] for change in captured]
     else:
         assert operation in {"concept creation", "arrow creation", "related concept creation"}
         captured = []
@@ -4069,6 +4079,20 @@ def assert_lifecycle_entry(entry: dict[str, Any], scenario: dict[str, Any], kb_i
     assert "wiki_content" not in json.dumps(entry)
     assert "A jazz pianist and singer." not in json.dumps(entry)
     assert "A jazz trumpeter." not in json.dumps(entry)
+
+
+@then("the newest Changes entry is Alice's lifecycle command")
+def newest_entry_is_alices_lifecycle_command(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    """An undo or redo is an ordinary command: the invoking account owns it as a fresh creation or deletion."""
+    action = changes_state["lifecycle_action"]
+    newest = read_changes(real_api_client, real_backend_state, changes_state)["items"][0]
+    assert newest["category"] == ("deletion" if action["command_kind"] == "delete" else "creation")
+    assert newest["status"] == "completed"
+    contributor, = newest["contributors"]
+    assert contributor["user_id"] == changes_state["alice"].user_id
+    assert contributor["name"] == "Alice Vermeer"
 
 
 @then("the reader sees one completed creation with the exact command identities and historical graph values")
@@ -4887,6 +4911,28 @@ def read_distinct_final_layouts(
         assert entry["details"]["action_id"] == action["action_id"]
         assert entry["details"]["command_id"] == action["command_id"]
         assert entry["details"]["target_ids"] == action["target_ids"]
+
+
+@then("the reader sees the layout and its undo as two layout summaries by Alice that return the original positions")
+def read_layout_and_its_undo(
+    real_backend_state: SimpleNamespace, real_api_client: TestClient, changes_state: dict[str, Any],
+) -> None:
+    undo, layout = read_changes(real_api_client, real_backend_state, changes_state)["items"]
+    alice_id = changes_state["alice"].user_id
+    assert layout["group_id"] != undo["group_id"]
+    assert_selected_positions(layout, alice_id, [
+        (BULK_MILES_ID, "Miles Davis", 12, 34, 37, 25), (BULK_NINA_ID, "Nina Simone", 100, 34, 125, 25),
+    ], kind="layout")
+    assert_selected_positions(undo, alice_id, [
+        (BULK_MILES_ID, "Miles Davis", 37, 25, 12, 34), (BULK_NINA_ID, "Nina Simone", 125, 25, 100, 34),
+    ], kind="layout")
+    for entry, action in [(undo, changes_state["position_actions"][1]), (layout, changes_state["position_actions"][0])]:
+        assert entry["details"]["action_id"] == action["action_id"]
+        assert entry["details"]["command_id"] == action["command_id"]
+    graph = read_projection_snapshot(real_api_client, real_backend_state)
+    positions = {item["concept_uuid"]: (item["position_x"], item["position_y"]) for item in graph["concepts"]}
+    assert positions[BULK_MILES_ID] == (12, 34)
+    assert positions[BULK_NINA_ID] == (100, 34)
 
 
 @when("the service retries the selected command batch and repeats its sparse positions and accepted input")

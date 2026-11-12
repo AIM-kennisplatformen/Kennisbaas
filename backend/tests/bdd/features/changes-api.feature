@@ -662,6 +662,47 @@ Feature: Retained knowledgebase Changes
     And Alice saves one intentional "created concept deletion" lifecycle command
     Then the creation keeps its recorded label and values but marks only its own missing target unavailable
 
+  # Collaborative undo (epic #141) sends the inverse command as an ordinary command of the invoking
+  # account: undo of a creation is a deletion, undo of a deletion a creation, redo repeats the original.
+  # Undo of a movement and of a rename is covered by the net-zero scenarios above.
+  Scenario: Undo and redo of a created related concept are ordinary lifecycle commands by the same account
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "related concept creation" lifecycle command
+    And the Changes clock advances by 1 seconds
+    And Alice saves one intentional "created concept deletion" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the newest Changes entry is Alice's lifecycle command
+    When the Changes clock advances by 1 seconds
+    And Alice saves one intentional "related concept creation" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the newest Changes entry is Alice's lifecycle command
+
+  Scenario: Undo and redo of a cascaded concept deletion restore and remove the concept with its arrow
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves one intentional "concept deletion" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    When the Changes clock advances by 1 seconds
+    And Alice saves one intentional "restored concept creation" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the newest Changes entry is Alice's lifecycle command
+    When the Changes clock advances by 1 seconds
+    And Alice saves one intentional "concept deletion" lifecycle command
+    Then the lifecycle content is checkpointed without changing unrelated graph or wiki content
+    And the newest Changes entry is Alice's lifecycle command
+
+  Scenario: Undo of a final layout is a second layout summary that returns the original positions
+    Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
+    And a musician pair with saved wikis and an arrow is ready for graph boundary edits
+    And the Changes clock reads "2026-11-08T12:00:00Z"
+    When Alice saves a "layout" position command for "Miles and Nina" ending at (37, 25) and (125, 25)
+    And the Changes clock advances by 1 seconds
+    And Alice saves a "layout" position command for "Miles and Nina" ending at (12, 34) and (100, 34)
+    Then the reader sees the layout and its undo as two layout summaries by Alice that return the original positions
+
   Scenario: A no-effect deletion checkpoint is not successful deletion activity
     Given an isolated music knowledgebase with Alice Vermeer and an authorized reader
     And a musician pair with saved wikis and an arrow is ready for graph boundary edits

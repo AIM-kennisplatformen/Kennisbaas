@@ -96,6 +96,7 @@ import {
 } from './utils/flowLayoutGeometry';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
 import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, completeLayoutClaim, releaseLayoutClaim } from './utils/layoutClaim';
+import { isUndoableLayoutSource } from './utils/layoutSource';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
@@ -1565,6 +1566,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
     applyFcosePositions({
       source,
+      // The automatic initial layout of a new knowledgebase is no step of the user.
+      undoable: isUndoableLayoutSource(source),
       randomize: options.randomize,
       isCurrent,
       expectedNodeIds: getVisibleGraphEntities(Array.from(ydoc.getMap('entities').values(), graphRecords.readGraphRecord), true, graphSubset)

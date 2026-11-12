@@ -239,7 +239,7 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     e.stopPropagation();
   }, []);
 
-  // Click-outside detection: keeps value and exits (AC-7)
+  // Click-outside detection (mouse, touch and pen): keeps value and exits (AC-7)
   useEffect(() => {
     if (!edgeId) return;
 
@@ -250,12 +250,12 @@ export function InlineEdgeLabelInput({ edgeId, nodes, edges, onClose, tabFocusNo
     };
 
     const rafId = requestAnimationFrame(() => {
-      document.addEventListener('mousedown', handleClickOutside, true);
+      document.addEventListener('pointerdown', handleClickOutside, true);
     });
 
     return () => {
       cancelAnimationFrame(rafId);
-      document.removeEventListener('mousedown', handleClickOutside, true);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
     };
   }, [edgeId, exitEditMode]);
 

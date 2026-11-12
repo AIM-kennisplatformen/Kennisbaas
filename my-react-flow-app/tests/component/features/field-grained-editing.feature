@@ -39,6 +39,18 @@ Feature: Field-grained collaborative graph editing
       | arrow   | commit    | draft    |
       | arrow   | cancel    | original |
 
+  Scenario Outline: A press outside an open label input closes it and keeps the draft for every pointer type
+    Given an open "<surface>" label input contains a live provisional label
+    When a "<pointer>" pointer presses outside the input
+    Then the input closes and the provisional label stays stored
+
+    Examples:
+      | surface | pointer |
+      | canvas  | touch   |
+      | canvas  | pen     |
+      | arrow   | touch   |
+      | arrow   | pen     |
+
   Scenario: Rapid arrow label typing remains live and cancellable
     Given the forward arrow label input is open
     When I replace the label with a long draft using native keystrokes without pauses

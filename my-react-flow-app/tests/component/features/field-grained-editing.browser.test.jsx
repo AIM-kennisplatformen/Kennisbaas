@@ -263,6 +263,28 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       }
     });
   });
+  ScenarioOutline('A press outside an open label input closes it and keeps the draft for every pointer type', ({ Given, When, Then }, { surface, pointer }) => {
+    Given('an open "<surface>" label input contains a live provisional label', async () => {
+      completionAvailable = true;
+      if (surface === 'arrow') await openArrowEditor();
+      else {
+        await openEditor(false, surface);
+        await screen.getByTestId('node-title').dblClick();
+      }
+      completionCase = { surface, original: surface === 'arrow' ? 'member of' : 'Luna' };
+      await labelInput().fill('Pressed-away draft');
+      expect(labelValue()).toBe('Pressed-away draft');
+    });
+    When('a "<pointer>" pointer presses outside the input', async () => {
+      // The outside listener is (re)armed on the next animation frame after each render.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerType: pointer }));
+    });
+    Then('the input closes and the provisional label stays stored', async () => {
+      await expect.element(labelInput()).not.toBeInTheDocument();
+      expect(labelValue()).toBe('Pressed-away draft');
+    });
+  });
   Scenario('Rapid arrow label typing remains live and cancellable', ({ Given, When, Then }) => {
     const draft = 'A long forward arrow label typed rapidly without losing any provisional content';
     Given('the forward arrow label input is open', openArrowEditor);
