@@ -389,6 +389,129 @@ running stack:
 docker compose exec typedb sh -c 'grep "open files" /proc/1/limits; ls /proc/1/fd | wc -l'
 ```
 
+#### Backups
+
+The `backup` Compose service exports every TypeDB database with TypeDB's own
+export and uploads one archive to SURF Research Drive over WebDAV. The export
+covers the registry (users, teams), every knowledgebase, and each
+`__tbv2_journal` companion. Each archive,
+`kennisbaas-typedb-<UTC timestamp>.tar.gz`, holds per database the schema as
+TypeQL (`<db>.schema.typeql`), the data as `<db>.data.typedb`, and a
+`manifest.json` with SHA-256 checksums and the TypeDB server version. The
+Hocuspocus collaboration journal is not included; see "Restoring" below for
+what that means.
+
+Every archive is a full, self-contained export; there are no incremental
+archives. Retention keeps the archives of the last 30 days. It also keeps the
+first archive of each of the last 12 calendar months (UTC). Damage noticed
+after a month still has a good version to go back to: about 42 archives in
+all.
+
+The service idles. A Dokploy schedule runs the export. In the Dokploy app:
+
+1. In **Environment**, set the Research Drive credentials. Use a
+   password-protected public link to a dedicated folder, with upload, edit
+   and delete permissions. Delete permission is needed to prune old archives.
+   Its password then opens only that folder. Put the password in single
+   quotes: Compose expands `$` in unquoted or double-quoted values, so
+   `p$ss` would silently become `p`.
+
+   ```
+   RESEARCH_DRIVE_URL=https://han.data.surf.nl/public.php/dav/files/<share token>/
+   RESEARCH_DRIVE_USER=anonymous
+   RESEARCH_DRIVE_PASSWORD='<share password>'
+   # Empty: the root of the share.
+   RESEARCH_DRIVE_FOLDER=
+   # 0 keeps everything, for upload-only shares.
+   BACKUP_RETENTION_DAYS=30
+   # First archive of each of the last 12 months.
+   BACKUP_MONTHLY_KEEP=12
+   ```
+
+   An account WebDAV password also works, with
+   `RESEARCH_DRIVE_URL=https://han.data.surf.nl/remote.php/webdav/` and the
+   user name shown when you create the password. It opens the whole account,
+   so prefer the share.
+2. In **Schedules**, add a compose job: service `backup`, cron `0 3 * * *`
+   (03:00 in the server's time zone), command
+   `uv run --no-sync python -m app.backup.typedb_backup`. Run it once by hand
+   and check its log and the share.
+
+A run retries a failed upload once and checks the stored size before deleting
+anything. Old archives are deleted only after that check. Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Archive stored; expired archives removed |
+| 1 | Nothing stored, nothing deleted: export, upload or size check failed, or TypeDB returned no databases |
+| 2 | Configuration missing or invalid |
+| 3 | Archive stored, but removing old archives failed |
+
+Watch the schedule's log. An expired share link, a full quota or a deleted
+schedule shows up only there.
+
+The share's delete permission also lets a compromised host delete the
+archives. Keep the Nextcloud trash and file versions of the share owner
+enabled; they are the fallback. A restore's `latest` ignores archive names
+dated in the future, so a planted file cannot become the newest backup.
+
+Test locally against a separate folder, never the production one. A test
+archive in the production folder becomes `latest` and can be kept for a
+year as a month's first archive. Put the variables above in the repository's
+`.env` with `RESEARCH_DRIVE_FOLDER=local-test`, then:
+
+```bash
+docker compose up -d --build typedb backup
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup                  # upload
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup --output-dir /tmp/out   # local only
+```
+
+##### Restoring
+
+`app.backup.typedb_restore` imports an archive's databases into TypeDB. It
+verifies every checksum first, refuses to overwrite an existing database, and
+always restores a knowledgebase together with its `__tbv2_journal`. If an
+import fails halfway, it names the databases it already imported, so you can
+delete them before trying again.
+
+**Restore only into a TypeDB whose collaboration journal is empty**, such as a
+new or wiped server. The Hocuspocus journal (`collaboration-journal` volume)
+keeps sequence checkpoints per knowledgebase. A knowledgebase restored from an
+older archive is behind a journal that kept running. Hocuspocus then rejects
+the room ("TypeDB snapshot predates the retired journal checkpoint") and
+projection stalls. Restoring a single knowledgebase into a running deployment
+therefore needs a data-epoch rotation for that knowledgebase first. That is
+not automated; plan it with Robert. See
+[hocuspocus-server/README.md](hocuspocus-server/README.md#backup-and-rollback).
+
+A restore also brings back the registry as it was. Users, team memberships
+and access removed after the archive return, and later ones disappear.
+
+On a new server, start only `typedb` and `backup`. The backend creates the
+registry on startup, after which the restore would refuse to overwrite it:
+
+```bash
+docker compose up -d typedb backup
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_restore --from-drive latest --list
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_restore --from-drive latest
+docker compose up -d
+```
+
+`--database music_kb` restores one knowledgebase. A local archive works too:
+copy it into the container and pass its path instead of `--from-drive`.
+Compare the manifest's `typedb_server` with the running TypeDB version before
+importing.
+
+On the Dokploy host, do not run `docker compose` in the app's code directory.
+That addresses a different Compose project and starts a second, empty TypeDB.
+Pause Autodeploy, stop the app's `backend` and `hocuspocus` containers, and
+run the restore in the app's own backup container:
+
+```bash
+docker ps --filter label=com.docker.compose.service=backup --format '{{.Names}}'
+docker exec <backup container> uv run --no-sync python -m app.backup.typedb_restore --from-drive latest --list
+```
+
 Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
 variables override file values, and constructor arguments override both. The
 backend BDD runner uses `pytest-bdd` 9.0.0 with `gherkin-official` 42.0.1 locked
