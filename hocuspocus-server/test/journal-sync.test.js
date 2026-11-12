@@ -353,6 +353,70 @@ test('restoring a wiki registry entry during acceptance supersedes the captured 
   assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Stored' }]);
 });
 
+test('a deleted concept re-created with the same uuid persists its surviving wiki text again', async (t) => {
+  const { document, entities, journal, accept } = await setup(t, { graph: { concepts: [person('one', { wiki_content: '# Stored' })], arrows: [] } });
+  // The frontend delete command removes only the entity records; the wiki root and registry entry stay in the live document.
+  entities.delete('one');
+  await accept();
+  assert.deepEqual(journal.batches[0].deleted_concepts, ['one']);
+  entities.set('one', entityRecord(person('one')));
+  await accept();
+  assert.equal(journal.batches[1].concepts[0].concept_uuid, 'one');
+  assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Stored' }]);
+  assert.equal(document.getMap('wikis').get('one'), 'registered');
+});
+
+test('a delete undone by a peer UndoManager persists the surviving wiki text again', async (t) => {
+  const { document, entities, journal, accept } = await setup(t, { graph: { concepts: [person('one', { wiki_content: '# Stored' })], arrows: [] } });
+  const peer = new Y.Doc();
+  t.after(() => peer.destroy());
+  Y.applyUpdate(peer, Y.encodeStateAsUpdate(document));
+  const undoManager = new Y.UndoManager(peer.getMap('entities'));
+  const relay = (source, target) => {
+    const vector = Y.encodeStateVector(target);
+    Y.applyUpdate(target, Y.encodeStateAsUpdate(source, vector), 'peer');
+  };
+  peer.getMap('entities').delete('one');
+  relay(peer, document);
+  await accept();
+  assert.equal(entities.has('one'), false);
+  assert.deepEqual(journal.batches[0].deleted_concepts, ['one']);
+  undoManager.undo();
+  relay(peer, document);
+  assert.equal(entities.has('one'), true);
+  await accept();
+  assert.equal(journal.batches[1].concepts[0].concept_uuid, 'one');
+  assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '# Stored' }]);
+});
+
+test('an ordinary creation without a wiki root sends no wiki content', async (t) => {
+  const { entities, journal, accept } = await setup(t);
+  entities.set('one', entityRecord(person('one')));
+  await accept();
+  assert.equal(journal.batches[0].concepts[0].concept_uuid, 'one');
+  assert.deepEqual(journal.batches[0].wikis, []);
+});
+
+test('an intentionally cleared wiki stays empty when its deleted concept is re-created', async (t) => {
+  const { document, entities, journal, accept } = await setup(t, { graph: { concepts: [person('one', { wiki_content: '# Stored' })], arrows: [] } });
+  entities.delete('one');
+  await accept();
+  document.getMap('wikis').delete('one');
+  entities.set('one', entityRecord(person('one')));
+  await accept();
+  assert.equal(journal.batches[1].concepts[0].concept_uuid, 'one');
+  assert.deepEqual(journal.batches[1].wikis, [{ concept_uuid: 'one', wiki_content: '' }]);
+});
+
+test('replacing an entity record during hydration does not mark its registered wiki dirty', async (t) => {
+  const { document, entities, journal, accept } = await setup(t, { graph: { concepts: [person('one', { wiki_content: '# Stored' })], arrows: [] } });
+  const revision = document.__contentRevision;
+  document.transact(() => { entities.set('one', entityRecord(person('one'))); }, 'typedb:hydrate');
+  await accept();
+  assert.deepEqual(journal.batches[0], emptyChanges);
+  assert.equal(document.__contentRevision, revision);
+});
+
 test('captures are deeply frozen without retaining mutable live JSON values', async (t) => {
   const { document, entities, edges } = await setup(t, { graph: {
     concepts: [person()],

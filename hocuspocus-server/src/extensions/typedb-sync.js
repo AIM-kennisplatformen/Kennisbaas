@@ -128,6 +128,22 @@ export function trackDocumentChanges(document, templateFor = makeTemplateResolve
     registryWikiTransactions.set(transaction, affected);
   };
   registry.observe(registryObserver);
+  // A delete removes the concept (and its wiki) from storage but leaves the wiki root and
+  // registry entry in the live document. Re-adding the key (e.g. undoing the delete) must
+  // send that surviving text again, or it is lost on the next room load.
+  const entities = document.getMap('entities');
+  const entitiesObserver = (event, transaction) => {
+    if (isIgnoredTransaction(transaction)) return;
+    for (const [id, change] of event.changes.keys) {
+      if (change.action === 'delete') continue;
+      const key = String(id);
+      if (!registry.has(key) || !document.share.has(`${WIKI_ROOT_PREFIX}${key}`)) continue;
+      document.__dirtyWikiRootVersions.set(key, document.__contentRevision + 1);
+      document.__wikiRegistryClears.delete(key);
+      changedTransactions.add(transaction);
+    }
+  };
+  entities.observe(entitiesObserver);
   const afterTransaction = (transaction) => {
     const ignored = isIgnoredTransaction(transaction);
     const roots = new Set();
@@ -154,6 +170,7 @@ export function trackDocumentChanges(document, templateFor = makeTemplateResolve
     detachConcepts();
     detachArrows();
     registry.unobserve(registryObserver);
+    entities.unobserve(entitiesObserver);
     document.off('afterTransaction', afterTransaction);
   });
 }
