@@ -1,5 +1,5 @@
 import { createUndoManager } from '@lexical/yjs';
-import { releaseStackItem } from './undoHistory';
+import { limitHistoryDepth } from './undoHistory';
 
 /** Epic #141: the wiki keeps the newest 100 undoable steps. */
 export const WIKI_HISTORY_DEPTH = 100;
@@ -11,11 +11,6 @@ export const WIKI_HISTORY_DEPTH = 100;
  */
 export function createWikiUndoManager(binding, depth = WIKI_HISTORY_DEPTH) {
   const undoManager = createUndoManager(binding, binding.root);
-  undoManager.on('stack-item-added', ({ type }) => {
-    const stackName = type === 'undo' ? 'undoStack' : 'redoStack';
-    while (undoManager[stackName].length > depth) {
-      releaseStackItem(undoManager, undoManager[stackName].shift());
-    }
-  });
+  limitHistoryDepth(undoManager, depth);
   return undoManager;
 }

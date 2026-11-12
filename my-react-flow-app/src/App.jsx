@@ -42,6 +42,7 @@ import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchem
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
+import { useGraphUndo } from './hooks/useGraphUndo';
 import * as graphRecords from './yjs/graphRecords';
 import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
@@ -3319,7 +3320,10 @@ function YjsInitializer({
     }
   }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
+  const canUserMutate = !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked';
   const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard, contextMatches ? schema : null);
+  // One graph history per Y.Doc: a replaced document (knowledgebase switch, STALE_DOCUMENT recovery) starts empty.
+  const graphUndo = useGraphUndo(ydoc, canUserMutate);
   useEffect(() => {
     window.graphRecords = graphRecords;
     window.graphSchema = contextMatches ? schema : null;
@@ -3414,7 +3418,8 @@ function YjsInitializer({
     confirmPendingChanges,
     requestProjectionStatus,
     userMutationGuard,
-    canUserMutate: !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked',
+    canUserMutate,
+    graphUndo,
   };
 
   return (

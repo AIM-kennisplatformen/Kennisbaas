@@ -2,7 +2,7 @@ import { toBase64 } from 'lib0/buffer';
 import { uuidv4 } from 'lib0/random';
 import { isSameCollaborationAccount } from './collaborationSession.js';
 import { getTransactionRecordIds } from '../yjs/graphRecords.js';
-import { mergeIntoPreviousStep, releaseStackItem } from '../yjs/undoHistory.js';
+import { dropStackItem, isolateStep, mergeIntoPreviousStep, releaseStackItem } from '../yjs/undoHistory.js';
 
 const documents = new WeakMap();
 const retiredDocuments = new WeakSet();
@@ -357,19 +357,14 @@ function sessionSteps(history, input) {
  */
 function undoSessionStep(history, step, operation) {
   const { undoManager } = history;
-  const { undoStack, redoStack } = undoManager;
-  const earlier = undoStack.splice(0, undoStack.indexOf(step));
-  const later = undoStack.splice(1);
   history.cancelling = operation;
   let undone;
   try {
-    undone = undoManager.undo();
+    undone = isolateStep(undoManager.undoStack, step, () => undoManager.undo());
   } finally {
     history.cancelling = null;
-    undoStack.unshift(...earlier);
-    undoStack.push(...later);
   }
-  const redo = undone === null ? null : redoStack.pop();
+  const redo = undone === null ? null : undoManager.redoStack.pop();
   releaseStackItem(undoManager, step);
   if (redo) releaseStackItem(undoManager, redo);
   undoManager.emit('stack-item-dropped', [{ stackItem: redo ?? step, type: redo ? 'redo' : 'undo' }, undoManager]);
@@ -379,12 +374,7 @@ function undoSessionStep(history, step, operation) {
 /** Forget steps that a setter restore replaced; their changes are no longer undoable on their own. */
 function dropSessionSteps(history, steps) {
   if (!history) return;
-  const { undoManager } = history;
-  for (const step of steps) {
-    undoManager.undoStack.splice(undoManager.undoStack.indexOf(step), 1);
-    releaseStackItem(undoManager, step);
-    undoManager.emit('stack-item-dropped', [{ stackItem: step, type: 'undo' }, undoManager]);
-  }
+  for (const step of steps) dropStackItem(history.undoManager, 'undo', step);
 }
 
 /**
@@ -407,18 +397,32 @@ function resolveHistoryCommand(document, metadata, transaction) {
   return true;
 }
 
+/**
+ * Whether the document may issue a command now: not retired, and, once a
+ * transport is attached, its owner is current and its pending queue has room.
+ * `runGraphCommand` refuses on exactly this; an undo or redo cannot be refused
+ * from `beforeTransaction`, so its caller asks first.
+ */
+export function canRunGraphCommand(document) {
+  if (!document || retiredDocuments.has(document)) return false;
+  const state = documents.get(document);
+  return !state || (state.ownerIsCurrent(state.owner) && hasCapacity(state));
+}
+
+/** The command (`kind`, `targets`, `labelInput`) a recorded undo step remembers; undefined for a step of another source. */
+export function getGraphStep(stackItem) {
+  return stackItem.meta.get(STEP);
+}
+
 /** Execute the existing guarded mutation without replacing an outer binding origin. */
 export function runGraphCommand(document, descriptor, mutation) {
-  if (!document || retiredDocuments.has(document)) return false;
+  if (!canRunGraphCommand(document)) return false;
   const scoped = descriptor != null && Object.hasOwn(descriptor, 'labelInput');
   if (scoped && (descriptor.kind !== 'set-field' || descriptor.targets.length !== 1
     || !isGraphLabelInputCurrent(document, descriptor.labelInput, descriptor.objectKind, descriptor.targets[0], descriptor.property))) return false;
   const input = scoped ? labelInputs.get(descriptor.labelInput) : null;
   const state = documents.get(document);
-  if (state) {
-    if (!state.ownerIsCurrent(state.owner) || !hasCapacity(state)) return false;
-    arm(state, state.current);
-  }
+  if (state) arm(state, state.current);
   let accepted = false;
   const execute = () => document.transact((transaction) => {
     const previous = commandTransactions.get(transaction);
@@ -471,8 +475,12 @@ export function isUndoableTransaction(transaction) {
  * Yjs commits the undo under that outer origin, records it as a new edit and
  * breaks redo; that is refused with an error.
  *
- * `stack-item-dropped` is emitted on the manager when an Escape-cancelled label
- * input discards its step (and the redo of it). Returns the detach function.
+ * `stack-item-dropped` (`{ stackItem, type }`, `type` the stack it left) is
+ * emitted on the manager whenever a step leaves the history without an undo or
+ * redo of it: an Escape-cancelled label input discards its step (and the redo of
+ * it), a setter restore drops the steps of its session, and a graph undo or redo
+ * that is blocked or refused drops its step (`dropStackItem`). Returns the detach
+ * function.
  */
 export function attachGraphUndoManager(document, undoManager) {
   if (undoHistories.has(document)) throw new Error('A graph undo manager is already attached to this document');
