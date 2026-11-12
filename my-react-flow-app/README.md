@@ -220,6 +220,11 @@ That file alone owns mock-worker startup, per-test handler reset, and shutdown.
 Tests import `mswWorker` from `tests/component/msw-worker.js`, not from the setup
 file, and declare their own API response fixtures.
 
+Browser local and session storage are cleared before and after each component
+test file, so account tokens and preferences cannot leak into the next file.
+Storage is preserved between Gherkin steps within a file. Fixtures must install
+their own account and knowledgebase entry state rather than inherit a session.
+
 Manual React updates import `act` from `tests/component/react-act.js`. It enables
 the act environment only around the awaited update and restores the previous
 setting afterward. The browser renderer owns that setting during rendering and
