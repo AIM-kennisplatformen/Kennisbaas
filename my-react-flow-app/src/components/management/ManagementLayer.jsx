@@ -1,5 +1,6 @@
 import { AdminUsersPage } from '../../pages/AdminUsersPage';
 import { KnowledgebasesPage } from '../../pages/KnowledgebasesPage';
+import { OnlinePage } from '../../pages/OnlinePage';
 import { TeamsPage } from '../../pages/TeamsPage';
 import { useUserSession } from '../../hooks/useUserSession';
 import { AccountPanel } from './AccountPanel';
@@ -9,6 +10,7 @@ const TITLES = {
   teams: 'Teams',
   knowledgebases: 'Knowledge bases',
   users: 'Users',
+  online: 'Online',
   account: 'Account',
 };
 
@@ -21,12 +23,14 @@ const ADMIN_TABS = [
   ...MEMBER_TABS,
   { id: 'knowledgebases', label: 'Knowledge bases' },
   { id: 'users', label: 'Users' },
+  { id: 'online', label: 'Online' },
 ];
 const WIDTH_BY_PANEL = {
   teams: 'wide',
   account: 'compact',
   knowledgebases: 'medium',
   users: 'medium',
+  online: 'medium',
 };
 
 export function ManagementLayer({
@@ -44,7 +48,7 @@ export function ManagementLayer({
     return null;
   }
 
-  const adminOnly = panel === 'knowledgebases' || panel === 'users';
+  const adminOnly = panel === 'knowledgebases' || panel === 'users' || panel === 'online';
   if (adminOnly && !session?.isAdmin) {
     return null;
   }
@@ -78,6 +82,7 @@ export function ManagementLayer({
           onSelectUser={(userId) => onSelectRecord?.('user', userId)}
         />
       ) : null}
+      {panel === 'online' ? <OnlinePage /> : null}
       {panel === 'account' ? <AccountPanel session={session} /> : null}
     </ManagementDrawer>
   );

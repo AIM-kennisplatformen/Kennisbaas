@@ -13,6 +13,7 @@ import { createRoomRegistry, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registr
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
 import { createGraphCapacityGuard } from './graph-capacity.js';
+import { createPresenceTracker } from './presence.js';
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -163,6 +164,7 @@ export function createRuntime({
     deadlineMs: storeSettleTimeoutMs,
   });
   const graphCapacity = createGraphCapacityGuard();
+  const presence = createPresenceTracker();
   const server = serverFactory({
     name: 'hocuspocus-collab-server',
     port: Number.parseInt(process.env.PORT || '1234', 10),
@@ -232,6 +234,7 @@ export function createRuntime({
       // The library hook chain defers callbacks. Install the public callback
       // directly so the ordered stateless frame captures before later updates.
       connection?.onStatelessCallback?.(onStateless);
+      presence.connected(socketId, { documentName, name: context?.user?.name });
       const document = instance.documents.get(documentName);
       const clientsCount = document?.getConnectionsCount?.() ?? 0;
       console.log(
@@ -303,7 +306,12 @@ export function createRuntime({
       return document;
     },
 
+    async onChange({ documentName, socketId }) {
+      presence.changed(socketId, documentName);
+    },
+
     async onDisconnect({ context, documentName, document, clientsCount, socketId }) {
+      presence.disconnected(socketId, documentName);
       await roomRegistry.disconnected({ documentName, socketId });
       console.log(
         `[DISCONNECT] Client disconnected from: ${documentName}`
@@ -445,6 +453,7 @@ export function createRuntime({
       drain: options.drain === true,
     }),
     roomRecords: roomRegistry.rooms,
+    presence,
   });
   const healthServer = httpServerFactory(controlHandler);
 

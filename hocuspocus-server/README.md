@@ -148,6 +148,20 @@ room loads are included in shutdown. These bounds cover lifecycle waits, not
 arbitrary event-loop stalls, graph-loading I/O or worker failure; maintenance
 remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
+### Control route for presence
+
+Service-authenticated `GET /presence` lists who has a room open on this
+process. The response is `{ "generatedAt", "rooms": [{ "documentName",
+"kbSlug", "lastChangeAt", "editors": [{ "name", "connectedAt",
+"lastChangeAt" }] }] }`. Each editor is one WebSocket on one room, so one
+person with two tabs appears twice. `lastChangeAt` is the last document update
+received from that socket. Awareness traffic such as cursors does not count,
+and server-side changes count for nobody. The list is process-local and starts
+empty after a restart, like the sockets themselves. The backend's admin-only
+`GET /admin/online` reads it for the editor's **Online** tab, so an admin can
+see who a deploy would disconnect. An unanswered route is reported as
+unknown, never as "nobody online".
+
 ## Persistence ownership
 
 `typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Restoring a wiki registration with a surviving content root creates a new dirty version, even while its deletion is being accepted. The frontend also invalidates its saved checkpoint for that restoration. Seeds and final layout positions use the same coordinator as ordinary edits.

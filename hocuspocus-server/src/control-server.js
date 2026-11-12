@@ -63,7 +63,7 @@ export function createControlRequestHandler({
   documents, isReady, serviceToken, backendClient, verifyToken,
   acceptDocumentChanges, journalCoordinator,
   flushDeadlineMs = ROOM_STORE_SETTLE_TIMEOUT_MS, openRoom = null, evictRoom = null, roomRecords = null,
-  acquireMaintenance, releaseMaintenance, maintenanceOwnership,
+  acquireMaintenance, releaseMaintenance, maintenanceOwnership, presence = null,
 }) {
   if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');
   if (typeof isReady !== 'function') throw new Error('isReady must be a function');
@@ -124,6 +124,19 @@ export function createControlRequestHandler({
         writeJson(response, 503, { status: 'error', documentName,
           errorCode: error?.code === 'GRAPH_LOAD_FAILED' ? 'GRAPH_LOAD_FAILED' : 'STARTUP_STATUS_UNAVAILABLE' });
       }
+      return;
+    }
+
+    // Who has a room open, for the backend's admin "Online" overview.
+    if (url.pathname === '/presence' && request.method === 'GET') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      const snapshot = presence?.snapshot() ?? { generatedAt: new Date().toISOString(), rooms: [] };
+      const rooms = [];
+      for (const room of snapshot.rooms) {
+        try { rooms.push({ ...room, kbSlug: getKnowledgebaseSlug(room.documentName) }); }
+        catch { /* not a knowledgebase room */ }
+      }
+      writeJson(response, 200, { generatedAt: snapshot.generatedAt, rooms });
       return;
     }
 

@@ -115,6 +115,7 @@ const MANAGEMENT_RECORD_PARAM_BY_PANEL = {
   account: null,
   knowledgebases: 'knowledgebase',
   users: 'user',
+  online: null,
 };
 
 function managementPanelSearchParams(searchParams, panel) {
