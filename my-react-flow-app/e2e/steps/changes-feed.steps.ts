@@ -1136,7 +1136,7 @@ async function assertRecoveredWikiEditor(state: ChangesState, reopenChanges = fa
   }
   await openChangesWiki(state, state.bob);
   const editor = state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
-  await expect(editor).toContainText(state.originalWikiText);
+  await expect(editor).toContainText(state.originalWikiText, { useInnerText: true });
   await expect(editor).toContainText(BOB_WIKI_NOTE);
   await expect(editor).toContainText(ALICE_WIKI_NOTE);
   await expect(editor).toContainText(RECOVERY_WIKI_NOTE);

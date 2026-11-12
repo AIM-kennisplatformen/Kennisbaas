@@ -330,6 +330,8 @@ These rules also apply to the native and component test owners above:
   the complete expected identity set and the relevant values on every client.
 - Capture baselines before actions. A switch must produce a new schema response;
   reconnect and retry assertions must compare content, not reuse stale evidence.
+  Capture and compare browser text in the same representation: a baseline from
+  `innerText()` requires `useInnerText: true` in text assertions.
 - Require positive readiness and successful HTTP responses. An absent error or
   an error body without an excluded UUID does not establish successful loading.
 - Visibility assertions must account for rendered geometry and effective
