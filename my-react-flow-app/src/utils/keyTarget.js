@@ -32,3 +32,19 @@ export function historyShortcutDirection(e, isMac = IS_MAC) {
   if (key === 'y' && !e.shiftKey) return 'redo';
   return null;
 }
+
+// Presses inside these belong to them, not to the graph behind: modal dialogs and popovers (a Radix popover is
+// `role="dialog"` too), and the wiki's formatting toolbar, which is portaled to the body and holds a `<select>`
+// that `keyTargetKind` takes for the canvas.
+const OWN_KEY_SURFACES = '[role="dialog"], [role="alertdialog"], .wiki-floating-toolbar';
+
+/**
+ * Whether a key press landed inside a dialog, a popover or the wiki formatting toolbar. Such a press never acts
+ * on the graph behind it: no Mod+Z, no Backspace that deletes a concept.
+ *
+ * @param {KeyboardEvent | Element | null | undefined} source - the key event, or the element that has focus
+ */
+export function isOwnKeySurface(source) {
+  const el = typeof source?.closest === 'function' ? source : (source?.composedPath?.()[0] ?? source?.target);
+  return Boolean(el?.closest?.(OWN_KEY_SURFACES));
+}

@@ -41,7 +41,7 @@ Feature: Retained graph change transport
     And Bob opens latest Changes before Alice edits
     When Alice creates a concept and arrow together from the original concept handle
     Then Bob sees one attributed creation containing both new objects live
-    When Alice confirms deletion of the original concept and its connected content
+    When Alice deletes the original concept and its connected content
     Then Bob sees one historical cascade while the newly created concept survives
     When Bob reloads and reopens Changes from application-owned entry state
     Then the same creation and deletion identities and surviving graph remain readable

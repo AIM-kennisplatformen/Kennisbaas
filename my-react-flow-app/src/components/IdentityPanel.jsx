@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'jotai';
 import { YjsContext } from '../contexts/YjsContext';
-import { BookOpen, LogOut, RotateCcw, Settings, Shield, Users } from 'lucide-react';
+import { BookOpen, LogOut, Settings, Shield, Users } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -286,8 +286,6 @@ export function IdentityPanel({
   onManage,
   isAdmin = false,
   onLogout,
-  deleteConfirmSkipped = false,
-  onReenableDeleteConfirm,
 }) {
   const [switchOpen, setSwitchOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -472,20 +470,6 @@ export function IdentityPanel({
               <Settings className="size-4" />
               <span>Account settings</span>
             </button>
-            {deleteConfirmSkipped && (
-              <button
-                type="button"
-                data-testid="reenable-delete-confirm-button"
-                onClick={() => {
-                  setLogoutOpen(false);
-                  onReenableDeleteConfirm?.();
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <RotateCcw className="size-4" />
-                <span>Re-enable delete confirmation</span>
-              </button>
-            )}
             <button
               type="button"
               data-testid="identity-logout-button"

@@ -1,12 +1,8 @@
 import { useEffect } from 'react';
 import { CMD_EDIT_REDO, CMD_EDIT_UNDO } from '../commands';
-import { historyShortcutDirection, keyTargetKind } from '../utils/keyTarget';
+import { historyShortcutDirection, isOwnKeySurface, keyTargetKind } from '../utils/keyTarget';
 
 const COMMANDS = Object.freeze({ undo: CMD_EDIT_UNDO, redo: CMD_EDIT_REDO });
-
-// Presses inside these belong to them, not to the graph behind: modal dialogs, and the wiki's formatting
-// toolbar, which is portaled to the body and holds a `<select>` that keyTargetKind takes for the canvas.
-const OWN_SHORTCUT_SURFACES = '[role="dialog"], [role="alertdialog"], .wiki-floating-toolbar';
 
 /**
  * Mod+Z, Mod+Shift+Z and Mod+Y dispatch `edit.undo` and `edit.redo`, but only
@@ -21,7 +17,7 @@ export function useHistoryShortcuts(dispatch) {
     const onKeyDown = (event) => {
       const direction = historyShortcutDirection(event);
       if (!direction || keyTargetKind(event) !== 'canvas') return;
-      if ((event.composedPath?.()[0] ?? event.target)?.closest?.(OWN_SHORTCUT_SURFACES)) return;
+      if (isOwnKeySurface(event)) return;
       event.preventDefault();
       dispatch(COMMANDS[direction]);
     };

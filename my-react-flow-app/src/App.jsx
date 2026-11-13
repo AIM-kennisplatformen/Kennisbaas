@@ -5,16 +5,6 @@ import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { Button } from './components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './components/ui/dialog';
-import { Checkbox } from './components/ui/checkbox';
-import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
@@ -30,7 +20,6 @@ import { CollaborationStatus } from './components/CollaborationStatus';
 import { SharedDrawer } from './components/SharedDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
-import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
@@ -47,6 +36,7 @@ import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useGraphUndo } from './hooks/useGraphUndo';
 import { useGraphUndoControls } from './hooks/useGraphUndoControls';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
+import { useConceptDeletion } from './hooks/useConceptDeletion';
 import * as graphRecords from './yjs/graphRecords';
 import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
@@ -83,7 +73,6 @@ import {
 import {
   registerBuiltinCommands,
   useCommandDispatch,
-  CMD_NODE_DELETE,
   CMD_NODE_START_RENAME,
   CMD_EDGE_DELETE,
   CMD_EDGE_FLIP_DIRECTION,
@@ -99,7 +88,6 @@ import {
   getRelatedNodePlacement,
   hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
-import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
 import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS } from './utils/layoutClaim';
 
 // Register all built-in commands once, at module load time.
@@ -277,26 +265,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const hasAutoSeededLayoutRunRef = useRef(false);
   const [layoutClaimVersion, setLayoutClaimVersion] = useState(0);
 
-  // #32: confirmation dialog before a node (concept) is deleted. `resolve` is
-  // the pending promise resolver supplied by confirmNodeDeletion(); the dialog
-  // buttons settle it with true (delete) or false (cancel).
-  const [deleteConfirm, setDeleteConfirm] = useState({ open: false, count: 0 });
-  const deleteConfirmResolveRef = useRef(null);
-  // #32 follow-up: "don't ask again" checkbox state (reset each time the dialog
-  // opens) and an in-memory mirror of the persisted opt-out so confirmNodeDeletion
-  // can skip the dialog synchronously without re-reading localStorage every time.
-  const [dontAskAgain, setDontAskAgain] = useState(false);
-  // Mirror of the persisted opt-out. The ref gives confirmNodeDeletion a
-  // synchronous read (no callback churn); the state drives the user-menu
-  // affordance that lets the user re-enable the confirmation later.
-  const [deleteConfirmSkipped, setDeleteConfirmSkipped] = useState(readSkipDeleteConfirm);
-  const skipDeleteConfirmRef = useRef(deleteConfirmSkipped);
-  const setSkipDeleteConfirm = useCallback((value) => {
-    skipDeleteConfirmRef.current = value;
-    writeSkipDeleteConfirm(value);
-    setDeleteConfirmSkipped(value);
-  }, []);
-
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
   const pendingSelectionRef = useRef(null); // { node, viewport }
@@ -333,7 +301,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  const { setViewport, getViewport, getNodes, getNode, getEdge, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, getNodes, getEdges, getNode, getEdge, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const {
     schema,
     loading: schemaLoading,
@@ -1605,93 +1573,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     clearCcnRef.current = clearCcn;
   }, [clearCcn]);
 
-  // #32: open the "delete concept?" dialog and wait for the user's choice.
-  // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
-  // Delete path (onBeforeDelete) and the context-menu delete handler so both
-  // ask for the same confirmation.
-  const confirmNodeDeletion = useCallback((count) => {
-    // #32 follow-up: the user opted out — delete straight away, no dialog.
-    if (skipDeleteConfirmRef.current) return Promise.resolve(true);
-    // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
-    // button is focused (a <button> is not an input/contenteditable), so a
-    // second delete can fire mid-confirmation. Ignoring it keeps the first
-    // request's target intact and avoids leaking the pending resolver — without
-    // this, a context-menu delete of X followed by Backspace (CCN Y selected)
-    // could resolve against Y and delete the wrong node.
-    if (deleteConfirmResolveRef.current) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      deleteConfirmResolveRef.current = resolve;
-      setDontAskAgain(false); // start each confirmation with the box unchecked
-      setDeleteConfirm({ open: true, count });
-    });
-  }, []);
-
-  // Settle the pending confirmation promise and close the dialog. Safe to call
-  // multiple times (e.g. button click followed by onOpenChange) — the resolver
-  // is consumed once.
-  const resolveDeleteConfirm = useCallback((confirmed) => {
-    const resolve = deleteConfirmResolveRef.current;
-    deleteConfirmResolveRef.current = null;
-    setDeleteConfirm({ open: false, count: 0 });
-    if (resolve) resolve(confirmed);
-  }, []);
-
-  // Confirm handler for the dialog's "Delete" button: persist the opt-out
-  // first (if checked) so future deletions skip the dialog, then proceed.
-  const handleConfirmDelete = useCallback(() => {
-    if (dontAskAgain) {
-      setSkipDeleteConfirm(true);
-    }
-    resolveDeleteConfirm(true);
-  }, [dontAskAgain, setSkipDeleteConfirm, resolveDeleteConfirm]);
-
-  // Re-enable the delete confirmation (undo "don't ask again"). Surfaced in the
-  // user menu only while the opt-out is active.
-  const handleReenableDeleteConfirm = useCallback(() => {
-    setSkipDeleteConfirm(false);
-  }, [setSkipDeleteConfirm]);
-
-  // Persist selected concepts before React Flow mutates its local node state.
-  // Waiting until onNodesDelete can race the controlled-node reconstruction,
-  // which may reintroduce the entity before the Y.js observer clears Jotai.
-  const onBeforeDelete = useCallback(
-    async ({ nodes: nodesToDelete }) => {
-      if (!nodesToDelete || nodesToDelete.length === 0) return true;
-      const confirmed = await confirmNodeDeletion(nodesToDelete.length);
-      if (!confirmed) return false;
-      deleteEntities(nodesToDelete.map((node) => String(node.id)));
-      return true;
-    },
-    [confirmNodeDeletion, deleteEntities],
-  );
-
-  // #35: persist Backspace/Delete node removals to Y.js. React Flow only mutates
-  // local React state for node removals (onNodesChange), so without this the
-  // entity stays in the Y.js maps and the node reappears after a refresh.
-  // #32: also close the wiki/DetailPanel and clear the route when the deleted
-  // set contains the currently central node.
-  const onNodesDelete = useCallback(
-    (deleted) => {
-      if (!deleted || deleted.length === 0) return;
-      const deletedIds = deleted.map((n) => String(n.id));
-      // A node may be deleted while its CCN-activation timer is still pending;
-      // cancel it so the timer cannot select a node that no longer exists.
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      if (selectedNode && deletedIds.includes(String(selectedNode.id))) {
-        clearCcn();
-      }
-      // Persist entity removal (cascade-deletes connected edges in one Y.js
-      // transaction). Idempotent w.r.t. the edge 'remove' changes React Flow
-      // also emits for the same cascade.
-      deleteEntities(deletedIds);
-    },
-    [selectedNode, clearCcn, deleteEntities],
-  );
-
   const handleClosePanel = useCallback(() => {
     // Closing the panel clears the CCN; navigate imperatively so it is its own
     // history entry and the route flushes (see onPaneClick). AC-4.
@@ -1884,51 +1765,19 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     });
   }, [contextMenu, nodes]);
 
-  const handleContextDeleteNode = useCallback(async (nodeId) => {
-    contextMenuOpenRef.current = false;
-    setContextMenu(null);
-    // Cancel any pending CCN selection timer
+  // Deleting concepts (Backspace on the selection, the context menu, Delete or
+  // Backspace on the focused concept) asks no confirmation: it is one undo step.
+  const cancelPendingSelection = useCallback(() => {
+    // The deferred CCN timer must not select a node that is being deleted.
     if (pendingSelectionTimerRef.current) {
       clearTimeout(pendingSelectionTimerRef.current);
       pendingSelectionTimerRef.current = null;
       pendingSelectionRef.current = null;
     }
-    // #32: confirm before deleting (same dialog as the Backspace/Delete path).
-    const confirmed = await confirmNodeDeletion(1);
-    if (!confirmed) return;
-    // Delegate to command layer (handles CCN clearing + cascade deletion)
-    dispatch(CMD_NODE_DELETE, { nodeId });
-  }, [dispatch, confirmNodeDeletion]);
-
-  // Delete/Backspace with nothing selected removes the focused concept (#18
-  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
-  // so after an Escape-deselect the still-open wiki's concept had no keyboard
-  // route to deletion. Same confirmation and command as the context menu.
-  useEffect(() => {
-    const onDeleteKey = async (e) => {
-      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      // No `defaultPrevented` guard here: React Flow's own key watcher already
-      // calls preventDefault on every canvas Backspace (to stop the browser
-      // navigating back), so it says nothing about whether anything was deleted.
-      // AC-3: inside a text field the key edits text, never a concept.
-      if (keyTargetKind(e) !== 'canvas') return;
-      // A multi-selection is React Flow's own path; don't delete twice.
-      if (getNodes().some((n) => n.selected)) return;
-      const ccn = selectedNodeRef.current;
-      if (!ccn) return;
-      // The deferred CCN timer must not resurrect a node we are deleting.
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      const confirmed = await confirmNodeDeletion(1);
-      if (!confirmed) return;
-      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
-    };
-    window.addEventListener('keydown', onDeleteKey);
-    return () => window.removeEventListener('keydown', onDeleteKey);
-  }, [getNodes, confirmNodeDeletion, dispatch]);
+  }, []);
+  const { onBeforeDelete, onNodesDelete, onContextDeleteNode: handleContextDeleteNode } = useConceptDeletion({
+    deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu,
+  });
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -2400,13 +2249,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       }}
       isAdmin={liveUserSession?.isAdmin === true}
       onLogout={onLogout}
-      deleteConfirmSkipped={deleteConfirmSkipped}
-      onReenableDeleteConfirm={handleReenableDeleteConfirm}
     />
   ), [currentEntry.kbName, currentEntry.teamName, currentEntry.teamId, teamSlug,
     routeTeamSlug, identityUsername, currentUser, otherUsers, onEnterKnowledgebase,
-    searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout,
-    deleteConfirmSkipped, handleReenableDeleteConfirm]);
+    searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout]);
 
   return (
     <div style={{
@@ -2579,15 +2425,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           currentTypeName={tsmCurrentTypeName}
           onSelect={handleTsmSelect}
           onCancel={handleTsmCancel}
-        />
-
-        <DeleteConfirmationDialog
-          open={deleteConfirm.open}
-          count={deleteConfirm.count}
-          dontAskAgain={dontAskAgain}
-          onDontAskAgainChange={setDontAskAgain}
-          onCancel={() => resolveDeleteConfirm(false)}
-          onConfirm={handleConfirmDelete}
         />
       </div>
     </div>

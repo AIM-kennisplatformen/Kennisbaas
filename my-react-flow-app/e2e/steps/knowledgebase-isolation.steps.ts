@@ -161,8 +161,6 @@ When(
     await expect(node).toBeVisible();
     await node.click({ button: 'right' });
     await session.page.getByTestId('context-menu-delete-concept').click();
-    await expect(session.page.getByTestId('delete-confirm-dialog')).toBeVisible();
-    await session.page.getByTestId('delete-confirm-button').click();
 
     await expect.poll(
       () => session.page.evaluate((expectedLabel) =>

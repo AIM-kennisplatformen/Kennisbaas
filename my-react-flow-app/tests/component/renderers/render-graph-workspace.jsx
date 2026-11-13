@@ -10,10 +10,8 @@ import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
-import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog';
 import { SharedDrawer } from '@/components/SharedDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
-import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { getCurrentEntry, getStoredUserSession } from '@/utils/authSession';
 import { YjsProvider } from '@/contexts/YjsContext';
 import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
@@ -34,6 +32,7 @@ import { useGraphUndo } from '@/hooks/useGraphUndo';
 import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import { createGraphProjection } from '@/utils/graphProjection';
+import { useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
 import { useFcoseLayout } from '@/hooks/useFcoseLayout';
 import { useYjs } from '@/contexts/YjsContext';
@@ -116,7 +115,15 @@ function UndoLayer({
   );
 }
 
-export function GraphWorkspace({
+export function GraphWorkspace(props) {
+  return (
+    <ReactFlowProvider>
+      <GraphWorkspaceBody {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function GraphWorkspaceBody({
   initialEntities = DEFAULT_ENTITIES,
   initialEdges = DEFAULT_EDGES,
   initialWiki = '# Luna Rivers',
@@ -131,7 +138,6 @@ export function GraphWorkspace({
   onEntitiesChange = NOOP,
   realDetailPanel = false,
   initialSelectedIds = [],
-  confirmDeletes = false,
   schemaContext = null,
   // Opt-in: the drawer is fixed-position chrome that shifts everything rendered
   // after it, which moves the detail-panel wrapper over the graph pane. Only the
@@ -155,12 +161,10 @@ export function GraphWorkspace({
   const [selectedIds, setSelectedIds] = useState(() => new Set(initialSelectedIds));
   const [menuState, setMenuState] = useState(null);
   const createdCountRef = useRef(0);
-  const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
   const [tsmOpen, setTsmOpen] = useState(false);
   const pendingWikiNodeRef = useRef(null);
   const pendingNavigationRef = useRef(null);
   useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
-  const [dontAskAgain, setDontAskAgain] = useState(false);
   const collaborationSession = useMemo(() => ({
     editing: editingState,
     editBlockAt: editingState === CollaborationEditing.BLOCKED ? 0 : null,
@@ -409,25 +413,23 @@ export function GraphWorkspace({
     setMenuState(null);
   });
 
-  const deleteEntity = (entityId) => userMutationGuard(() => {
-    const normalizedId = String(entityId);
-    ydoc.getMap('entities').delete(normalizedId);
-    store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => String(id) !== normalizedId));
-    store.set(entityAtomFamily(normalizedId), null);
-    setEntitiesState((current) => current.filter((entity) => String(entity.concept_uuid) !== normalizedId));
-    const connected = edgesState.filter((edge) => (
-      String(edge.source_concept_uuid) === normalizedId || String(edge.target_concept_uuid) === normalizedId
-    ));
-    for (const edge of connected) ydoc.getMap('edges').delete(String(edge.arrow_uuid));
-    if (selectedId === normalizedId) setSelectedId(null);
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      next.delete(normalizedId);
-      return next;
-    });
-    setEdgesState((current) => current.filter((edge) => !connected.includes(edge)));
+  // As App does: one graph command, so the arrows go with the concepts and one Undo brings them all back.
+  const deleteEntities = (entityIds) => {
+    const ids = entityIds.map(String);
+    if (!binding.deleteEntities(ids)) return false;
+    const gone = new Set(ids);
+    store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => !gone.has(String(id))));
+    for (const id of ids) store.set(entityAtomFamily(id), null);
+    setEntitiesState((current) => current.filter((entity) => !gone.has(String(entity.concept_uuid))));
+    const connectedArrowIds = new Set(edgesState
+      .filter((edge) => gone.has(String(edge.source_concept_uuid)) || gone.has(String(edge.target_concept_uuid)))
+      .map((edge) => String(edge.arrow_uuid)));
+    if (gone.has(selectedId)) setSelectedId(null);
+    setSelectedIds((current) => new Set([...current].filter((id) => !gone.has(id))));
+    setEdgesState((current) => current.filter((edge) => !connectedArrowIds.has(String(edge.arrow_uuid))));
     setMenuState(null);
-  });
+    return true;
+  };
 
   const createEntityFromWiki = ({ label }) => {
     let result = null;
@@ -498,14 +500,6 @@ export function GraphWorkspace({
     queuedNodesRef.current = null;
     storedPositionsRef.current = new Map(entitiesState.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
   });
-  const requestNodeDeletion = (ids) => {
-    if (!confirmDeletes || readSkipDeleteConfirm()) {
-      ids.forEach(deleteEntity);
-      return;
-    }
-    setDeleteRequest((current) => current.open ? current : { open: true, ids: [...ids] });
-    setDontAskAgain(false);
-  };
 
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
@@ -523,6 +517,41 @@ export function GraphWorkspace({
     edges.find((edge) => edge.selected)?.id ?? null,
   ) : edges;
 
+  // App's deletion wiring, over this renderer's state: the same hook, and a command dispatcher that
+  // carries the deletion (the toolbar's dispatcher in UndoLayer carries the history).
+  const { getNodes, getEdges, fitView } = useReactFlow();
+  const selectedNodeRef = useRef(null);
+  selectedNodeRef.current = selectedId ? { id: selectedId } : null;
+  const contextMenuOpenRef = useRef(false);
+  const clearCcn = useCallback(() => setSelectedId(null), []);
+  const cancelPendingSelection = useCallback(() => {
+    clearTimeout(pendingNavigationRef.current);
+    pendingNavigationRef.current = null;
+  }, []);
+  const closeContextMenu = useCallback(() => setMenuState(null), []);
+  const { dispatch } = useCommandDispatch({
+    selectedNode: selectedNodeRef.current,
+    nodes,
+    edges: [],
+    editingEdgeId: null,
+    deleteEntities,
+    fitView,
+    setNodes: NOOP,
+    setContextMenu: setMenuState,
+    contextMenuOpenRef,
+    clearCcn,
+  });
+  const { onBeforeDelete, onNodesDelete, onContextDeleteNode } = useConceptDeletion({
+    deleteEntities,
+    dispatch,
+    getNodes,
+    getEdges,
+    selectedNode: selectedNodeRef.current,
+    selectedNodeRef,
+    clearCcn,
+    cancelPendingSelection,
+    closeContextMenu,
+  });
   return (
     <JotaiProvider store={store}>
       <YjsProvider value={yjs}>
@@ -535,7 +564,6 @@ export function GraphWorkspace({
             }
           }}
         >
-          <ReactFlowProvider>
             <NodeMeasurementProvider>
             <ReactFlow
               nodes={nodes}
@@ -571,6 +599,8 @@ export function GraphWorkspace({
                 event.preventDefault();
                 setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
               }}
+              onBeforeDelete={onBeforeDelete}
+              onNodesDelete={onNodesDelete}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
               onNodesChange={undoToolbar ? onNodesChange : undefined}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
@@ -591,11 +621,10 @@ export function GraphWorkspace({
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setSelectedIds(new Set());
+                // Deleting concepts is App's: React Flow's own key, and the window listener of `useConceptDeletion`.
                 if (event.key !== 'Delete' && event.key !== 'Backspace') return;
                 const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
                 if (edgeId) deleteEdge(edgeId);
-                else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
-                else if (selectedId) requestNodeDeletion([selectedId]);
               }}
               fitView
             >
@@ -622,11 +651,10 @@ export function GraphWorkspace({
                 style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: coveringPanelWidth + 24, zIndex: 10, background: 'rgba(30, 41, 59, 0.35)', pointerEvents: 'none' }}
               />
             )}
-          </ReactFlowProvider>
           <GraphContextMenu
             menuState={menuState}
             onClose={() => setMenuState(null)}
-            onDeleteNode={(nodeId) => requestNodeDeletion([nodeId])}
+            onDeleteNode={onContextDeleteNode}
             onDeleteEdge={deleteEdge}
             onEditTitle={(nodeId) => {
               window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
@@ -695,18 +723,6 @@ export function GraphWorkspace({
               />
             ) : null}
           </div>
-          <DeleteConfirmationDialog
-            open={deleteRequest.open}
-            count={deleteRequest.ids.length}
-            dontAskAgain={dontAskAgain}
-            onDontAskAgainChange={setDontAskAgain}
-            onCancel={() => setDeleteRequest({ open: false, ids: [] })}
-            onConfirm={() => {
-              if (dontAskAgain) writeSkipDeleteConfirm(true);
-              deleteRequest.ids.forEach(deleteEntity);
-              setDeleteRequest({ open: false, ids: [] });
-            }}
-          />
         </div>
       </YjsProvider>
     </JotaiProvider>

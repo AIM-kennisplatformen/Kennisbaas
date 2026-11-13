@@ -728,7 +728,7 @@ Then('Bob sees one attributed creation containing both new objects live', async 
   await expect(row).toContainText(arrowId);
 });
 
-When('Alice confirms deletion of the original concept and its connected content', async ({ scenarioKey }) => {
+When('Alice deletes the original concept and its connected content', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   if (!state.graphAfterCreation || !state.createdArrow) throw new Error('No checkpointed compound creation');
   const parent = state.graphAfterCreation.concepts.find((record) => record.concept_uuid === state.before.concept_uuid);
@@ -738,10 +738,6 @@ When('Alice confirms deletion of the original concept and its connected content'
   await expect(state.alice.graphPage.getNodeById(state.before.concept_uuid)).toHaveClass(/selected/);
   await state.alice.graphPage.waitForViewportStable();
   await state.alice.page.keyboard.press('Backspace');
-  const dialog = state.alice.page.getByTestId('delete-confirm-dialog');
-  await expect(dialog).toBeVisible();
-  await state.alice.page.getByTestId('delete-confirm-button').click();
-  await expect(dialog).not.toBeVisible();
   await expect.poll(() => getYjsEntity(state.alice.page, state.before.concept_uuid)).toBeNull();
   state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
   await flushKnowledgebaseDocument(state.alice.page, CONTROL_URL, state.alice.kbSlug, resolveHocuspocusServiceToken());

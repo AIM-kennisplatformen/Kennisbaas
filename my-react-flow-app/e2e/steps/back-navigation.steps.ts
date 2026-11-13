@@ -115,7 +115,6 @@ When('I clean up the layout from the toolbar', async ({ page }) => {
 When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
   await rightClickCurrentCcn(graphPage);
   await page.getByTestId('context-menu-delete-concept').click();
-  await page.getByTestId('delete-confirm-button').click();
 });
 
 When('I open the knowledgebase switch flow', async ({ page }) => {

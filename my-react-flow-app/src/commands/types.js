@@ -72,7 +72,7 @@
 /**
  * @typedef {Object} YjsOperations
  * @property {(id: string) => void} deleteEntity
- * @property {(ids: string[]) => void} deleteEntities
+ * @property {(ids: string[]) => boolean} deleteEntities
  * @property {(id: string) => void} deleteEdge
  * @property {(data: Object) => void} createEntity
  * @property {(data: Object) => void} createEdge

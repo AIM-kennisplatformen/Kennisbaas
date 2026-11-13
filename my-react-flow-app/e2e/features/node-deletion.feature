@@ -1,5 +1,6 @@
 @node-deletion
-Feature: Durable node deletion
+Feature: Durable node deletion that can be undone
+  Deleting a concept never asks for confirmation. Undo brings it back with its arrows and its wiki text.
 
   Background:
     Given I am authenticated and authorized for a unique music knowledgebase
@@ -7,36 +8,76 @@ Feature: Durable node deletion
     And Y.js has entities loaded
 
   @critical
-  Scenario: Deleting a node with Backspace persists across a refresh
+  Scenario: Deleting a node with Backspace needs no confirmation and persists across a refresh
     When I select the node titled "Luna Rivers"
-    And I press Backspace and confirm the deletion
+    And I press Backspace
     Then the graph should not contain node "Luna Rivers"
+    And no confirmation dialog is open
+    When the knowledgebase document is flushed to the backend
     And I reload the page
     Then the graph should not contain node "Luna Rivers"
 
-  Scenario: Deleting the focused node closes its wiki panel
+  Scenario Outline: Deleting the focused node with <key> closes its wiki panel
     When I focus the node titled "Luna Rivers"
-    And I press Backspace and confirm the deletion
+    And I press the Escape key
+    Then no nodes should be selected
+    When I press the "<key>" key on the canvas
     Then no node is the current central node
     And the graph should not contain node "Luna Rivers"
+    And no confirmation dialog is open
 
-  Scenario: The don't ask again choice persists across a reload
+    Examples:
+      | key       |
+      | Backspace |
+      | Delete    |
+
+  Scenario: Deleting from the context menu needs no confirmation
     When I focus the node titled "Luna Rivers"
-    And I press Backspace, enable "don't ask again", and confirm
+    And I delete the current central node from the context menu
     Then the graph should not contain node "Luna Rivers"
+    And no confirmation dialog is open
+
+  Scenario: Deleting several selected nodes needs no confirmation and one undo brings them all back
+    When I select the node titled "Luna Rivers"
+    And I note the node titled "Luna Rivers" and its arrows
+    And I note the node titled "Max Thunder" and its arrows
+    And I shift-click the node titled "Max Thunder"
+    And I press Backspace
+    Then the noted nodes and their arrows are gone
+    And no confirmation dialog is open
+    When I click the Undo button
+    Then the noted nodes and their arrows are back
+
+  Scenario: Undo brings back a deleted node, its arrows and its wiki text
+    When I focus the node titled "Luna Rivers"
+    And the wiki editor is ready
+    And I append "Written before the deletion" to the wiki editor
+    And I note the node titled "Luna Rivers" and its arrows
+    And I select the node titled "Luna Rivers"
+    And I press Backspace
+    Then the noted nodes and their arrows are gone
+    And no confirmation dialog is open
+    When I click the Undo button
+    Then the noted nodes and their arrows are back
+    When I focus the node titled "Luna Rivers"
+    Then the wiki editor should contain the text "Written before the deletion"
+
+  Scenario: After undoing a deletion, the concept, its arrows and its wiki text survive a reload
+    When I focus the node titled "Luna Rivers"
+    And the wiki editor is ready
+    And I append "Written before the deletion" to the wiki editor
+    And I note the node titled "Luna Rivers" and its arrows
+    And I select the node titled "Luna Rivers"
+    And I press Backspace
+    Then the noted nodes and their arrows are gone
+    When the knowledgebase document is flushed to the backend
+    Then the backend graph holds none of the noted nodes
+    When I click the Undo button
+    Then the noted nodes and their arrows are back
+    When the knowledgebase document is flushed to the backend
+    Then the backend graph holds the noted nodes and their arrows
+    And the backend wiki of the node titled "Luna Rivers" contains "Written before the deletion"
     When I reload the page
-    And I focus the node titled "Max Thunder"
-    And I press Backspace
-    Then no delete confirmation dialog appears
-    And the graph should not contain node "Max Thunder"
-
-  Scenario: Re-enabling the confirmation from the menu brings the dialog back
+    Then the noted nodes and their arrows are back
     When I focus the node titled "Luna Rivers"
-    And I press Backspace, enable "don't ask again", and confirm
-    Then the graph should not contain node "Luna Rivers"
-    When I re-enable the delete confirmation from the menu
-    And I focus the node titled "Max Thunder"
-    And I press Backspace
-    Then the delete confirmation dialog appears
-    When I cancel the pending deletion
-    Then the graph should contain node "Max Thunder"
+    Then the wiki editor should contain the text "Written before the deletion"

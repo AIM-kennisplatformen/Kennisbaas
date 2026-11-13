@@ -196,13 +196,12 @@ Feature: Undo toolbar, shortcuts and feedback on the graph
     When I click the Undo button
     Then "Luna Rivers" is selected and the view moved so that it is fully visible beside the panel
 
-  Scenario: Mod+Z inside an open dialog leaves the graph alone
-    Given the graph is open and deleting a concept asks for confirmation
-    And I moved the concept "Luna Rivers"
-    And the delete confirmation dialog is open
-    When I press Mod+Z inside the dialog
+  Scenario: Mod+Z inside the open management drawer leaves the graph alone
+    Given I moved the concept "Luna Rivers"
+    And the management drawer is open over the graph
+    When I press Mod+Z inside the drawer
     Then "Luna Rivers" is at its new place
-    And after cancelling the dialog the Undo button still offers to undo the move
+    And after closing the drawer the Undo button still offers to undo the move
 
   Scenario: Mod+Z on the wiki formatting toolbar leaves the graph alone
     Given I moved the concept "Luna Rivers"

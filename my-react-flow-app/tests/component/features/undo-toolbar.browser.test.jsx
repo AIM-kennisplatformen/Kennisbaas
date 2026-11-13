@@ -1,14 +1,14 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import * as Y from 'yjs';
 
 import { CollaborationEditing } from '@/collaboration/collaborationSession';
 import { IS_MAC } from '@/utils/platform';
-import { writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
 import { createEdgeRecord, readGraphRecord, setGraphField, setGraphPosition } from '@/yjs/graphRecords';
 import schema from '../../fixtures/musicSchema.json';
+import { ManagementDrawer } from '@/components/management/ManagementDrawer';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 
 const feature = await loadFeature('./undo-toolbar.feature');
@@ -636,24 +636,29 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       expect(luna.right).toBeLessThanOrEqual(pane.right + 1);
     });
   });
-  Scenario('Mod+Z inside an open dialog leaves the graph alone', ({ Given, And, When, Then }) => {
-    Given('the graph is open and deleting a concept asks for confirmation', async () => {
-      writeSkipDeleteConfirm(false);
-      await cleanup();
-      await openWorkspace({ confirmDeletes: true });
+  Scenario('Mod+Z inside the open management drawer leaves the graph alone', ({ Given, And, When, Then }) => {
+    Given('I moved the concept "Luna Rivers"', moveLuna);
+    And('the management drawer is open over the graph', async () => {
+      // The real drawer: a modal dialog that takes focus, as the account and team panels do.
+      await render(
+        <ManagementDrawer
+          title="Account"
+          tabs={[{ id: 'account', label: 'Account' }]}
+          activeTab="account"
+          onSelectTab={() => {}}
+          onClose={() => {}}
+        >
+          <p>Account settings</p>
+        </ManagementDrawer>,
+      );
+      await expect.element(page.getByTestId('management-drawer')).toBeVisible();
+      await expect.poll(() => document.activeElement?.closest('[data-testid="management-drawer"]')).not.toBeNull();
     });
-    And('I moved the concept "Luna Rivers"', moveLuna);
-    And('the delete confirmation dialog is open', async () => {
-      await focusCanvas();
-      await userEvent.keyboard('{Backspace}');
-      await expect.element(screen.getByRole('dialog')).toBeVisible();
-      expect(document.activeElement.closest('[role="dialog"]')).not.toBeNull();
-    });
-    When('I press Mod+Z inside the dialog', () => press(MOD_Z));
+    When('I press Mod+Z inside the drawer', () => press(MOD_Z));
     Then('"Luna Rivers" is at its new place', () => expect(positionOf('entity-a')).toEqual(NEW_PLACE));
-    And('after cancelling the dialog the Undo button still offers to undo the move', async () => {
-      await screen.getByTestId('delete-cancel-button').click();
-      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    And('after closing the drawer the Undo button still offers to undo the move', async () => {
+      await page.getByTestId('management-drawer-close').click();
+      await expect.poll(() => document.querySelector('[data-testid="management-drawer"]')).toBeNull();
       await stillReads('undo', 'Undo move of “Luna Rivers”')();
       await expectDisabled('redo');
     });
