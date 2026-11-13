@@ -5,7 +5,7 @@ export const PAN_VISIBLE_GRAPH_STRIP_PX = 250;
 export const DETAIL_PANEL_LEFT_PX = 24;
 
 // The left drawer (todo list, Changes) is as wide as the window allows, up to this, less the gutter that stays clear.
-export const SHARED_DRAWER_MAX_WIDTH_PX = 300;
+export const SHARED_DRAWER_MAX_WIDTH_PX = 332;
 export const SHARED_DRAWER_GUTTER_PX = 32;
 
 export function getSharedDrawerWidth(viewportWidth) {

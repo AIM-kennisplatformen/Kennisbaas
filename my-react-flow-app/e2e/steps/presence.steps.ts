@@ -7,6 +7,8 @@ import {
   waitForYjsConnection,
 } from '../support/yjs-helpers';
 
+const notedPresenceColors = new WeakMap<Page, Map<string, string>>();
+
 function getSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
   const session = userSessions.get(userName);
   if (!session) {
@@ -277,13 +279,30 @@ Then('{string} should see a color on presence avatar {string}', async ({ userSes
   expect(color.computed).not.toBe('transparent');
 });
 
-Then('{string} should see different presence colors for {string} and {string}', async ({ userSessions }, userName: string, firstObservedUser: string, secondObservedUser: string) => {
-  const session = getSession(userSessions, userName);
-  const firstColor = await getPresenceAvatarColor(session.page, firstObservedUser);
-  const secondColor = await getPresenceAvatarColor(session.page, secondObservedUser);
+Then('{string} should see the same color for {string} as {string}', async ({ userSessions }, viewer: string, observedUser: string, otherViewer: string) => {
+  const firstColor = await getPresenceAvatarColor(getSession(userSessions, viewer).page, observedUser);
+  const secondColor = await getPresenceAvatarColor(getSession(userSessions, otherViewer).page, observedUser);
   expect(firstColor.supported).toBe(true);
   expect(secondColor.supported).toBe(true);
-  expect(firstColor.computed).not.toBe(secondColor.computed);
+  expect(firstColor.computed).toBe(secondColor.computed);
+});
+
+When('{string} notes the presence colors', async ({ userSessions }, userName: string) => {
+  const { page } = getSession(userSessions, userName);
+  const colors = new Map<string, string>();
+  for (const name of userSessions.keys()) {
+    colors.set(name, (await getPresenceAvatarColor(page, name)).computed);
+  }
+  notedPresenceColors.set(page, colors);
+});
+
+Then('{string} sees the noted presence colors', async ({ userSessions }, userName: string) => {
+  const { page } = getSession(userSessions, userName);
+  const colors = notedPresenceColors.get(page);
+  if (!colors) throw new Error('Presence colors have not been noted');
+  for (const [name, color] of colors) {
+    await expect.poll(async () => (await getPresenceAvatarColor(page, name)).computed).toBe(color);
+  }
 });
 
 Then('{string} should see at most {int} presence avatars', async ({ userSessions }, userName: string, maxCount: number) => {

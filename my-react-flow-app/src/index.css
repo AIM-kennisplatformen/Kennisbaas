@@ -441,3 +441,16 @@
     height: 100%;
   }
 }
+
+/* Keep the hit area fixed while an overlapped row makes room beside a drawer tab. */
+[data-drawer-item] {
+  padding-left: var(--drawer-item-left, 0px);
+  padding-right: var(--drawer-item-right, 0px);
+  transition: padding-left 180ms ease-out, padding-right 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-drawer-item] {
+    transition: none;
+  }
+}

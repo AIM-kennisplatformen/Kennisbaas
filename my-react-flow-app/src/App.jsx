@@ -50,7 +50,7 @@ import { LoginPage } from './pages/LoginPage';
 import { runUserMutation } from './collaboration/collaborationSession';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
 import { enterKnowledgebase } from './utils/kbEntry';
-import { pickDistinctColor } from './utils/collaboratorColors';
+import { getCollaboratorColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug } from './utils/teamSlug';
 import {
   clearStoredAuthToken,
@@ -2450,14 +2450,11 @@ function KnowledgebaseRoom() {
     : initialAuthSession;
 
   useEffect(() => {
-    if (!activeEntry?.kbName) return undefined;
-
-    const previousTitle = document.title;
-    document.title = buildKnowledgebasePageTitle(activeEntry.kbName);
+    document.title = buildKnowledgebasePageTitle(activeEntry?.kbSlug === slug ? activeEntry.kbName : null);
     return () => {
-      document.title = previousTitle;
+      document.title = buildKnowledgebasePageTitle();
     };
-  }, [activeEntry?.kbName]);
+  }, [activeEntry?.kbName, activeEntry?.kbSlug, slug]);
 
   useEffect(() => {
     if (!slug) {
@@ -2917,10 +2914,9 @@ function PublicKnowledgebaseRoute() {
   }, [slug]);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName || slug || 'Public graph');
-    return () => { document.title = previousTitle; };
-  }, [publicKnowledgebaseName, slug]);
+    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName);
+    return () => { document.title = buildKnowledgebasePageTitle(); };
+  }, [publicKnowledgebaseName]);
 
   return (
     <PublicGraphView
@@ -3059,7 +3055,7 @@ function YjsInitializer({
   onAuthFailure,
   children,
 }) {
-  const assignedColorRef = useRef(null);
+  const account = useUserSession();
   const hasSeededInitialWikisRef = useRef(false);
   const store = useStore();
   const transition = useAtomValue(knowledgebaseTransitionAtom);
@@ -3143,7 +3139,6 @@ function YjsInitializer({
   }, [connectionState, users]);
 
   useEffect(() => {
-    assignedColorRef.current = null;
     hasSeededInitialWikisRef.current = false;
   }, [teamSlug, userName]);
 
@@ -3156,28 +3151,14 @@ function YjsInitializer({
   }, [entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
 
   useEffect(() => {
-    if (!userName || !(isConnected || isSynced) || !provider?.awareness) {
+    if (!userName || !account?.userId || !(isConnected || isSynced) || !provider?.awareness) {
       return;
     }
-
-    if (!assignedColorRef.current) {
-      const awarenessStates = typeof provider.awareness.getStates === 'function'
-        ? Array.from(provider.awareness.getStates().values())
-        : [];
-      const usedColors = awarenessStates
-        .map((state) => state?.user?.color)
-        .filter((color) => typeof color === 'string' && color.length > 0);
-
-      assignedColorRef.current = pickDistinctColor(usedColors);
-    }
-
+    const color = getCollaboratorColor(account.userId);
     const localUser = provider.awareness.getLocalState()?.user;
-    if (localUser?.name === userName && localUser?.color === assignedColorRef.current) {
-      return;
-    }
-
-    setLocalUser({ name: userName, color: assignedColorRef.current });
-  }, [isConnected, isSynced, provider, setLocalUser, userName]);
+    if (localUser?.name === userName && localUser?.color === color) return;
+    setLocalUser({ name: userName, color });
+  }, [account?.userId, isConnected, isSynced, provider, setLocalUser, userName]);
 
 
   useEffect(() => {

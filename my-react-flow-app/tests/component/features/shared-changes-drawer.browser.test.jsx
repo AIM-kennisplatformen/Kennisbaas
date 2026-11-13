@@ -198,26 +198,20 @@ async function savedDetail(scope, label, expected) {
   expect(value.textContent).toEqual(expected);
 }
 
-const lifecycleSection = (kind, label) => lifecycleRow().getByText(`${kind}: ${label}`, { exact: true }).element().closest('section');
+const lifecycleSection = (kind) => lifecycleRow().element().querySelector(`section[data-object-kind="${kind.toLowerCase()}"]`);
 const propertySection = (label) => lifecycleRow().getByText(label, { exact: true }).element().parentElement;
-const positionSection = (id) => lifecycleRow().getByText(id, { exact: true }).element().closest('dl').parentElement;
+const positionSection = (id) => lifecycleRow().element().querySelector(`section[data-change-target-id="${id}"]`);
 
 async function savedCreationDetails() {
-  const concept = lifecycleSection('Concept', 'Nina Simone');
-  await savedDetail(concept, 'Concept ID', CREATED_ID);
+  const concept = lifecycleSection('Concept');
   await savedDetail(concept, 'Type', 'musician');
-  await savedDetail(concept, 'Label', 'Nina Simone');
   await savedDetail(concept, 'Description', 'A different artist with the same label.');
   await savedDetail(concept, 'Birth Year', '1926');
   await savedDetail(concept, 'Position X', '200');
   await savedDetail(concept, 'Position Y', '-34');
   await savedDetail(concept, 'Unplaced', 'Yes');
-  const arrow = lifecycleSection('Arrow', 'records with');
-  await savedDetail(arrow, 'Arrow ID', CREATED_ARROW_ID);
+  const arrow = lifecycleSection('Arrow');
   await savedDetail(arrow, 'Type', 'generic arrow');
-  await savedDetail(arrow, 'Source concept ID', MILES_ID);
-  await savedDetail(arrow, 'Target concept ID', CREATED_ID);
-  await savedDetail(arrow, 'Forward label', 'records with');
   await savedDetail(arrow, 'Backward label', 'recorded alongside');
   await savedDetail(arrow, 'Description', 'One intentional related-concept creation.');
   await savedDetail(arrow, 'Flipped direction', 'No');
@@ -230,21 +224,15 @@ async function availabilitySavedDetails(category) {
     await savedDetail(lifecycleRow().element(), 'After', 'Miles Dewey Davis');
   } else {
     const concept = positionSection(MILES_ID);
-    await savedDetail(concept, 'Concept ID', MILES_ID);
     await savedDetail(concept, 'Before', '(12, 34)');
     await savedDetail(concept, 'After', '(37, 25)');
     await savedDetail(concept, 'Net movement', expect.stringMatching(/^\(\+?25, -9\)$/));
   }
-  const firstEdit = detailValue(lifecycleRow().element(), 'First edit').querySelector('time');
-  const latestEdit = detailValue(lifecycleRow().element(), 'Latest edit').querySelector('time');
-  await expect.element(firstEdit).toBeVisible();
-  await expect.element(firstEdit).toHaveAttribute('datetime', CONTENT_AT);
-  await expect.element(latestEdit).toBeVisible();
-  await expect.element(latestEdit).toHaveAttribute('datetime', LATEST_CONTENT_AT);
+  expect(lifecycleRow().element().querySelector('time').dateTime).toBe(LATEST_CONTENT_AT);
 }
 
-async function expandLifecycle(verb) {
-  await lifecycleRow().getByRole('button', { name: new RegExp(`^${verb} `), expanded: false }).click();
+async function expandLifecycle() {
+  await lifecycleRow().getByRole('button', { expanded: false }).click();
 }
 
 async function noRestorationOrSelection() {
@@ -255,7 +243,7 @@ async function noRestorationOrSelection() {
 
 async function readableArrowRename(direction) {
   const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-  await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
+  await row.getByRole('button', { expanded: false }).click();
   await expect.element(row).toHaveTextContent(new RegExp(direction, 'i'));
   await expect.element(row).toHaveTextContent('works with');
   await expect.element(row.getByText('collaborates with', { exact: false })).toBeVisible();
@@ -369,32 +357,10 @@ async function onlyChangesOpen() {
   await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
   await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).not.toBeInTheDocument();
   expect(screen.getByRole('complementary').elements()).toHaveLength(1);
-  await expect.element(screen.getByRole('button', { name: /Moved Miles Davis/ })).toBeVisible();
+  await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toBeVisible();
 }
 const drawerClosed = () => expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
 
-async function compactMovement(horizontal, x, vertical, y) {
-  const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
-  await expect.element(summary).toHaveAttribute('aria-expanded', 'false');
-  const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-  await expect.poll(() => row.element().innerText).toMatch(new RegExp(`\\b(?:${horizontal}\\D*${x}|${x}\\D*${horizontal})\\b`, 'i'));
-  await expect.poll(() => row.element().innerText).toMatch(new RegExp(`\\b(?:${vertical}\\D*${y}|${y}\\D*${vertical})\\b`, 'i'));
-}
-
-async function conciseMovement(x, y, precision) {
-  const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
-  await expect.element(summary).toHaveAttribute('aria-expanded', 'false');
-  const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-  const text = row.element().innerText;
-  const right = text.match(/\bRight\s+([\d.,]+)/)?.[1];
-  const down = text.match(/\bDown\s+([\d.,]+)/)?.[1];
-  expect(right).toBeDefined();
-  expect(down).toBeDefined();
-  expect(Number(right.replace(',', '.'))).toBeCloseTo(x, precision);
-  expect(Number(down.replace(',', '.'))).toBeCloseTo(y, precision);
-  expect(right.length).toBeLessThanOrEqual(12);
-  expect(down.length).toBeLessThanOrEqual(12);
-}
 
 let navigationFixture;
 const navigationFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -459,9 +425,10 @@ async function openNavigation(kind = 'concept', { blocked = false, bulk = false,
   navigationFixture.before = currentContent();
 }
 async function expandNavigation() {
-  await lifecycleRow().getByRole('button', { expanded: false }).click();
+  if (navigationFixture.kind === 'wiki') await expect.element(lifecycleRow().getByRole('button', { expanded: false })).not.toBeInTheDocument();
+  else await lifecycleRow().getByRole('button', { expanded: false }).click();
 }
-const goToObject = () => lifecycleRow().getByRole('button', { name: /^Go to object/ });
+const goToObject = () => lifecycleRow().getByRole('link');
 async function unchangedContent() {
   await navigationFrame();
   expect(currentContent()).toEqual(navigationFixture.before);
@@ -483,6 +450,263 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     vi.useRealTimers();
   });
 
+  ScenarioOutline('Hovering the tab-side third reveals an overlapped item', ({ Given, When, Then, And }, variables) => {
+    let item;
+    let scroller;
+    let original;
+    const activeHandle = () => variables.panel === 'Todo' ? todoHandle() : changesHandle();
+    const otherHandle = () => variables.panel === 'Todo' ? changesHandle() : todoHandle();
+    const contentRect = () => item.firstElementChild.getBoundingClientRect();
+    const move = (fraction, handle = activeHandle()) => {
+      const row = item.getBoundingClientRect();
+      const tab = handle.element().getBoundingClientRect();
+      window.dispatchEvent(new PointerEvent('pointermove', {
+        pointerType: 'mouse', clientX: row.left + row.width * fraction, clientY: tab.top + tab.height / 2,
+      }));
+    };
+    const pauseHalfway = async () => {
+      await navigationFrame();
+      const animations = item.getAnimations();
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = animation.effect.getTiming().duration / 2;
+      }
+      return animations;
+    };
+    Given('Bob Jansen is viewing Music with unfinished concept Nina Simone', () => openWorkspace(true));
+    When('I open "<panel>" with a tall item beneath both tabs', async () => {
+      await activeHandle().click();
+      await expect.poll(() => activeHandle().element().getBoundingClientRect().left)
+        .toBe(screen.getByRole('complementary').element().getBoundingClientRect().width - 32);
+      item = variables.panel === 'Todo'
+        ? screen.getByRole('button', { name: 'Nina Simone', exact: true }).element().parentElement
+        : screen.getByRole('list', { name: 'Retained changes' }).element().firstElementChild;
+      scroller = screen.getByRole('complementary').element().querySelector('.overflow-y-auto');
+      item.style.minHeight = `${window.innerHeight * 2}px`;
+      original = item.getBoundingClientRect();
+    });
+    And('I hover the middle third of the item', () => move(1 / 2));
+    Then('the item stays full width and both tabs stay opaque', async () => {
+      await navigationFrame();
+      expect(contentRect().left).toBe(original.left);
+      expect(contentRect().right).toBe(original.right);
+      expect(getComputedStyle(todoHandle().element()).opacity).toBe('1');
+      expect(getComputedStyle(changesHandle().element()).opacity).toBe('1');
+    });
+    When('I hover the right third of the item', () => move(5 / 6));
+    Then('the covered right edge animates clear of the right tab', async () => {
+      const animations = await pauseHalfway();
+      const tab = activeHandle().element().getBoundingClientRect();
+      expect(contentRect().right).toBeLessThan(original.right - 1);
+      expect(contentRect().right).toBeGreaterThan(tab.left + 1);
+      for (const animation of animations) animation.finish();
+      await expect.poll(() => contentRect().right).toBeLessThanOrEqual(tab.left);
+      expect(contentRect().left).toBe(original.left);
+    });
+    When('I hover the right tab itself', () => userEvent.hover(activeHandle()));
+    Then('the item remains clear of the right tab', async () => {
+      await navigationFrame();
+      await Promise.all(item.getAnimations().map((animation) => animation.finished));
+      expect(contentRect().right).toBeLessThanOrEqual(activeHandle().element().getBoundingClientRect().left);
+    });
+    When('I hover the left third of the item', () => move(1 / 6, otherHandle()));
+    Then('the covered left edge animates clear of the left tab', async () => {
+      const animations = await pauseHalfway();
+      const tab = otherHandle().element().getBoundingClientRect();
+      expect(contentRect().left).toBeGreaterThan(original.left + 1);
+      expect(contentRect().left).toBeLessThan(tab.right - 1);
+      for (const animation of animations) animation.finish();
+      await expect.poll(() => contentRect().left).toBeGreaterThanOrEqual(tab.right);
+      await expect.poll(() => contentRect().right).toBe(original.right);
+    });
+    When('I hover the left tab itself', () => userEvent.hover(otherHandle()));
+    Then('the item remains clear of the left tab', async () => {
+      await navigationFrame();
+      await Promise.all(item.getAnimations().map((animation) => animation.finished));
+      expect(contentRect().left).toBeGreaterThanOrEqual(otherHandle().element().getBoundingClientRect().right);
+    });
+    When('I move within the revealed left third', () => move(1 / 5, otherHandle()));
+    Then('the item remains revealed without moving its hover region', async () => {
+      await navigationFrame();
+      expect(item.getBoundingClientRect().left).toBe(original.left);
+      expect(item.getBoundingClientRect().right).toBe(original.right);
+      expect(contentRect().left).toBeGreaterThanOrEqual(otherHandle().element().getBoundingClientRect().right);
+    });
+    When('I return to the middle third', () => move(1 / 2));
+    Then('the item animates back to its original width', async () => {
+      const animations = await pauseHalfway();
+      expect(contentRect().left).toBeGreaterThan(original.left + 1);
+      expect(contentRect().left).toBeLessThan(otherHandle().element().getBoundingClientRect().right - 1);
+      for (const animation of animations) animation.finish();
+      await expect.poll(() => contentRect().left).toBe(original.left);
+      expect(contentRect().right).toBe(original.right);
+    });
+    When('I scroll the hovered item above both tabs', async () => {
+      move(5 / 6);
+      await expect.poll(() => contentRect().right).toBeLessThanOrEqual(activeHandle().element().getBoundingClientRect().left);
+      const space = document.createElement('div');
+      space.style.height = `${window.innerHeight * 2}px`;
+      scroller.append(space);
+      scroller.scrollTop = window.innerHeight * 2;
+    });
+    Then('the old item is no longer displaced', async () => {
+      await expect.poll(() => contentRect().width).toBe(original.width);
+    });
+    When('I hover an item that does not overlap either tab', async () => {
+      scroller.scrollTop = 0;
+      item.style.minHeight = '';
+      await navigationFrame();
+      const row = item.getBoundingClientRect();
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: row.left + 50, clientY: row.top + 10 }));
+    });
+    Then('that item stays full width', async () => {
+      await navigationFrame();
+      expect(contentRect().width).toBe(item.getBoundingClientRect().width);
+    });
+  });
+
+  ScenarioOutline('Switching panels slides both surfaces with the incoming one on top', ({ Given, When, Then, And }, variables) => {
+    let outgoing;
+    let incoming;
+    let animations;
+    const handle = (tab) => tab === 'Todo' ? todoHandle() : changesHandle();
+    const panel = (tab) => document.getElementById(handle(tab).element().getAttribute('aria-controls'));
+    Given('Bob is reading "<from>" with both panel tabs available', async () => {
+      await openWorkspace(true);
+      await handle(variables.from).click();
+      await expect.poll(() => panel(variables.from).getBoundingClientRect().left).toBe(0);
+      outgoing = panel(variables.from);
+      incoming = panel(variables.to);
+    });
+    When('I switch directly to "<to>"', async () => {
+      await handle(variables.to).click();
+      await navigationFrame();
+      animations = [...outgoing.getAnimations(), ...incoming.getAnimations()];
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = animation.effect.getTiming().duration / 2;
+      }
+    });
+    Then('both panel surfaces are moving and the incoming panel is on top', () => {
+      expect(incoming).not.toBe(outgoing);
+      const oldRect = outgoing.getBoundingClientRect();
+      const newRect = incoming.getBoundingClientRect();
+      expect(oldRect.left).toBeLessThan(0);
+      expect(oldRect.right).toBeGreaterThan(0);
+      expect(newRect.left).toBeLessThan(0);
+      expect(newRect.right).toBeGreaterThan(0);
+      expect(Number(getComputedStyle(incoming).zIndex)).toBeGreaterThan(Number(getComputedStyle(outgoing).zIndex));
+      expect(document.elementFromPoint(10, 20).closest('aside')).toBe(incoming);
+    });
+    And('the outgoing panel retains its content but cannot receive interaction', () => {
+      expect(outgoing.textContent).toContain(variables.from === 'Todo' ? 'Nina Simone' : 'Miles Davis');
+      expect(outgoing.inert).toBe(true);
+      expect(outgoing.getAttribute('aria-hidden')).toBe('true');
+      expect(incoming.inert).toBe(false);
+    });
+    When('the switch finishes', () => { for (const animation of animations) animation.finish(); });
+    Then('only "<to>" is open and the outgoing panel is offscreen', async () => {
+      await expect.poll(() => incoming.getBoundingClientRect().left).toBe(0);
+      expect(outgoing.getBoundingClientRect().right).toBe(0);
+      expect(screen.getByRole('complementary').elements()).toEqual([incoming]);
+    });
+    When('I reverse the switch before the next opening finishes', async () => {
+      handle(variables.from).element().click();
+      await navigationFrame();
+      handle(variables.to).element().click();
+    });
+    Then('the most recently selected panel finishes open above the other panel', async () => {
+      await expect.poll(() => incoming.getBoundingClientRect().left).toBe(0);
+      await expect.poll(() => outgoing.getBoundingClientRect().right).toBe(0);
+      expect(incoming.inert).toBe(false);
+      expect(outgoing.inert).toBe(true);
+    });
+  });
+
+  Scenario('Only the active panel tab moves away from the window edge', ({ Given, When, Then }) => {
+    let changesColor;
+    let changesTabColor;
+    Given('Bob Jansen is viewing Music with unfinished concept Nina Simone', () => openWorkspace(true));
+    When('I open Changes', () => changesHandle().click());
+    Then('the Changes tab says Hide and the Todo tab stays at the window edge', async () => {
+      await expect.element(changesHandle()).toHaveTextContent('Hide');
+      await expect.poll(() => todoHandle().element().getBoundingClientRect().left).toBe(0);
+      await expect.poll(() => changesHandle().element().getBoundingClientRect().left).toBeGreaterThan(200);
+      expect(changesHandle().element().getBoundingClientRect().height).toBeLessThanOrEqual(112);
+      changesColor = getComputedStyle(screen.getByRole('complementary').element()).backgroundColor;
+      changesTabColor = getComputedStyle(changesHandle().element()).backgroundColor;
+    });
+    When('I switch to Todo from the window edge', () => todoHandle().click());
+    Then('Todo replaces Changes while the Changes tab returns to the window edge', async () => {
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).not.toBeInTheDocument();
+      await expect.poll(() => changesHandle().element().getBoundingClientRect().left).toBe(0);
+      expect(screen.getByRole('complementary').elements()).toHaveLength(1);
+      expect(getComputedStyle(screen.getByRole('complementary').element()).backgroundColor).not.toBe(changesColor);
+      expect(getComputedStyle(todoHandle().element()).backgroundColor).not.toBe(changesTabColor);
+    });
+    When('I switch back to Changes from the window edge', () => changesHandle().click());
+    Then('Changes replaces Todo with its own panel and tab colors', async () => {
+      await onlyChangesOpen();
+      await expect.poll(() => todoHandle().element().getBoundingClientRect().left).toBe(0);
+      expect(getComputedStyle(screen.getByRole('complementary').element()).backgroundColor).toBe(changesColor);
+    });
+  });
+
+  Scenario('Main description links navigate without expanding details', ({ Given, When, Then, And }) => {
+    Given('Bob has retained concept history and its current graph object', () => openNavigation());
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed description contains a type-colored title link without an underline', async () => {
+      const link = lifecycleRow().getByRole('link', { name: 'Miles Davis', exact: true });
+      await expect.element(link).toBeVisible();
+      expect(getComputedStyle(link.element()).textDecorationLine).toBe('none');
+      expect(getComputedStyle(link.element()).color).toBe('rgb(139, 203, 141)');
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
+      expect(link.element().closest('button[aria-expanded]')).toBeNull();
+    });
+    When('I follow the collapsed title link', () => lifecycleRow().getByRole('link', { name: 'Miles Davis', exact: true }).click());
+    Then('Changes closes and the exact current concept is revealed', currentConceptRevealed);
+    And('browsing and revealing have not changed graph or wiki content', unchangedContent);
+  });
+
+  Scenario('Compact retained activity keeps details behind expansion', ({ Given, When, Then, And }) => {
+    Given('Bob has a recent fractional movement with no unfinished concepts', async () => {
+      const feed = groupedMovement({ before: { x: 134.87, y: -349.97 }, after: { x: 271.05, y: -256.59 },
+        displacement: { x: 136.18, y: 93.38 } });
+      feed.items[0].latest_content_at = '2026-11-09T11:55:00Z';
+      await openWorkspace(false, feed);
+    });
+    When('I open Changes', () => changesHandle().click());
+    Then('contributor and change filters share one compact row', async () => {
+      const contributor = screen.getByRole('combobox', { name: 'Contributor', exact: true }).element().getBoundingClientRect();
+      const category = screen.getByRole('combobox', { name: 'Change type', exact: true }).element().getBoundingClientRect();
+      expect(Math.abs(contributor.top - category.top)).toBeLessThan(1);
+      expect(contributor.right).toBeLessThanOrEqual(category.left);
+    });
+    And('the movement combines its contributor and quoted subject above a relative timestamp', async () => {
+      const summary = lifecycleRow().getByRole('button', { expanded: false });
+      await expect.element(summary).toHaveAccessibleName(/Alice Vermeer moved «\s*Miles Davis\s*»/);
+      const time = lifecycleRow().element().querySelector('time');
+      expect(time.textContent).toBe('5 minutes ago');
+      expect(time.getBoundingClientRect().top).toBeGreaterThan(summary.element().getBoundingClientRect().top);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/Completed|canvas units|Before|After/);
+    });
+    When('I expand the compact movement', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('rounded coordinates are shown without technical identities or edit metadata', async () => {
+      await savedDetail(lifecycleRow().element(), 'Before', '(135, -350)');
+      await savedDetail(lifecycleRow().element(), 'After', '(271, -257)');
+      await savedDetail(lifecycleRow().element(), 'Net movement', '(+136, +93)');
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/Concept ID|First edit|Latest edit|Go to object/);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(MILES_ID);
+      const details = lifecycleRow().element().querySelector('[id="' + lifecycleRow().getByRole('button', { expanded: true }).element().getAttribute('aria-controls') + '"]');
+      expect(details.textContent).not.toContain('Miles Davis');
+    });
+    When('I open the empty Todo tab', () => todoHandle().click());
+    Then('Todo shows that no unfinished items remain', async () => {
+      await expect.element(screen.getByText('No unfinished items.', { exact: true })).toBeVisible();
+    });
+  });
+
   Scenario('Read a retained movement when Todo is empty and close Changes with either control', ({ Given, When, Then, And }) => {
     Given('Bob Jansen is viewing Music with no unfinished concepts', () => openWorkspace(false));
     When('I open Changes', () => changesHandle().click());
@@ -491,11 +715,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow().getByText('Alice Vermeer', { exact: true })).toBeVisible();
       const avatar = screen.getByRole('img', { name: /Alice Vermeer/ });
       await expect.element(avatar).toHaveTextContent('Al');
-      expect(getComputedStyle(avatar.element()).backgroundColor).toBe('rgb(20, 184, 166)');
     });
-    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
+    When('I expand the retained movement of Miles Davis', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('its historical target and stored positions show a net movement of (25, -9)', async () => {
-      await expect.element(screen.getByText('Miles Davis', { exact: true })).toBeVisible();
       await expect.element(screen.getByText('Before', { exact: true })).toBeVisible();
       await expect.element(screen.getByText('(12, 34)', { exact: true })).toBeVisible();
       await expect.element(screen.getByText('After', { exact: true })).toBeVisible();
@@ -539,91 +761,10 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     And('the shared drawer is closed', drawerClosed);
   });
 
-  Scenario('Stored direction and edit times', ({ Given, When, Then }) => {
-    Given("Alice's grouped movement goes from (12, 34) to (37, 25) over two content edits", () => openWorkspace(false, groupedMovement({
-      before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 },
-    })));
-    When('I open Changes', () => changesHandle().click());
-    Then('the collapsed movement conveys right 25 and up 9 stored units', () => compactMovement('right', 25, 'up', 9));
-    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
-    Then('expanded details show both actual edit times and exact saved coordinates', async () => {
-      const summary = screen.getByRole('button', { name: /Moved Miles Davis/ });
-      await expect.element(summary).toHaveAttribute('aria-expanded', 'true');
-      const details = document.getElementById(summary.element().getAttribute('aria-controls'));
-      expect(details).not.toBeNull();
-      await expect.element(details).toHaveTextContent('(12, 34)');
-      await expect.element(details).toHaveTextContent('(37, 25)');
-      await expect.element(details).toHaveTextContent('(+25, -9)');
-      const times = [...details.querySelectorAll('time[datetime]')];
-      const first = times.find((time) => Date.parse(time.dateTime) === Date.parse(CONTENT_AT));
-      const latest = times.find((time) => Date.parse(time.dateTime) === Date.parse(LATEST_CONTENT_AT));
-      expect(first).toBeDefined();
-      expect(latest).toBeDefined();
-      expect(first).not.toBe(latest);
-      await expect.element(first).toBeVisible();
-      await expect.element(latest).toBeVisible();
-      expect(first.textContent.trim()).not.toBe('');
-      expect(latest.textContent.trim()).not.toBe('');
-    });
-  });
-
-  Scenario('Opposite stored directions', ({ Given, When, Then }) => {
-    Given("Alice's retained movement goes from (20, 40) to (12, 51)", () => openWorkspace(false, groupedMovement({
-      before: { x: 20, y: 40 }, after: { x: 12, y: 51 }, displacement: { x: -8, y: 11 },
-    })));
-    When('I open Changes', () => changesHandle().click());
-    Then('the collapsed movement conveys left 8 and down 11 stored units', () => compactMovement('left', 8, 'down', 11));
-  });
-
-  Scenario('Readable fractional movement', ({ Given, When, Then }) => {
-    Given('Alice has a retained movement with fractional saved coordinates', () => openWorkspace(false, groupedMovement({
-      before: { x: 134.87, y: -349.97 },
-      after: { x: 271.05307692307696, y: -256.5873186813187 },
-      displacement: { x: 136.18307692307695, y: 93.3826813186813 },
-    })));
-    When('I open Changes', () => changesHandle().click());
-    Then('the collapsed movement shows concise fractional amounts with their directions', () => conciseMovement(136.18307692307695, 93.3826813186813, 2));
-    When('I expand the retained movement of Miles Davis', () => screen.getByRole('button', { name: /Moved Miles Davis/ }).click());
-    Then('the inline details preserve the full saved fractional coordinates', async () => {
-      await expect.element(screen.getByText('(134.87, -349.97)', { exact: true })).toBeVisible();
-      await expect.element(screen.getByText('(271.05307692307696, -256.5873186813187)', { exact: true })).toBeVisible();
-      await expect.element(screen.getByText('(+136.18307692307695, +93.3826813186813)', { exact: true })).toBeVisible();
-    });
-  });
-
-  Scenario('Readable small nonzero movement', ({ Given, When, Then }) => {
-    Given('Alice has a retained movement smaller than one thousandth of a canvas unit', () => openWorkspace(false, groupedMovement({
-      before: { x: 0, y: 0 },
-      after: { x: 0.00013618307692307695, y: 0.0000933826813186813 },
-      displacement: { x: 0.00013618307692307695, y: 0.0000933826813186813 },
-    })));
-    When('I open Changes', () => changesHandle().click());
-    Then('the concise movement amounts still convey the small nonzero result', () => conciseMovement(0.00013618307692307695, 0.0000933826813186813, 9));
-  });
-
-  Scenario('Short concept rename', ({ Given, When, Then }) => {
-    Given("Bob has Alice's retained short concept rename", () => openWorkspace(false, conceptRenameFeed('Miles Davis', 'Miles Dewey Davis')));
-    When('I open Changes', () => changesHandle().click());
-    Then('the saved old and new labels are readable without expanding', async () => {
-      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
-      await expect.element(row).toHaveTextContent('Miles Davis');
-      await expect.element(row.getByText('Miles Dewey Davis', { exact: false })).toBeVisible();
-      await expect.element(row.getByRole('img', { name: 'Alice Vermeer', exact: true })).toBeVisible();
-      await expect.element(row).not.toHaveTextContent('Miles Davis — current title');
-    });
-  });
 
   Scenario('Long concept rename', ({ Given, When, Then }) => {
     Given("Bob has Alice's retained long concept rename", () => openWorkspace(false, conceptRenameFeed(LONG_OLD_LABEL, LONG_NEW_LABEL)));
     When('I open Changes', () => changesHandle().click());
-    Then('long labels are summarized while the row is collapsed', async () => {
-      const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
-      await expect.element(row).not.toHaveTextContent(LONG_OLD_LABEL);
-      await expect.element(row).not.toHaveTextContent(LONG_NEW_LABEL);
-      await expect.element(row).toHaveTextContent(/renam/i);
-    });
     When('I expand the retained label change', () => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').getByRole('button', { expanded: false }).click());
     Then('both full label values appear beneath the row without a modal', async () => {
       const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
@@ -653,33 +794,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('Cleared backward label', ({ Given, When, Then }) => {
     Given("Bob has Alice's retained cleared backward label", () => openWorkspace(false, arrowRenameFeed('label_backward', 'works with', '')));
     When('I open Changes', () => changesHandle().click());
-    Then('the cleared label is explicit without expanding', async () => {
+    When('I expand the cleared label change', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('the cleared label is explicit in its details', async () => {
       const row = screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
-      await expect.element(row.getByRole('button', { expanded: false })).toHaveAttribute('aria-expanded', 'false');
       await expect.element(row).toHaveTextContent(/backward/i);
       await expect.element(row).toHaveTextContent('works with');
       await expect.element(row).toHaveTextContent(/\b(?:empty|cleared|no label)\b/i);
-    });
-  });
-  Scenario('Retained labels remain clear of the drawer handles', ({ Given, When, Then }) => {
-    const clearOfHandles = async () => {
-      const history = screen.getByRole('list', { name: 'Retained changes', exact: true });
-      await expect.element(history).toBeVisible();
-      await expect.poll(() => {
-        const right = history.element().getBoundingClientRect().right;
-        const left = Math.min(todoHandle().element().getBoundingClientRect().left, changesHandle().element().getBoundingClientRect().left);
-        return right <= left;
-      }).toBe(true);
-    };
-    Given('Bob has an unfinished concept and a retained directional rename', () => openWorkspace(true,
-      arrowRenameFeed('label_backward', 'has member', 'Hosts performer · backward smoke')));
-    When('I open Changes', () => changesHandle().click());
-    Then('the compact rename stays outside both drawer handles', clearOfHandles);
-    When('I expand the directional rename', () => screen.getByRole('button', { name: 'Renamed backward arrow label', exact: true }).click());
-    Then('its full saved values stay outside both drawer handles', async () => {
-      await clearOfHandles();
-      await expect.element(screen.getByText('has member', { exact: true }).elements()[0]).toBeVisible();
-      await expect.element(screen.getByText('Hosts performer · backward smoke', { exact: true })).toBeVisible();
     });
   });
   Scenario('Inspect one related concept and arrow creation without a record dump', ({ Given, When, Then, And }) => {
@@ -687,9 +807,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     Then('one compact creation identifies both affected object kinds', async () => {
       await expect.poll(() => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').elements()).toHaveLength(1);
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(/created/i);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveAccessibleName(/created/i);
       await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
-      await expect.element(lifecycleRow()).toHaveTextContent(/arrow/i);
       await expect.element(lifecycleRow()).not.toHaveTextContent('A different artist with the same label.');
       await expect.element(lifecycleRow()).not.toHaveTextContent('recorded alongside');
     });
@@ -707,25 +826,17 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     Then('one compact deletion summarizes its cascade without showing full graph details', async () => {
       await expect.poll(() => screen.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem').elements()).toHaveLength(1);
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(/deleted/i);
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveAccessibleName(/deleted/i);
       await expect.element(lifecycleRow()).toHaveTextContent('Nina Simone');
-      await expect.element(lifecycleRow()).toHaveTextContent(/arrow/i);
-      await expect.element(lifecycleRow()).toHaveTextContent(/wiki/i);
       await expect.element(lifecycleRow()).not.toHaveTextContent('A different artist with the same label.');
     });
     When('I expand the retained deletion', () => expandLifecycle('Deleted'));
     Then('its historical concept arrow and wiki identities remain readable and unavailable', async () => {
-      const concept = lifecycleSection('Concept', 'Nina Simone');
-      await savedDetail(concept, 'Concept ID', CREATED_ID);
-      await expect.element(concept).toHaveTextContent('Unavailable');
+      const concept = lifecycleSection('Concept');
+      await expect.element(lifecycleRow()).toHaveTextContent('Unavailable');
       await savedDetail(concept, 'Description', 'A different artist with the same label.');
-      const arrow = lifecycleSection('Arrow', 'records with');
-      await savedDetail(arrow, 'Arrow ID', CREATED_ARROW_ID);
-      await expect.element(arrow).toHaveTextContent('Unavailable');
+      const arrow = lifecycleSection('Arrow');
       await savedDetail(arrow, 'Backward label', 'recorded alongside');
-      const wiki = lifecycleSection('Wiki', 'Nina Simone');
-      await savedDetail(wiki, 'Wiki ID', CREATED_ID);
-      await expect.element(wiki).toHaveTextContent('Unavailable');
       expect(onSelectNode).not.toHaveBeenCalled();
     });
     And('no deleted wiki text comparison or broken object link is offered', async () => {
@@ -743,9 +854,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     And('I expand the retained creation', () => expandLifecycle('Created'));
     Then('the historical identity is unavailable despite the surviving matching label', async () => {
-      const historicalConcept = lifecycleSection('Concept', 'Nina Simone');
-      await savedDetail(historicalConcept, 'Concept ID', CREATED_ID);
-      await expect.element(historicalConcept).toHaveTextContent('Unavailable');
+      await expect.element(lifecycleRow()).toHaveTextContent('Unavailable');
       await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toBeVisible();
       await expect.element(screen.getByTestId(`rf__node-${NINA_ID}`)).toHaveTextContent('Nina Simone');
       await expect.element(lifecycleRow()).not.toHaveTextContent(NINA_ID);
@@ -788,26 +897,13 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       }) });
       await expect.poll(() => fixtureKnownReads).toBe(1);
     });
-    Then('the expanded historical target becomes unavailable without losing its recorded values or first and latest edit times', async () => {
+    Then('the expanded historical target becomes unavailable without losing its recorded values', async () => {
       await expect.element(lifecycleRow()).toHaveTextContent(/unavailable/i);
       await expect.element(lifecycleRow().getByRole('button', { expanded: true })).toBeVisible();
       await expect.element(lifecycleRow()).toHaveTextContent(availabilityOriginal.targets[0].label);
       await availabilitySavedDetails(variables.category);
       await expect.element(lifecycleRow().getByRole('link')).not.toBeInTheDocument();
       expect(onSelectNode).not.toHaveBeenCalled();
-    });
-  });
-  Scenario('Read a short saved concept property without expansion', ({ Given, When, Then }) => {
-    Given("Bob has Alice's retained birth-year correction", () => openWorkspace(false,
-      propertyFeed('property', [{ property: 'birth_year', before: 1970, after: 1971 }])));
-    When('I open Changes', () => changesHandle().click());
-    Then('the property row identifies Miles Davis and shows Birth Year from 1970 to 1971', async () => {
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
-      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
-      const birthYear = lifecycleRow().getByText('Birth Year:', { exact: true }).element().closest('p');
-      await expect.element(birthYear).toHaveTextContent(/^Birth Year:\s*1970\s*(?:to\s*→?|→)\s*1971$/);
-      await expect.element(lifecycleRow()).not.toHaveTextContent('birth_year');
-      await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
     });
   });
 
@@ -884,15 +980,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       propertyFeed('type-change', [{ property: 'typed', before: { type_name: 'musician', birth_year: 1970 },
         after: { type_name: 'band', formed_year: 2000 } }])));
     When('I open Changes', () => changesHandle().click());
-    Then('one compact type-change summary identifies Miles Davis and both types', async () => {
-      await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
-      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
-      await expect.poll(() => lifecycleRow().element().innerText).toMatch(/\bmusician\b/i);
-      await expect.poll(() => lifecycleRow().element().innerText).toMatch(/\bband\b/i);
-      await expect.element(lifecycleRow()).not.toHaveTextContent('1970');
-      await expect.element(lifecycleRow()).not.toHaveTextContent('2000');
-    });
     When('I expand the retained type-change command', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('Birth Year is removed and Formed Year is added with both exact saved values', async () => {
       const birthYear = propertySection('Birth Year');
@@ -911,24 +998,18 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     Then('one collapsed "<action>" row shows the affected count without flooding individual movement details', async () => {
       await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent(action === 'layout' ? 'Laid out 2 concepts' : 'Moved 2 concepts');
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveAccessibleName(action === 'layout' ? /laid out 2 concepts/i : /moved 2 concepts/i);
       await expect.element(lifecycleRow()).toHaveTextContent('Alice Vermeer');
-      await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
-      await expect.element(lifecycleRow()).not.toHaveTextContent('Nina Simone');
       await expect.element(lifecycleRow()).not.toHaveTextContent('canvas units');
       await expect.element(lifecycleRow()).not.toHaveTextContent('(12, 34)');
     });
     When('I expand the retained two-concept position action', () => lifecycleRow().getByRole('button', { expanded: false }).click());
     Then('both historical concept identities and their exact before after and net positions appear inline', async () => {
       const miles = positionSection(MILES_ID);
-      await expect.element(miles).toHaveTextContent('Miles Davis');
-      await savedDetail(miles, 'Concept ID', MILES_ID);
       await savedDetail(miles, 'Before', '(12, 34)');
       await savedDetail(miles, 'After', '(37, 25)');
       await savedDetail(miles, 'Net movement', expect.stringMatching(/^\(\+?25, -9\)$/));
       const nina = positionSection(NINA_ID);
-      await expect.element(nina).toHaveTextContent('Nina Simone');
-      await savedDetail(nina, 'Concept ID', NINA_ID);
       await savedDetail(nina, 'Before', '(100, 34)');
       await savedDetail(nina, 'After', '(125, 40)');
       await savedDetail(nina, 'Net movement', expect.stringMatching(/^\(\+?25, \+?6\)$/));
@@ -949,7 +1030,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given("Bob has a retained selected movement with only Nina's net displacement remaining", () => openWorkspace(false, selectedMovementFeed('movement', true)));
     When('I open Changes', () => changesHandle().click());
     Then('the compact row identifies Nina rather than counting the original two-concept selection', async () => {
-      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveTextContent('Moved Nina Simone');
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toHaveAccessibleName(/moved «\s*Nina Simone\s*»/);
       await expect.element(lifecycleRow()).not.toHaveTextContent('2 concepts');
       await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis');
     });
@@ -967,31 +1048,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open Changes', () => changesHandle().click());
     Then('one generic wiki row identifies the historical concept and both recorded participants', async () => {
       await expect.poll(() => lifecycleRow().elements()).toHaveLength(1);
-      await expect.element(lifecycleRow().getByRole('button', { name: /edited.*wiki.*Miles Davis/i, expanded: false })).toBeVisible();
       await expect.element(lifecycleRow().getByRole('img', { name: 'Alice Vermeer', exact: true })).toHaveTextContent('Al');
       await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).toHaveTextContent('Bo');
       await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
     });
     And('the wiki row offers no session state word counts or text-comparison controls', noWikiComparisonOrSession);
-    When('I expand the shared wiki activity', () => lifecycleRow().getByRole('button', { expanded: false }).click());
-    Then('only attached-concept identity and readable first and latest edit metadata are added', async () => {
-      await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis');
-      await expect.element(lifecycleRow()).toHaveTextContent(MILES_ID);
-      await expect.element(lifecycleRow()).toHaveTextContent('First edit');
-      await expect.element(lifecycleRow()).toHaveTextContent('Latest edit');
-      const times = lifecycleRow().element().querySelectorAll('time');
-      expect([...times].map((time) => time.getAttribute('datetime'))).toContain(CONTENT_AT);
-      expect([...times].filter((time) => time.getAttribute('datetime') === LATEST_CONTENT_AT)).toHaveLength(2);
-      await noWikiComparisonOrSession();
-    });
-    And('expanding history does not select an object or offer restoration', noRestorationOrSelection);
-    When('I collapse the shared wiki activity', () => lifecycleRow().getByRole('button', { expanded: true }).click());
-    Then('the wiki summary and participants remain while expanded metadata is hidden', async () => {
-      await expect.element(lifecycleRow().getByRole('button', { name: /edited.*wiki.*Miles Davis/i, expanded: false })).toBeVisible();
-      await expect.element(lifecycleRow().getByRole('img', { name: 'Bob Jansen', exact: true })).toBeVisible();
-      await expect.element(lifecycleRow()).not.toHaveTextContent('First edit');
-      await expect.element(lifecycleRow()).not.toHaveTextContent(MILES_ID);
-    });
   });
 
   Scenario('A new collaborator updates the existing generic wiki row live', ({ Given, When, Then, And }) => {
@@ -1019,7 +1080,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   ScenarioOutline('Separate current-object navigation returns to the established surface', ({ Given, When, Then, And }, variables) => {
     Given('Bob has retained "<kind>" history and its current graph object', () => openNavigation(variables.kind));
     When('I open Changes', () => changesHandle().click());
-    And('I expand that navigation entry inline', expandNavigation);
+    And('I inspect that navigation entry', expandNavigation);
     Then('expansion keeps the drawer open without selecting or installing historical values', async () => {
       await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
@@ -1028,7 +1089,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       expect(goToObject().element().closest('button[aria-expanded]')).toBeNull();
       await unchangedContent();
     });
-    When('I use the separate Go to object action', () => goToObject().click());
+    When('I follow the object title link', () => goToObject().click());
     Then('Changes closes and the exact current "<kind>" is revealed', async () => {
       if (variables.kind === 'arrow') {
         await drawerClosed();
@@ -1053,7 +1114,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   ScenarioOutline('Navigate a surviving identity after live projection replacement', ({ Given, When, Then, And }, variables) => {
     Given('Bob has retained concept history and its current graph object', () => openNavigation());
     When('I open Changes', () => changesHandle().click());
-    And('I expand that navigation entry inline', expandNavigation);
+    And('I inspect that navigation entry', expandNavigation);
     And('the current graph receives "<replacement>"', async () => {
       if (variables.replacement === 'a typed-map replacement') {
         replaceGraphType(navigationFixture.document.getMap('entities').get(MILES_ID), 'band', musicSchema, { formed_year: 1955 });
@@ -1072,7 +1133,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow()).toHaveTextContent('(37, 25)');
       await expect.element(lifecycleRow()).not.toHaveTextContent('Miles Davis — current title');
     });
-    When('I use the separate Go to object action', () => goToObject().click());
+    When('I follow the object title link', () => goToObject().click());
     Then('Changes closes and the exact current concept is revealed', currentConceptRevealed);
     And('browsing and revealing have not changed graph or wiki content', unchangedContent);
   });
@@ -1080,15 +1141,13 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('Bulk details navigate each surviving target independently', ({ Given, When, Then, And }) => {
     Given('Bob has one retained bulk movement with two surviving current concepts', () => openNavigation('concept', { bulk: true }));
     When('I open Changes', () => changesHandle().click());
-    And('I expand that navigation entry inline', expandNavigation);
-    Then('each surviving affected concept offers its own Go to object action', async () => {
+    And('I inspect that navigation entry', expandNavigation);
+    Then('each surviving affected concept has its own title link', async () => {
       await expect.poll(() => goToObject().elements().length).toBe(2);
       expect(goToObject().elements().every((button) => !button.disabled)).toBe(true);
-      expect(goToObject().elements().map((button) => button.getAttribute('aria-label'))).toEqual([
-        'Go to object: Miles Davis', 'Go to object: Nina Simone',
-      ]);
+      expect(goToObject().elements().map((button) => button.getAttribute('aria-label'))).toEqual(['Miles Davis', 'Nina Simone']);
     });
-    When('I go to the second affected concept', () => lifecycleRow().getByRole('button', { name: 'Go to object: Nina Simone', exact: true }).click());
+    When('I go to the second affected concept', () => lifecycleRow().getByRole('link', { name: 'Nina Simone', exact: true }).click());
     Then('Changes closes and only the second current concept is selected', async () => {
       await drawerClosed();
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
@@ -1101,8 +1160,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   ScenarioOutline('Current availability and projection both fence navigation', ({ Given, When, Then, And }, variables) => {
     Given('Bob has retained history whose target is "<state>" despite a live namesake', () => openNavigation('concept', { unavailable: variables.state }));
     When('I open Changes', () => changesHandle().click());
-    And('I expand that navigation entry inline', expandNavigation);
-    Then('historical details remain readable without an enabled Go to object action', async () => {
+    And('I inspect that navigation entry', expandNavigation);
+    Then('historical details remain readable without an enabled title link', async () => {
       await expect.element(lifecycleRow()).toHaveTextContent('Miles Davis — current title');
       await expect.element(lifecycleRow()).toHaveTextContent('(12, 34)');
       expect(goToObject().elements().filter((button) => !button.disabled)).toHaveLength(0);
@@ -1114,8 +1173,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('Read-only current inspection does not unblock editing', ({ Given, When, Then, And }) => {
     Given('Bob has retained concept history in a format-blocked current graph', () => openNavigation('concept', { blocked: true }));
     When('I open Changes', () => changesHandle().click());
-    And('I expand that navigation entry inline', expandNavigation);
-    And('I use the separate Go to object action', () => goToObject().click());
+    And('I inspect that navigation entry', expandNavigation);
+    And('I follow the object title link', () => goToObject().click());
     Then('Changes closes and the exact current concept is revealed', currentConceptRevealed);
     When('I try to delete the revealed current concept', async () => {
       const concept = screen.getByTestId(`rf__node-${MILES_ID}`).element();

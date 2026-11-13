@@ -27,6 +27,10 @@ Wiki writing has a generic summary attached to its concept, with every actual co
 
 Use **Contributor** and **Change type** to narrow all retained history, including your own activity and older pages. The two filters combine; **Clear filters** returns to the unfiltered newest page. Contributor choices come from recorded activity, including removed accounts, and identical names are distinguished by account ID. Filtering a shared wiki keeps the combined entry and every contributor. Filters and older reading survive closing the drawer or switching to Todo for the same knowledgebase/account; switching filters starts a fresh reading position. Choices and results follow current access, live updates and retention. Browsing or clearing filters changes no saved graph/wiki content and does not acknowledge hidden activity.
 
+Todo titles navigate directly to their concept without an expansion chevron; Changes chevrons expand inline details.
+
+In both Todo and Changes, an item partly covered by a tab makes room on that side when the mouse enters the nearest third of the item's width. The item stays revealed when the pointer moves onto the tab itself. The reveal and return are animated; the middle third leaves the item full width, and tabs remain opaque. The hover region stays fixed so the movement does not flicker or clip the opposite edge. Switching panels slides the outgoing panel closed beneath the incoming panel as it opens. Exiting content is inert; reduced-motion settings disable the spatial animations.
+
 A small dot on **Changes** signals retained content contributions by other accounts, even with the drawer closed or Todo empty. Reading the latest unfiltered feed clears it through that presented snapshot. Filters and restored older positions leave hidden newer activity unseen; use **New changes** and clear filters to return to the latest unfiltered feed. Fresh contributions can mark an existing group unseen again, and a later edit of your own cannot erase another person's unseen contribution. Technical synchronization and status changes do not set the dot.
 
 Acknowledgment stays in this browser's local storage, separated by immutable knowledgebase and signed-in account IDs. Reloading or replacing a collaboration document preserves it; another browser, another account or a new knowledgebase reusing the slug does not inherit it. No marker means retained other-account activity is unseen. Browser storage failure keeps acknowledgment only for the mounted drawer. There are no numeric unread counts, read receipts or account-wide synchronization.
@@ -160,7 +164,7 @@ and refreshes fall back to `index.html`; missing `/assets/*` files return 404.
 HTML uses `Cache-Control: no-cache`; fingerprinted assets use a one-year
 immutable cache. Keep the reverse proxy's frontend upstream on port 5173.
 
-Compose passes `VITE_APP_MODE`, `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
+Compose passes `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
 `VITE_HOCUSPOCUS_STATUS_URL`, and `VITE_OFFLINE_EDIT_GRACE_MS` as **build args**.
 They are public configuration compiled into JavaScript, never secrets.
 Changing container environment variables does not rewrite a built bundle.

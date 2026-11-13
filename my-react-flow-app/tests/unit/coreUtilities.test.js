@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   getNodesFlowBounds,
@@ -11,7 +11,6 @@ import { calculateNodeDistances } from '../../src/utils/graphTraversal';
 import { fuzzyFilter, fuzzyMatchIndices } from '../../src/utils/fuzzyMatch';
 import { ensureUniqueLabel, formatTypeName } from '../../src/utils/labelUtils';
 import { normalizeTeamSlug, getDisplayTeamSlug } from '../../src/utils/teamSlug';
-import { COLLABORATOR_COLORS, pickDistinctColor } from '../../src/utils/collaboratorColors';
 import { getNodeTitle } from '../../src/utils/wikiLoader';
 import { normalizeExternalUrl } from '../../src/utils/urlUtils';
 
@@ -113,11 +112,6 @@ describe('labels, slugs, colors, URLs, and wiki fallbacks', () => {
     expect(getDisplayTeamSlug('data-team-12345678-1234-1234-1234-123456789abc')).toBe('data-team');
   });
 
-  it('selects an unused collaborator color before reusing the palette', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    expect(pickDistinctColor([COLLABORATOR_COLORS[0]])).toBe(COLLABORATOR_COLORS[1]);
-    vi.restoreAllMocks();
-  });
 
   it('uses title and URL fallbacks without inventing values', () => {
     expect(getNodeTitle({ label: '  Exact  ', data: { label: 'Fallback' } })).toBe('Exact');

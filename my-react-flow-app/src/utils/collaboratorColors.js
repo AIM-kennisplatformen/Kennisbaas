@@ -17,17 +17,11 @@ export const COLLABORATOR_COLORS = [
   '#3B82F6',
 ];
 
-export function pickDistinctColor(usedColors = []) {
-  const normalizedUsedColors = new Set(
-    usedColors
-      .filter((color) => typeof color === 'string' && color.length > 0)
-      .map((color) => color.toLowerCase()),
-  );
-
-  const availableColors = COLLABORATOR_COLORS.filter(
-    (color) => !normalizedUsedColors.has(color.toLowerCase()),
-  );
-
-  const palette = availableColors.length > 0 ? availableColors : COLLABORATOR_COLORS;
-  return palette[Math.floor(Math.random() * palette.length)];
+// Account identity, not room membership or a random session, owns the color.
+export function getCollaboratorColor(userId) {
+  let hash = 2166136261;
+  for (const character of userId) {
+    hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+  }
+  return COLLABORATOR_COLORS[(hash >>> 0) % COLLABORATOR_COLORS.length];
 }

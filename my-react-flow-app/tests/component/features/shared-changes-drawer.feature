@@ -1,6 +1,75 @@
 Feature: One shared Todo and Changes drawer
   Members can read retained movements even when their knowledgebase has no unfinished concepts.
 
+  Scenario Outline: Hovering the tab-side third reveals an overlapped item
+    Given Bob Jansen is viewing Music with unfinished concept Nina Simone
+    When I open "<panel>" with a tall item beneath both tabs
+    And I hover the middle third of the item
+    Then the item stays full width and both tabs stay opaque
+    When I hover the right third of the item
+    Then the covered right edge animates clear of the right tab
+    When I hover the right tab itself
+    Then the item remains clear of the right tab
+    When I hover the left third of the item
+    Then the covered left edge animates clear of the left tab
+    When I hover the left tab itself
+    Then the item remains clear of the left tab
+    When I move within the revealed left third
+    Then the item remains revealed without moving its hover region
+    When I return to the middle third
+    Then the item animates back to its original width
+    When I scroll the hovered item above both tabs
+    Then the old item is no longer displaced
+    When I hover an item that does not overlap either tab
+    Then that item stays full width
+
+    Examples:
+      | panel   |
+      | Todo    |
+      | Changes |
+
+  Scenario Outline: Switching panels slides both surfaces with the incoming one on top
+    Given Bob is reading "<from>" with both panel tabs available
+    When I switch directly to "<to>"
+    Then both panel surfaces are moving and the incoming panel is on top
+    And the outgoing panel retains its content but cannot receive interaction
+    When the switch finishes
+    Then only "<to>" is open and the outgoing panel is offscreen
+    When I reverse the switch before the next opening finishes
+    Then the most recently selected panel finishes open above the other panel
+
+    Examples:
+      | from    | to      |
+      | Todo    | Changes |
+      | Changes | Todo    |
+
+  Scenario: Only the active panel tab moves away from the window edge
+    Given Bob Jansen is viewing Music with unfinished concept Nina Simone
+    When I open Changes
+    Then the Changes tab says Hide and the Todo tab stays at the window edge
+    When I switch to Todo from the window edge
+    Then Todo replaces Changes while the Changes tab returns to the window edge
+    When I switch back to Changes from the window edge
+    Then Changes replaces Todo with its own panel and tab colors
+
+  Scenario: Main description links navigate without expanding details
+    Given Bob has retained concept history and its current graph object
+    When I open Changes
+    Then the collapsed description contains a type-colored title link without an underline
+    When I follow the collapsed title link
+    Then Changes closes and the exact current concept is revealed
+    And browsing and revealing have not changed graph or wiki content
+
+  Scenario: Compact retained activity keeps details behind expansion
+    Given Bob has a recent fractional movement with no unfinished concepts
+    When I open Changes
+    Then contributor and change filters share one compact row
+    And the movement combines its contributor and quoted subject above a relative timestamp
+    When I expand the compact movement
+    Then rounded coordinates are shown without technical identities or edit metadata
+    When I open the empty Todo tab
+    Then Todo shows that no unfinished items remain
+
   Scenario: Read a retained movement when Todo is empty and close Changes with either control
     Given Bob Jansen is viewing Music with no unfinished concepts
     When I open Changes
@@ -26,39 +95,9 @@ Feature: One shared Todo and Changes drawer
     Then the existing Todo selection receives Nina Simone and her missing wiki field
     And the shared drawer is closed
 
-  Scenario: Stored direction and edit times
-    Given Alice's grouped movement goes from (12, 34) to (37, 25) over two content edits
-    When I open Changes
-    Then the collapsed movement conveys right 25 and up 9 stored units
-    When I expand the retained movement of Miles Davis
-    Then expanded details show both actual edit times and exact saved coordinates
-
-  Scenario: Opposite stored directions
-    Given Alice's retained movement goes from (20, 40) to (12, 51)
-    When I open Changes
-    Then the collapsed movement conveys left 8 and down 11 stored units
-
-  Scenario: Readable fractional movement
-    Given Alice has a retained movement with fractional saved coordinates
-    When I open Changes
-    Then the collapsed movement shows concise fractional amounts with their directions
-    When I expand the retained movement of Miles Davis
-    Then the inline details preserve the full saved fractional coordinates
-
-  Scenario: Readable small nonzero movement
-    Given Alice has a retained movement smaller than one thousandth of a canvas unit
-    When I open Changes
-    Then the concise movement amounts still convey the small nonzero result
-
-  Scenario: Short concept rename
-    Given Bob has Alice's retained short concept rename
-    When I open Changes
-    Then the saved old and new labels are readable without expanding
-
   Scenario: Long concept rename
     Given Bob has Alice's retained long concept rename
     When I open Changes
-    Then long labels are summarized while the row is collapsed
     When I expand the retained label change
     Then both full label values appear beneath the row without a modal
 
@@ -75,14 +114,8 @@ Feature: One shared Todo and Changes drawer
   Scenario: Cleared backward label
     Given Bob has Alice's retained cleared backward label
     When I open Changes
-    Then the cleared label is explicit without expanding
-
-  Scenario: Retained labels remain clear of the drawer handles
-    Given Bob has an unfinished concept and a retained directional rename
-    When I open Changes
-    Then the compact rename stays outside both drawer handles
-    When I expand the directional rename
-    Then its full saved values stay outside both drawer handles
+    When I expand the cleared label change
+    Then the cleared label is explicit in its details
 
   Scenario: Inspect one related concept and arrow creation without a record dump
     Given Bob has Alice's retained wiki-assisted concept and arrow creation
@@ -113,18 +146,13 @@ Feature: One shared Todo and Changes drawer
     And I expand the available history entry
     Then its recorded target is not presented as unavailable
     When a deletion invalidation refreshes the same group without changing its content revision
-    Then the expanded historical target becomes unavailable without losing its recorded values or first and latest edit times
+    Then the expanded historical target becomes unavailable without losing its recorded values
 
     Examples:
       | category |
       | creation |
       | movement |
       | rename   |
-
-  Scenario: Read a short saved concept property without expansion
-    Given Bob has Alice's retained birth-year correction
-    When I open Changes
-    Then the property row identifies Miles Davis and shows Birth Year from 1970 to 1971
 
   Scenario: Inspect several long saved properties inline
     Given Bob has one retained command changing two long concept properties
@@ -150,7 +178,6 @@ Feature: One shared Todo and Changes drawer
   Scenario: Inspect one type replacement with its removed and added subtype properties
     Given Bob has Alice's retained musician-to-band replacement
     When I open Changes
-    Then one compact type-change summary identifies Miles Davis and both types
     When I expand the retained type-change command
     Then Birth Year is removed and Formed Year is added with both exact saved values
     And expanding history does not select an object or offer restoration
@@ -182,11 +209,6 @@ Feature: One shared Todo and Changes drawer
     When I open Changes
     Then one generic wiki row identifies the historical concept and both recorded participants
     And the wiki row offers no session state word counts or text-comparison controls
-    When I expand the shared wiki activity
-    Then only attached-concept identity and readable first and latest edit metadata are added
-    And expanding history does not select an object or offer restoration
-    When I collapse the shared wiki activity
-    Then the wiki summary and participants remain while expanded metadata is hidden
 
   Scenario: A new collaborator updates the existing generic wiki row live
     Given Bob has Alice's earlier generic wiki writing for Miles Davis
@@ -199,9 +221,9 @@ Feature: One shared Todo and Changes drawer
   Scenario Outline: Separate current-object navigation returns to the established surface
     Given Bob has retained "<kind>" history and its current graph object
     When I open Changes
-    And I expand that navigation entry inline
+    And I inspect that navigation entry
     Then expansion keeps the drawer open without selecting or installing historical values
-    When I use the separate Go to object action
+    When I follow the object title link
     Then Changes closes and the exact current "<kind>" is revealed
     And browsing and revealing have not changed graph or wiki content
 
@@ -214,10 +236,10 @@ Feature: One shared Todo and Changes drawer
   Scenario Outline: Navigate a surviving identity after live projection replacement
     Given Bob has retained concept history and its current graph object
     When I open Changes
-    And I expand that navigation entry inline
+    And I inspect that navigation entry
     And the current graph receives "<replacement>"
     Then the inline values still describe the recorded historical edit
-    When I use the separate Go to object action
+    When I follow the object title link
     Then Changes closes and the exact current concept is revealed
     And browsing and revealing have not changed graph or wiki content
 
@@ -229,8 +251,8 @@ Feature: One shared Todo and Changes drawer
   Scenario: Bulk details navigate each surviving target independently
     Given Bob has one retained bulk movement with two surviving current concepts
     When I open Changes
-    And I expand that navigation entry inline
-    Then each surviving affected concept offers its own Go to object action
+    And I inspect that navigation entry
+    Then each surviving affected concept has its own title link
     When I go to the second affected concept
     Then Changes closes and only the second current concept is selected
     And browsing and revealing have not changed graph or wiki content
@@ -238,8 +260,8 @@ Feature: One shared Todo and Changes drawer
   Scenario Outline: Current availability and projection both fence navigation
     Given Bob has retained history whose target is "<state>" despite a live namesake
     When I open Changes
-    And I expand that navigation entry inline
-    Then historical details remain readable without an enabled Go to object action
+    And I inspect that navigation entry
+    Then historical details remain readable without an enabled title link
     And browsing and revealing have not changed graph or wiki content
 
     Examples:
@@ -251,8 +273,8 @@ Feature: One shared Todo and Changes drawer
   Scenario: Read-only current inspection does not unblock editing
     Given Bob has retained concept history in a format-blocked current graph
     When I open Changes
-    And I expand that navigation entry inline
-    And I use the separate Go to object action
+    And I inspect that navigation entry
+    And I follow the object title link
     Then Changes closes and the exact current concept is revealed
     When I try to delete the revealed current concept
     Then the blocked concept and wiki remain unchanged

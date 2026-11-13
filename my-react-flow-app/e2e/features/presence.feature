@@ -79,12 +79,14 @@ Feature: User presence awareness
 
   # AC: P5-5
   @multi-user
-  Scenario: Simultaneously connected users have distinct avatar colors
+  Scenario: Account avatar colors agree between clients and survive reload
     Given "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Presence" as team "Curators"
     And "Bob" is signed in as "bob@example.com" and viewing knowledgebase "Presence" as team "Curators"
     And all connected users have synchronized presence awareness
-    Then "Alice" should see different presence colors for "Alice" and "Bob"
-    And "Bob" should see different presence colors for "Alice" and "Bob"
+    Then "Alice" should see the same color for "Bob" as "Bob"
+    When "Alice" notes the presence colors
+    And "Alice" reloads the page
+    Then "Alice" sees the noted presence colors
 
   # AC: P5-6
   @serial @slow @multi-user

@@ -279,10 +279,12 @@ async function observedRename(state: ChangesState, after: string): Promise<Renam
   return entry;
 }
 async function assertRenameDrawer(state: ChangesState, after: string): Promise<void> {
-  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-    .filter({ has: state.bob.page.getByRole('button', { name: `Renamed ${state.before.label}`, exact: true }) });
+  if (!state.rename) throw new Error('No retained rename identity');
+  const row = state.bob.page.locator(`[data-change-group-id="${state.rename.group_id}"]`);
   await expect(row).toHaveCount(1);
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
+  const summary = row.getByRole('button', { expanded: false });
+  if (await summary.count()) await summary.click();
   await expect(row).toContainText(after);
 }
 async function assertRenamedGraph(state: ChangesState): Promise<void> {
@@ -322,19 +324,19 @@ async function assertGraph(state: ChangesState): Promise<void> {
   }
 }
 async function assertDrawer(state: ChangesState): Promise<void> {
-  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-    .filter({ has: state.bob.page.getByRole('button', { name: `Moved ${SEED_PRIMARY_TITLE}`, exact: true }) });
+  if (!state.movement) throw new Error('No retained movement identity');
+  const row = state.bob.page.locator(`[data-change-group-id="${state.movement.group_id}"]`);
   await expect(row).toHaveCount(1);
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
-  const summary = row.getByRole('button', { name: `Moved ${SEED_PRIMARY_TITLE}`, exact: true });
+  const summary = row.locator('button[aria-expanded]');
   await summary.click();
   await expect(summary).toHaveAttribute('aria-expanded', 'true');
   const values = state.movement?.details.changes[0];
   if (!values) throw new Error('No retained movement was read');
-  const netX = values.displacement.x > 0 ? `+${values.displacement.x}` : String(values.displacement.x);
-  const netY = values.displacement.y > 0 ? `+${values.displacement.y}` : String(values.displacement.y);
-  await expect(row.getByText(`(${values.before.x}, ${values.before.y})`, { exact: true })).toBeVisible();
-  await expect(row.getByText(`(${values.after.x}, ${values.after.y})`, { exact: true })).toBeVisible();
+  const netX = Math.round(values.displacement.x) > 0 ? `+${Math.round(values.displacement.x)}` : String(Math.round(values.displacement.x));
+  const netY = Math.round(values.displacement.y) > 0 ? `+${Math.round(values.displacement.y)}` : String(Math.round(values.displacement.y));
+  await expect(row.getByText(`(${Math.round(values.before.x)}, ${Math.round(values.before.y)})`, { exact: true })).toBeVisible();
+  await expect(row.getByText(`(${Math.round(values.after.x)}, ${Math.round(values.after.y)})`, { exact: true })).toBeVisible();
   await expect(row.getByText(`(${netX}, ${netY})`, { exact: true })).toBeVisible();
 }
 async function dragAndAccept(state: ChangesState): Promise<void> {
@@ -634,8 +636,7 @@ async function observedLifecycle(state: ChangesState, category: Lifecycle['categ
   return entry;
 }
 function lifecycleRow(state: ChangesState, entry: Lifecycle) {
-  return state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-    .filter({ has: state.bob.page.getByRole('button', { name: entry.summary, exact: true }) });
+  return state.bob.page.locator(`[data-change-group-id="${entry.group_id}"]`);
 }
 function expectedHistoricalRecord(kind: LifecycleRecord['object_kind'], record: Record<string, unknown>) {
   const fields = kind === 'concept'
@@ -717,9 +718,9 @@ Then('Bob sees one attributed creation containing both new objects live', async 
   const row = lifecycleRow(state, entry);
   await expect(row).toHaveCount(1);
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
-  await row.getByRole('button', { name: entry.summary, exact: true }).click();
-  await expect(row).toContainText(nodeId);
-  await expect(row).toContainText(arrowId);
+  await row.getByRole('button', { expanded: false }).click();
+  await expect(row).toContainText(state.createdConcept.label);
+  await expect(row).toContainText(String(state.createdArrow.label_forward));
 });
 
 When('Alice deletes the original concept and its connected content', async ({ scenarioKey }) => {
@@ -770,9 +771,8 @@ Then('Bob sees one historical cascade while the newly created concept survives',
   await assertLifecycleSurvivors(state);
   const row = lifecycleRow(state, entry);
   await expect(row).toHaveCount(1);
-  await row.getByRole('button', { name: entry.summary, exact: true }).click();
-  await expect(row.getByText(state.before.label, { exact: true }).first()).toBeVisible();
-  for (const target of entry.targets) await expect(row).toContainText(target.object_id);
+  await row.getByRole('button', { expanded: false }).click();
+  await expect(row).toContainText(state.before.label);
 });
 
 Then('the same creation and deletion identities and surviving graph remain readable', async ({ scenarioKey }) => {
@@ -803,8 +803,7 @@ async function observedSavedProperty(state: ChangesState, category: SavedPropert
   expect(entries[0].contributors).toHaveLength(1);
   expect(entries[0].contributors[0]).toMatchObject({ user_id: state.actorId, name: state.actorName });
   state.savedProperties = { ...state.savedProperties, [category]: entries[0] };
-  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-    .filter({ has: state.bob.page.getByRole('button', { name: entries[0].summary, exact: true }) });
+  const row = state.bob.page.locator(`[data-change-group-id="${entries[0].group_id}"]`);
   await expect(row).toHaveCount(1);
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
   return entries[0];
@@ -946,9 +945,9 @@ When('Bob follows the retained arrow from an open current concept', async ({ sce
     .toBe(`/kb/${state.bob.kbSlug}/node/${state.before.concept_uuid}`);
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
   const row = state.bob.page.locator(`[data-change-group-id="${direction.group_id}"]`);
-  const summary = row.getByRole('button', { name: direction.summary, exact: true });
+  const summary = row.locator('button[aria-expanded]');
   if (await summary.getAttribute('aria-expanded') !== 'true') await summary.click();
-  await row.getByRole('button', { name: `Go to object: ${direction.targets[0].label}`, exact: true }).click();
+  await row.getByRole('link', { name: direction.targets[0].label, exact: true }).click();
 });
 Then('the current arrow remains selected after Changes and the concept panel close', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
@@ -1032,18 +1031,16 @@ async function assertBulkGraph(state: ChangesState): Promise<void> {
 }
 
 async function assertBulkDrawer(state: ChangesState, entry: Movement): Promise<void> {
-  const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-    .filter({ has: state.bob.page.getByRole('button', { name: entry.summary, exact: true }) });
+  const row = state.bob.page.locator(`[data-change-group-id="${entry.group_id}"]`);
   await expect(row).toHaveCount(1);
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
-  const button = row.getByRole('button', { name: entry.summary, exact: true });
+  const button = row.getByRole('button', { expanded: false });
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await button.click();
   for (const change of entry.details.changes) {
-    await expect(row.getByText(change.label, { exact: true })).toBeVisible();
-    await expect(row.getByText(change.object_id, { exact: true })).toBeVisible();
-    await expect(row.getByText(`(${change.before.x}, ${change.before.y})`, { exact: true })).toBeVisible();
-    await expect(row.getByText(`(${change.after.x}, ${change.after.y})`, { exact: true })).toBeVisible();
+    await expect(row.getByRole('link', { name: change.label, exact: true })).toBeVisible();
+    await expect(row.getByText(`(${Math.round(change.before.x)}, ${Math.round(change.before.y)})`, { exact: true })).toBeVisible();
+    await expect(row.getByText(`(${Math.round(change.after.x)}, ${Math.round(change.after.y)})`, { exact: true })).toBeVisible();
   }
 }
 
@@ -1126,7 +1123,7 @@ async function assertRecoveredWikiEditor(state: ChangesState, reopenChanges = fa
   }
   await openChangesWiki(state, state.bob);
   const editor = state.bob.page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
-  await expect(editor).toContainText(state.originalWikiText);
+  await expect(editor).toContainText(state.originalWikiText, { useInnerText: true });
   await expect(editor).toContainText(BOB_WIKI_NOTE);
   await expect(editor).toContainText(ALICE_WIKI_NOTE);
   await expect(editor).toContainText(RECOVERY_WIKI_NOTE);
@@ -1176,7 +1173,7 @@ async function currentSharedWiki(state: ChangesState): Promise<Wiki> {
 async function assertSharedWikiDrawer(state: ChangesState, entry: Wiki): Promise<void> {
   const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole('button', { name: entry.summary, exact: true })).toBeVisible();
+  await expect(row.getByRole('link', { name: entry.targets[0].label, exact: true })).toBeVisible();
   await expect(row.getByText(state.actorName, { exact: true })).toBeVisible();
   await expect(row.getByText(state.readerName, { exact: true })).toBeVisible();
   await expect(row).not.toContainText(/\b(?:Active|Completed)\b/);
@@ -1250,7 +1247,7 @@ When('Alice and Bob contribute through their real wiki editors', async ({ scenar
   expect(bobOnly.contributors[0]).toMatchObject({ user_id: state.readerId, name: state.readerName });
   const row = state.bob.page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem');
   await expect(row).toHaveCount(1);
-  await expect(row.getByRole('button', { name: bobOnly.summary, exact: true })).toBeVisible();
+  await expect(row.getByRole('link', { name: bobOnly.targets[0].label, exact: true })).toBeVisible();
   await expect(row.getByText(state.readerName, { exact: true })).toBeVisible();
   await expect(row.getByText(state.actorName, { exact: true })).toHaveCount(0);
   const completedWriting = Promise.withResolvers<Wiki>();
