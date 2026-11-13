@@ -3,6 +3,14 @@ export const FLOW_NODE_HEIGHT = 80;
 export const PAN_VISIBLE_GRAPH_STRIP_PX = 250;
 
 export const DETAIL_PANEL_LEFT_PX = 24;
+
+// The left drawer (todo list, Changes) is as wide as the window allows, up to this, less the gutter that stays clear.
+export const SHARED_DRAWER_MAX_WIDTH_PX = 300;
+export const SHARED_DRAWER_GUTTER_PX = 32;
+
+export function getSharedDrawerWidth(viewportWidth) {
+  return Math.min(SHARED_DRAWER_MAX_WIDTH_PX, viewportWidth - SHARED_DRAWER_GUTTER_PX);
+}
 export const DETAIL_PANEL_TOP_PX = 32;
 export const DETAIL_PANEL_DEFAULT_GAP_PX = 56;
 
@@ -283,6 +291,33 @@ export function worldToScreenPosition(worldPosition, viewport) {
 
 export function getNodeCenterScreenPosition(nodePosition, viewport) {
   return worldToScreenPosition(getNodeCenter(nodePosition), viewport);
+}
+
+/**
+ * Where to move the viewport so that `bounds` (flow coordinates) are on screen,
+ * or null when they already are, entirely. A canvas of `size` pixels whose
+ * left `insetLeft` pixels a panel covers shows the rest. Off-screen bounds are
+ * centred in what shows; the zoom changes only to zoom out, when the bounds do
+ * not fit at the current zoom.
+ */
+export function getViewportToReveal({ bounds, viewport, size, insetLeft = 0, margin = 40 }) {
+  const left = bounds.x * viewport.zoom + viewport.x;
+  const top = bounds.y * viewport.zoom + viewport.y;
+  const right = left + bounds.width * viewport.zoom;
+  const bottom = top + bounds.height * viewport.zoom;
+  if (left >= insetLeft && top >= 0 && right <= size.width && bottom <= size.height) return null;
+
+  const visibleWidth = size.width - insetLeft;
+  const zoom = Math.min(
+    viewport.zoom,
+    (visibleWidth - 2 * margin) / bounds.width,
+    (size.height - 2 * margin) / bounds.height,
+  );
+  return {
+    x: insetLeft + visibleWidth / 2 - (bounds.x + bounds.width / 2) * zoom,
+    y: size.height / 2 - (bounds.y + bounds.height / 2) * zoom,
+    zoom,
+  };
 }
 
 export function getZoomTo100Viewport({

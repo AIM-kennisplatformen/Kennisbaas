@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Provider as JotaiProvider, createStore } from 'jotai';
-import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
+import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import '@xyflow/react/dist/style.css';
@@ -27,6 +27,11 @@ import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
+import { FloatingButtonBar } from '@/components/FloatingButtonBar';
+import { registerBuiltinCommands, useCommandDispatch } from '@/commands';
+import { useGraphUndoControls } from '@/hooks/useGraphUndoControls';
+import { useGraphUndo } from '@/hooks/useGraphUndo';
+import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import { createGraphProjection } from '@/utils/graphProjection';
 import schema from '../../fixtures/musicSchema.json';
@@ -45,18 +50,47 @@ const DEFAULT_EDGES = [{
   flipped_direction: false,
 }];
 
-function createAwareness() {
+function createAwareness(states = new Map()) {
   let localState = {};
   return {
     getLocalState: () => localState,
     setLocalState: (nextState) => { localState = nextState; },
-    getStates: () => new Map(),
+    getStates: () => states,
     on: () => {},
     off: () => {},
   };
 }
 
 const NOOP = () => {};
+
+// App registers its commands at module load; the toolbar and shortcuts dispatch through the registry.
+registerBuiltinCommands();
+
+// The graph history wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
+function UndoLayer({
+  nodes, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu,
+}) {
+  const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
+  const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
+  const contextMenuOpenRef = useRef(false);
+  const { fitView } = useReactFlow();
+  const { history, feedback } = useGraphUndoControls({
+    nodes,
+    visibleConceptIds,
+    visibleArrowIds,
+    setNodes,
+    clearArrowSelection,
+    selectArrow,
+    sharedDrawerOpen,
+    detailPanelOpen: coveringPanelWidth !== null,
+    detailPanelWidth: coveringPanelWidth,
+  });
+  const { dispatch } = useCommandDispatch({
+    nodes: [], fitView, setNodes: NOOP, clearCcn: NOOP, setContextMenu, contextMenuOpenRef, history,
+  });
+  useHistoryShortcuts(dispatch);
+  return <FloatingButtonBar dispatch={dispatch} history={history} historyFeedback={feedback} />;
+}
 
 export function GraphWorkspace({
   initialEntities = DEFAULT_ENTITIES,
@@ -80,6 +114,14 @@ export function GraphWorkspace({
   // scenarios that assert on the todo list should pay for that.
   realSharedDrawer = false,
   editingState = CollaborationEditing.ENABLED,
+  // Opt-in: the production undo toolbar and shortcuts over the graph history, the Yjs observer that
+  // keeps the canvas current with undo, redo and collaborators, and the full graph binding for the test.
+  undoToolbar = false,
+  onBindingReady = NOOP,
+  // With undoToolbar: a panel that covers the left of the graph pane, as App's detail panel does
+  // (its width without the 24 px margin), and the collaborators in the awareness states.
+  coveringPanelWidth = null,
+  collaborators,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -131,7 +173,7 @@ export function GraphWorkspace({
   }, [initialDocumentState, initialEdges, initialEntities, initialWiki]);
   const provider = useMemo(() => {
     if (!realProvider) {
-      return { awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP };
+      return { awareness: createAwareness(collaborators), document: ydoc, synced: true, on: NOOP, off: NOOP };
     }
     const real = new HocuspocusProvider({
       url: 'ws://127.0.0.1:1',
@@ -143,7 +185,7 @@ export function GraphWorkspace({
     });
     real.synced = true;
     return real;
-  }, [realProvider, ydoc]);
+  }, [collaborators, realProvider, ydoc]);
   useEffect(() => {
     onProviderReady(provider);
     return () => { if (realProvider) provider.destroy(); };
@@ -153,8 +195,41 @@ export function GraphWorkspace({
     onDocumentReady(ydoc);
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
-  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput } =
-    useGraphYjsBinding(ydoc, userMutationGuard, schema);
+  const binding = useGraphYjsBinding(ydoc, userMutationGuard, schema);
+  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput } = binding;
+  useEffect(() => { onBindingReady(binding); });
+  const canUserMutate = editingState !== CollaborationEditing.BLOCKED;
+  // The graph history of the production app (YjsInitializer): one per document, only when asked for.
+  const graphUndo = useGraphUndo(undoToolbar ? ydoc : null, canUserMutate);
+  // App keeps node selection in the nodes; here it is the selectedIds state. React Flow's setNodes
+  // is stood in for by a setter that applies the update to the current nodes and keeps what it selects.
+  const nodesRef = useRef([]);
+  const setFlowNodes = useCallback((update) => {
+    setSelectedIds(new Set(update(nodesRef.current).filter((node) => node.selected).map((node) => node.id)));
+  }, []);
+  const clearArrowSelection = useCallback(
+    () => setEdgesState((current) => (current.some((edge) => edge.selected) ? current.map((edge) => ({ ...edge, selected: false })) : current)),
+    [],
+  );
+  const selectArrow = useCallback((arrowId) => {
+    setEdgesState((current) => current.map((edge) => ({ ...edge, selected: String(edge.arrow_uuid) === arrowId })));
+  }, []);
+  const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false);
+  // React Flow reports measured sizes through onNodesChange; App keeps them in its nodes.
+  const [measuredById, setMeasuredById] = useState({});
+  const onNodesChange = useCallback((changes) => {
+    const measures = changes.filter((change) => change.type === 'dimensions' && change.dimensions);
+    if (measures.length === 0) return;
+    setMeasuredById((current) => {
+      let next = current;
+      for (const { id, dimensions } of measures) {
+        const known = next[id];
+        if (known?.width === dimensions.width && known?.height === dimensions.height) continue;
+        next = { ...next, [id]: { width: dimensions.width, height: dimensions.height } };
+      }
+      return next;
+    });
+  }, []);
 
   const yjs = useMemo(() => {
     const publishEntity = (id) => {
@@ -187,7 +262,8 @@ export function GraphWorkspace({
       editingState,
       editBlockAt: collaborationSession.editBlockAt,
       userMutationGuard,
-      canUserMutate: editingState !== CollaborationEditing.BLOCKED,
+      canUserMutate,
+      graphUndo,
       startLabelInput,
       commitLabelInput,
       cancelLabelInput,
@@ -203,13 +279,13 @@ export function GraphWorkspace({
         return ydoc.getMap('entities').get(String(id))?.get('typed') ?? null;
       },
     };
-  }, [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store,
+  }, [canUserMutate, collaborationSession.editBlockAt, editingState, graphUndo, initialEntities, initialWiki, onEntitiesChange, provider, store,
     userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput]);
 
   // The Changes consumer must see replacement records through current flat
   // projections, just as the room-owned graph observer publishes them in App.
   useEffect(() => {
-    if (!realSharedDrawer) return undefined;
+    if (!realSharedDrawer && !undoToolbar) return undefined;
     const entities = ydoc.getMap('entities');
     const arrows = ydoc.getMap('edges');
     const publish = () => {
@@ -220,13 +296,16 @@ export function GraphWorkspace({
       store.set(edgesDataAtom, nextEdges);
       store.set(relationshipsAtom, nextEdges);
       setEntitiesState(nextEntities);
-      setEdgesState(nextEdges);
+      // A selected arrow stays selected across a Yjs update, as App keeps arrow selection outside the document.
+      setEdgesState((current) => (undoToolbar
+        ? nextEdges.map((edge) => ({ ...edge, selected: current.some((known) => known.arrow_uuid === edge.arrow_uuid && known.selected) }))
+        : nextEdges));
     };
     publish();
     entities.observeDeep(publish);
     arrows.observeDeep(publish);
     return () => { entities.unobserveDeep(publish); arrows.unobserveDeep(publish); };
-  }, [realSharedDrawer, store, ydoc]);
+  }, [realSharedDrawer, undoToolbar, store, ydoc]);
 
   const addEdge = ({ targetId }) => {
     let result = null;
@@ -351,7 +430,10 @@ export function GraphWorkspace({
     position: { x: Number(entity.position_x), y: Number(entity.position_y) },
     selected: selectedIds.has(String(entity.concept_uuid)),
     data: { label: entity.label, distance: String(entity.concept_uuid) === selectedId ? 0 : 1 },
+    ...(undoToolbar && measuredById[String(entity.concept_uuid)] ? { measured: measuredById[String(entity.concept_uuid)] } : {}),
   }));
+  // A layout effect: the passive effects of the undo layer, a child, run after it and must see these nodes.
+  useLayoutEffect(() => { nodesRef.current = nodes; });
   const requestNodeDeletion = (ids) => {
     if (!confirmDeletes || readSkipDeleteConfirm()) {
       ids.forEach(deleteEntity);
@@ -381,7 +463,8 @@ export function GraphWorkspace({
     <JotaiProvider store={store}>
       <YjsProvider value={yjs}>
         <div
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650 }}
+          data-testid="graph-workspace"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650, ...(undoToolbar ? { position: 'relative' } : {}) }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && event.target.closest?.('[contenteditable="true"]')) {
               setSelectedId(null);
@@ -425,6 +508,7 @@ export function GraphWorkspace({
                 setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
               }}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
+              onNodesChange={undoToolbar ? onNodesChange : undefined}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
               onEdgeContextMenu={(event, edge) => {
                 event.preventDefault();
@@ -454,6 +538,24 @@ export function GraphWorkspace({
               <Background />
             </ReactFlow>
             </NodeMeasurementProvider>
+            {undoToolbar && (
+              <UndoLayer
+                nodes={nodes}
+                arrowIds={edgesState.map((edge) => String(edge.arrow_uuid))}
+                setNodes={setFlowNodes}
+                clearArrowSelection={clearArrowSelection}
+                selectArrow={selectArrow}
+                sharedDrawerOpen={sharedDrawerOpen}
+                coveringPanelWidth={coveringPanelWidth}
+                setContextMenu={setMenuState}
+              />
+            )}
+            {undoToolbar && coveringPanelWidth !== null && (
+              <div
+                data-testid="covering-panel"
+                style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: coveringPanelWidth + 24, zIndex: 10, background: 'rgba(30, 41, 59, 0.35)', pointerEvents: 'none' }}
+              />
+            )}
           </ReactFlowProvider>
           <GraphContextMenu
             menuState={menuState}
@@ -467,7 +569,7 @@ export function GraphWorkspace({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP}
+          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP} onOpenChange={setSharedDrawerOpen}
             navigationTargets={{ conceptIds: new Set(nodes.map((node) => node.id)), arrowIds: new Set(renderedEdges.map((edge) => edge.id)) }}
             onGoToObject={({ kbId, accountId, objectKind, objectId }) => {
               const entry = getCurrentEntry(schemaContext?.kbSlug);

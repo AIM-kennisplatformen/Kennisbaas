@@ -97,6 +97,35 @@ export function createGraphHistoryReader(document) {
     return touched;
   }
 
+  /**
+   * What the step is about, by ID. `concepts`: those whose record or fields it
+   * changed; a step that changed only arrows (create, delete, rename or flip an
+   * arrow) is about the two ends of those arrows. `arrows`: the arrows of a step
+   * that changed only arrows, otherwise none. Read before the step runs, while
+   * the retained records of what it is about to bring back and the live ones of
+   * what it is about to remove are all still there.
+   */
+  function affectedRecords(touched, scanned) {
+    const concepts = new Set();
+    const arrows = new Set();
+    const arrowEnds = new Set();
+    const typeOf = recordTypes(scanned);
+    for (const { root, id } of touched.values()) {
+      if (root === 'entities') {
+        concepts.add(String(id));
+        continue;
+      }
+      arrows.add(String(id));
+      const arrow = typeOf(root, id);
+      for (const end of [readLatest(arrow, 'source_concept_uuid'), readLatest(arrow, 'target_concept_uuid')]) {
+        if (end !== undefined) arrowEnds.add(String(end));
+      }
+    }
+    return concepts.size > 0
+      ? { concepts: [...concepts], arrows: [] }
+      : { concepts: [...arrowEnds], arrows: [...arrows] };
+  }
+
   const liveIds = (touched) => new Map([...touched].map(([key, location]) => [key, liveItem(location)?.id ?? null]));
 
   /**
@@ -206,6 +235,6 @@ export function createGraphHistoryReader(document) {
   }
 
   return {
-    scan, recordTypes, idsOf, touchedFields, liveIds, skippedFields, foreignEdges, deadEdges, restoredRecords, typedConflicts,
+    scan, recordTypes, idsOf, touchedFields, affectedRecords, liveIds, skippedFields, foreignEdges, deadEdges, restoredRecords, typedConflicts,
   };
 }

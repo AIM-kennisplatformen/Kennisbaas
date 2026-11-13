@@ -71,7 +71,7 @@ test('a replaced Y.Doc starts with an empty graph history and the old one is rel
 
   await act(() => { rename(second, 'Cool'); });
   expect(capture.current).toMatchObject({ canUndo: true, undoLabel: 'rename of “Cool”' });
-  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Cool”', skipped: [], deadEdges: 0 }); });
+  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Cool”', skipped: [], deadEdges: 0, affected: ['a'], affectedArrows: [] }); });
   expect(labelOf(second)).toBe('Jazz');
   expect(labelOf(first)).toBe('Late');
 });
@@ -81,10 +81,10 @@ test('undo and redo through the hook move the step between the stacks and show i
   const capture = { current: null };
   await render(<Probe document={document} capture={capture} />);
   await act(() => { rename(document, 'Bebop'); });
-  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0 }); });
+  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0, affected: ['a'], affectedArrows: [] }); });
   expect(capture.current).toMatchObject({ canUndo: false, canRedo: true, undoLabel: null, redoLabel: 'rename of “Bebop”' });
   expect(labelOf(document)).toBe('Jazz');
-  await act(() => { expect(capture.current.redo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0 }); });
+  await act(() => { expect(capture.current.redo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0, affected: ['a'], affectedArrows: [] }); });
   expect(capture.current).toMatchObject({ canUndo: true, canRedo: false, undoLabel: 'rename of “Bebop”', redoLabel: null });
   expect(labelOf(document)).toBe('Bebop');
 });
@@ -119,7 +119,7 @@ test('undo and redo do nothing while mutation is not allowed, and the history is
   expect(labelOf(document)).toBe('Bebop');
 
   await screen.rerender(<Probe document={document} canUserMutate capture={capture} />);
-  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0 }); });
+  await act(() => { expect(capture.current.undo()).toEqual({ status: 'done', label: 'rename of “Bebop”', skipped: [], deadEdges: 0, affected: ['a'], affectedArrows: [] }); });
   expect(labelOf(document)).toBe('Jazz');
 });
 

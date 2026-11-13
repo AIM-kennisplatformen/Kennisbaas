@@ -1,4 +1,5 @@
 import { Button } from './ui/button';
+import { UndoToolbar } from './UndoToolbar';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -16,7 +17,7 @@ import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-
 
 /**
  * FloatingButtonBar - A floating toolbar that sits on top of the graph area
- * Contains "Fit Map" and "Layout" buttons
+ * Contains the undo/redo buttons (when `history` is given), "Fit Map" and "Layout"
  */
 export function FloatingButtonBar({
   onFcoseLayout,
@@ -27,6 +28,8 @@ export function FloatingButtonBar({
   onLogout,
   presence = null,
   isAnimating = false,
+  history = null,
+  historyFeedback = null,
 }) {
   const handleFitMap = () => {
     dispatch(CMD_VIEW_FIT_MAP);
@@ -82,6 +85,7 @@ export function FloatingButtonBar({
         className="absolute bottom-6 right-6 z-50 flex gap-2"
         style={{ pointerEvents: 'auto' }}
       >
+        {history && <UndoToolbar history={history} feedback={historyFeedback} dispatch={dispatch} />}
         {/* Fit Map Button */}
         <Button
           onClick={handleFitMap}

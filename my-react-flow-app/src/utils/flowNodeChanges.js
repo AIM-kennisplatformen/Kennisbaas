@@ -21,16 +21,22 @@ export function applyFlowNodeChanges(changes, nodes) {
   return effective.length > 0 ? applyNodeChanges(effective, nodes) : nodes;
 }
 
-export function applyNodeSelection(nodes, selectedId = null) {
+/** Exactly the nodes in `selectedIds` selected, the rest not; unchanged nodes keep their object. */
+export function applyNodesSelection(nodes, selectedIds) {
+  const selection = new Set(selectedIds);
   let next = nodes;
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
-    const selected = node.id === selectedId;
+    const selected = selection.has(node.id);
     if (Boolean(node.selected) === selected) continue;
     if (next === nodes) next = nodes.slice();
     next[index] = { ...node, selected };
   }
   return next;
+}
+
+export function applyNodeSelection(nodes, selectedId = null) {
+  return applyNodesSelection(nodes, selectedId === null ? [] : [selectedId]);
 }
 
 // Rejected writes must restore the current document, not the drag-start snapshot.

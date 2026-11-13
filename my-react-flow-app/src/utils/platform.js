@@ -11,10 +11,15 @@ export const IS_MAC = (() => {
 
 export const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl';
 
+/** `formatShortcut` for a given platform: `⌘Z` on a Mac, `Ctrl+Z` elsewhere. */
+export function formatShortcutFor(isMac, ...keys) {
+  return [isMac ? '⌘' : 'Ctrl', ...keys].join(isMac ? '' : '+');
+}
+
 export function isMod(event) {
   return IS_MAC ? event.metaKey : event.ctrlKey;
 }
 
 export function formatShortcut(...keys) {
-  return [MOD_KEY, ...keys].join(IS_MAC ? '' : '+');
+  return formatShortcutFor(IS_MAC, ...keys);
 }

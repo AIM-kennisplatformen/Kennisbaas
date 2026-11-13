@@ -56,6 +56,9 @@ export function useCommandDispatch({
   setTsmOpen,
   clearCcn,
   handleFcoseLayout,
+
+  // Graph undo/redo (see GraphHistory in types.js)
+  history,
 }) {
   // Use a ref so the dispatch closure always reads the latest state
   // without needing to be recreated on every render.
@@ -93,6 +96,7 @@ export function useCommandDispatch({
     setTsmOpen,
     clearCcn,
     handleFcoseLayout,
+    history,
   };
 
   /**
@@ -166,6 +170,8 @@ export function useCommandDispatch({
         },
         runCleanupLayout: s.handleFcoseLayout,
       },
+
+      history: s.history,
     };
   }, []);
 

@@ -23,7 +23,7 @@ const result = (status, label = null, extra = {}) => ({ status, label, skipped: 
  * mounts one per document.
  *
  * `undo()` and `redo()` act on the newest step only and return
- * `{ status, label, skipped, deadEdges, reason? }`:
+ * `{ status, label, skipped, deadEdges, reason?, affected?, affectedArrows? }`:
  * - `done`: everything of the step was undone (or redone).
  * - `partial`: some of it was kept: `skipped` lists the fields (`{ kind, id,
  *   field }`) someone changed after the step, and `deadEdges` counts edges that
@@ -32,6 +32,11 @@ const result = (status, label = null, extra = {}) => ({ status, label, skipped: 
  * - `refused`: `reason` says why. The step stays, except `connected` (someone
  *   else connected an edge to a node the step created), which drops it.
  * - `empty`: nothing to undo or redo.
+ *
+ * `done` and `partial` also carry `affected`: the IDs of the concepts the step
+ * is about (those it changed, and the ends of the arrows it changed), and
+ * `affectedArrows`: the arrows of a step that changed only arrows (none for a
+ * step that changed a concept). Some may no longer exist, e.g. after undoing a create.
  *
  * `getSnapshot()` and `subscribe()` follow the `useSyncExternalStore` contract
  * and expose `canUndo`, `canRedo`, `undoLabel` and `redoLabel`.
@@ -145,6 +150,7 @@ export function createGraphUndo(document, { canMutate = () => true, depth = GRAP
     const left = new Set(dead.spans);
     scanned.deletions = scanned.deletions.filter((span) => !left.has(span));
     const touched = reader.touchedFields(scanned);
+    const affected = reader.affectedRecords(touched, scanned);
     const before = reader.liveIds(touched);
     exclude(step, reader.typedConflicts(step, scanned));
 
@@ -156,7 +162,7 @@ export function createGraphUndo(document, { canMutate = () => true, depth = GRAP
       dropStackItem(undoManager, direction, step);
       return result('blocked', label, extra);
     }
-    return result(skipped.length > 0 || dead.ids.size > 0 ? 'partial' : 'done', label, extra);
+    return result(skipped.length > 0 || dead.ids.size > 0 ? 'partial' : 'done', label, { ...extra, affected: affected.concepts, affectedArrows: affected.arrows });
   }
 
   function run(direction) {

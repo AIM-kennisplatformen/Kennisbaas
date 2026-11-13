@@ -134,8 +134,15 @@ const command = {
   }),
 };
 
-/** The exact result of undo() or redo(). */
-const result = (status, label, extra = {}) => ({ status, label, skipped: [], deadEdges: 0, ...extra });
+/** The exact result of undo() or redo(); a step that was applied also lists the concepts and arrows it is about. */
+const result = (status, label, extra = {}) => ({
+  status,
+  label,
+  skipped: [],
+  deadEdges: 0,
+  ...(status === 'done' || status === 'partial' ? { affected: expect.any(Array), affectedArrows: expect.any(Array) } : {}),
+  ...extra,
+});
 
 /**
  * Run undo or redo exactly `statuses.length` times, assert each result's status,
@@ -1103,5 +1110,104 @@ describe('step labels cut by grapheme', () => {
     expect(f.history.getSnapshot().undoLabel).toBe(`rename of “${'x'.repeat(39)}${family}…”`);
     command.rename(f, 'a', `${'x'.repeat(39)}${family}`);
     expect(f.history.getSnapshot().undoLabel).toBe(`rename of “${'x'.repeat(39)}${family}”`);
+  });
+});
+
+describe('affected concepts', () => {
+  const affectedOf = ({ affected }) => [...affected].sort();
+
+  it('names the concept whose fields an undo and a redo changed', () => {
+    const f = fixture({ seed: seedAB });
+    command.rename(f, 'a', 'Bebop');
+    expect(affectedOf(f.history.undo())).toEqual(['a']);
+    expect(affectedOf(f.history.redo())).toEqual(['a']);
+  });
+
+  it('names every concept of a move', () => {
+    const f = fixture({ seed: seedABC });
+    command.move(f, ['b', 'c'], 10, 10);
+    expect(affectedOf(f.history.undo())).toEqual(['b', 'c']);
+  });
+
+  it('names the two ends of an arrow whose fields changed', () => {
+    const f = fixture({ seed: seedABC });
+    command.renameArrow(f, 'ac', 'plays with');
+    expect(affectedOf(f.history.undo())).toEqual(['a', 'c']);
+    command.flip(f, 'ab');
+    expect(affectedOf(f.history.undo())).toEqual(['a', 'b']);
+  });
+
+  it('names a created concept but not the concept its arrow connects, also when the undo removes the arrow', () => {
+    const f = fixture({ seed: seedAB });
+    command.createWithEdge(f, 'n', 'e', 'a');
+    expect(affectedOf(f.history.undo())).toEqual(['n']);
+    expect(affectedOf(f.history.redo())).toEqual(['n']);
+  });
+
+  it('names the two ends of an arrow that is created or deleted on its own', () => {
+    const f = fixture({ seed: seedAB });
+    command.createEdge(f, 'ab', 'a', 'b');
+    expect(affectedOf(f.history.undo())).toEqual(['a', 'b']);
+    expect(affectedOf(f.history.redo())).toEqual(['a', 'b']);
+    command.deleteEdge(f, 'ab');
+    expect(affectedOf(f.history.undo())).toEqual(['a', 'b']);
+  });
+
+  it('names a restored concept but not the other ends of its restored arrows', () => {
+    const f = fixture({ seed: seedABC });
+    command.deleteNodes(f, ['a']);
+    expect(affectedOf(f.history.undo())).toEqual(['a']);
+    f.history.redo();
+    f.bobEdit((entities) => entities.delete('c'));
+    expect(affectedOf(f.history.undo())).toEqual(['a']);
+  });
+
+  it('names no concept for a step that did nothing', () => {
+    const f = fixture({ seed: seedAB });
+    command.move(f, ['b'], 10, 10);
+    f.bobEdit((entities) => setGraphPosition(entities.get('b'), { x: 99, y: 99 }));
+    expect(f.history.undo()).not.toHaveProperty('affected');
+  });
+});
+
+describe('affected arrows', () => {
+  const arrowsOf = ({ affectedArrows }) => [...affectedArrows].sort();
+  const conceptsOf = ({ affected }) => [...affected].sort();
+
+  it('names the arrow of a step that changed only that arrow, and still its two ends as concepts', () => {
+    const f = fixture({ seed: seedABC });
+    command.renameArrow(f, 'ac', 'plays with');
+    const undone = f.history.undo();
+    expect(arrowsOf(undone)).toEqual(['ac']);
+    expect(conceptsOf(undone)).toEqual(['a', 'c']);
+    expect(arrowsOf(f.history.redo())).toEqual(['ac']);
+    command.flip(f, 'ab');
+    expect(arrowsOf(f.history.undo())).toEqual(['ab']);
+  });
+
+  it('names the arrow that is created or deleted on its own, also when the undo removes it', () => {
+    const f = fixture({ seed: seedAB });
+    command.createEdge(f, 'ab', 'a', 'b');
+    expect(arrowsOf(f.history.undo())).toEqual(['ab']);
+    expect(arrowsOf(f.history.redo())).toEqual(['ab']);
+    command.deleteEdge(f, 'ab');
+    expect(arrowsOf(f.history.undo())).toEqual(['ab']);
+  });
+
+  it('names no arrow for a step that changed a concept, whatever arrows it brought along', () => {
+    const f = fixture({ seed: seedABC });
+    command.rename(f, 'a', 'Bebop');
+    expect(f.history.undo().affectedArrows).toEqual([]);
+    command.deleteNodes(f, ['a']);
+    expect(f.history.undo().affectedArrows).toEqual([]);
+    command.createWithEdge(f, 'n', 'e', 'b');
+    expect(f.history.undo().affectedArrows).toEqual([]);
+  });
+
+  it('names no arrow for a step that did nothing', () => {
+    const f = fixture({ seed: seedAB });
+    command.move(f, ['b'], 10, 10);
+    f.bobEdit((entities) => setGraphPosition(entities.get('b'), { x: 99, y: 99 }));
+    expect(f.history.undo()).not.toHaveProperty('affectedArrows');
   });
 });

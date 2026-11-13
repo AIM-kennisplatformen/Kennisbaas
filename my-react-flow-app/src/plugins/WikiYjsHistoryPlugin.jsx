@@ -9,7 +9,7 @@ import {
   REDO_COMMAND,
   UNDO_COMMAND,
 } from 'lexical';
-import { isMod } from '../utils/platform';
+import { historyShortcutDirection } from '../utils/keyTarget';
 import { createWikiUndoManager } from '../yjs/wikiHistory';
 
 /**
@@ -18,11 +18,9 @@ import { createWikiUndoManager } from '../yjs/wikiHistory';
  * Ctrl+Y outside Apple platforms).
  */
 function getHistoryCommand(event) {
-  if (!isMod(event) || event.altKey) return null;
-  const key = event.key.toLowerCase();
-  if (key === 'z') return event.shiftKey ? REDO_COMMAND : UNDO_COMMAND;
-  if (key === 'y' && !event.shiftKey) return REDO_COMMAND;
-  return null;
+  const direction = historyShortcutDirection(event);
+  if (!direction) return null;
+  return direction === 'undo' ? UNDO_COMMAND : REDO_COMMAND;
 }
 
 /**

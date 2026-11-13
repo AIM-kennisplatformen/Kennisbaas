@@ -37,12 +37,15 @@ import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
+import { keyTargetKind } from './utils/keyTarget';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useGraphUndo } from './hooks/useGraphUndo';
+import { useGraphUndoControls } from './hooks/useGraphUndoControls';
+import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
 import * as graphRecords from './yjs/graphRecords';
 import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
@@ -261,23 +264,6 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   const newViewportY = targetScreenY - (bbCenterY * newZoom);
   
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
-}
-
-/**
- * Where a key press landed: the wiki editor (the app's only contenteditable),
- * some other text field, or the canvas.
- *
- * Classify by the event's target, never by `document.activeElement`: Chromium
- * routes a key press to whatever holds the selection, and after a programmatic
- * caret placement `activeElement` can still report `<body>` while the keys
- * genuinely reach the editor.
- */
-function keyTargetKind(e) {
-  const el = e.composedPath?.()[0] ?? e.target;
-  if (el?.isContentEditable) return 'wiki';
-  const tag = el?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return 'input';
-  return 'canvas';
 }
 
 function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
@@ -1822,6 +1808,22 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     closeContextMenu();
   }, [deselectAllNodes, closeContextMenu]);
 
+  // --- Graph undo/redo: the history for the command layer and the toolbar, and select-and-reveal after a step ---
+  const clearArrowSelection = useCallback(() => setSelectedArrow(null), []);
+  const selectArrow = useCallback((arrowId) => setSelectedArrow({ owner: navigationOwner, id: arrowId }), [navigationOwner]);
+  const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false);
+  const { history, feedback: historyFeedback } = useGraphUndoControls({
+    nodes,
+    visibleConceptIds: visibleEntityIds,
+    visibleArrowIds: arrowIds,
+    setNodes,
+    clearArrowSelection,
+    selectArrow,
+    detailPanelOpen: Boolean(selectedNode),
+    detailPanelWidth,
+    sharedDrawerOpen,
+  });
+
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
     selectedNode,
@@ -1856,7 +1858,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setTsmOpen,
     clearCcn,
     handleFcoseLayout,
+    history,
   });
+  useHistoryShortcuts(dispatch);
 
   // --- Context menu action handlers (delegating to command layer) ---
 
@@ -2500,7 +2504,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
         {/* One owner for the Todo and retained Changes panels. */}
-        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect} />
+        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect} onOpenChange={setSharedDrawerOpen} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (
@@ -2529,6 +2533,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           dispatch={dispatch}
           identityPanel={identityPanel}
           isAnimating={isAnimating}
+          history={history}
+          historyFeedback={historyFeedback}
         />
         
         <ReactFlow

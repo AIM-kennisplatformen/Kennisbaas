@@ -22,8 +22,10 @@ import {
   fitMapCommand,
   zoomTo100Command,
 } from './navigationCommands';
+import { redoCommand, undoCommand } from './historyCommands';
 
 // Re-export command ID constants for type-safe dispatch calls
+export { CMD_EDIT_REDO, CMD_EDIT_UNDO } from './historyCommands';
 export { CMD_NODE_DELETE, CMD_NODE_START_RENAME } from './nodeCommands';
 export { CMD_EDGE_DELETE, CMD_EDGE_FLIP_DIRECTION, CMD_EDGE_START_EDIT_LABEL } from './edgeCommands';
 export {
@@ -47,6 +49,8 @@ const builtinCommands = [
   deselectAllCommand,
   fitMapCommand,
   zoomTo100Command,
+  undoCommand,
+  redoCommand,
 ];
 
 function assertUniqueBuiltinIds(commands) {

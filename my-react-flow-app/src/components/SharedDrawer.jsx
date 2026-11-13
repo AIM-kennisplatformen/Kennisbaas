@@ -9,6 +9,7 @@ import { activeKnowledgebaseContextAtom } from '../store/schemaAtom';
 import { useUserSession } from '../hooks/useUserSession';
 import { useChangesUnseen } from '../hooks/useChangesUnseen';
 import { getCurrentEntry } from '../utils/authSession';
+import { SHARED_DRAWER_GUTTER_PX, SHARED_DRAWER_MAX_WIDTH_PX } from '../utils/flowLayoutGeometry';
 import { ChangesPanel } from './ChangesPanel';
 
 /**
@@ -82,7 +83,7 @@ function DrawerHandle({ active, label, children, onClick, panelId, buttonRef, un
 }
 
 /** A single controller and panel for unfinished work and retained activity. */
-export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) {
+export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject, onOpenChange }) {
   const [activeTab, setActiveTab] = useState(null);
   const { unfinishedNodes, count } = useUnfinishedNodes();
   const { schema } = useSchemaDiscovery();
@@ -98,6 +99,8 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
   const readerRef = useRef(null);
   const readingCacheRef = useRef(null);
   const open = activeTab !== null;
+  // The canvas learns when the drawer covers it.
+  useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   const canRead = context?.kbId && context.accountId && account?.userId
     && context.accountId === account.userId && entry?.kbId === context.kbId
     && entry.accountId === context.accountId;
@@ -132,7 +135,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject }) 
   };
 
   return (
-    <div className="pointer-events-none fixed inset-y-0 left-0 z-40" style={{ '--drawer-width': 'min(300px, calc(100vw - 32px))' }}>
+    <div className="pointer-events-none fixed inset-y-0 left-0 z-40" style={{ '--drawer-width': `min(${SHARED_DRAWER_MAX_WIDTH_PX}px, calc(100vw - ${SHARED_DRAWER_GUTTER_PX}px))` }}>
       {open && <button type="button" aria-label="Close drawer" onClick={close} className="pointer-events-auto fixed inset-0 bg-black/20" />}
       {open && (
         <aside
