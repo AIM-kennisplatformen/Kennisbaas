@@ -34,7 +34,7 @@ const result = (status, label = null, extra = {}) => ({ status, label, skipped: 
  * - `empty`: nothing to undo or redo.
  *
  * `done` and `partial` also carry `affected`: the IDs of the concepts the step
- * is about (those it changed, and the ends of the arrows it changed), and
+ * changed or, for a step that changed only arrows, the ends of those arrows, and
  * `affectedArrows`: the arrows of a step that changed only arrows (none for a
  * step that changed a concept). Some may no longer exist, e.g. after undoing a create.
  *

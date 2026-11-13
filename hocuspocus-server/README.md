@@ -152,7 +152,7 @@ remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
 `typedb-sync.js` hydrates stable nested records and delegates logical field tracking to `graph-change-tracker.js`. A document-local semantic cache retains prior field presence and typed-scope values. Deep observers coalesce touched records per transaction; ordinary captures contain identities plus pending fields, positions contain both coordinates, and optional removals become explicit nulls. Derived `has_wiki` and hydration do not dirty persisted graph content.
 
-Acceptance freezes values before its first wait and acknowledges only matching field/lifecycle/scope tokens. A not-yet-accepted creation carries its full initial value plus pending clears and type-replacement tombstones. Cumulative captures may repeat those values. Failed acceptance retains the pending work. Restoring a wiki registration with a surviving content root invalidates its saved checkpoint even while deletion is being accepted. Seeds and final layout positions use the same coordinator as ordinary edits.
+Acceptance freezes values before its first wait and acknowledges only matching field/lifecycle/scope tokens. A not-yet-accepted creation carries its full initial value plus pending clears and type-replacement tombstones. Cumulative captures may repeat those values. Failed acceptance retains the pending work. Restoring a wiki registration with a surviving content root invalidates its saved checkpoint even while deletion is being accepted. Re-creating a concept whose wiki root and registry entry survive (an undone delete) marks that root dirty again and drops its pending registry clear, so the text is saved again. Seeds and final layout positions use the same coordinator as ordinary edits.
 
 The full generated catalogue is required before room recovery, including empty rooms. Arrow descriptors expose `multi_valued` and database `persisted_required` separately from UI `required`. Invalid metadata or malformed graph arrays fail startup rather than becoming seedable emptiness. Public graph snapshots and durable batches stay flat. Schema-known null tombstones may describe a previously traversed type, including repeated or A-to-B-to-A captures; unknown names and incompatible non-null values remain errors.
 
@@ -273,7 +273,9 @@ The frontend uses existing schema/display metadata for property/type labels.
 Capability 4 prevents older renderers from receiving these new categories and
 older backends from silently dropping them. Semantic format 3 and SQLite schema
 2 remain unchanged; accepted legacy payloads still replay with their original
-bytes and hashes. This adds no new editing, undo or appearance controls.
+bytes and hashes. This adds no new editing or appearance controls. Client undo
+([ADR-0007](../docs/adr/0007-collaborative-undo.md)) sends its inverse as an
+ordinary command and changes nothing in this capture.
 
 Live label inputs add a field-bound `label_input_id` to ordinary guarded commands.
 Authenticated `changes-label-input` frames start or commit that lifetime, or

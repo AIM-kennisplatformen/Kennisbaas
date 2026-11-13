@@ -15,7 +15,7 @@ Changing an existing node or edge field must preserve field granularity through 
 
 Keep the existing flat graph read responses and UI snapshots. No TypeDB schema migration, journal SQLite schema migration, semantic batch version change, or data-epoch reset is planned. The live collaborative record format does change and needs a separate client/server format gate.
 
-This plan does not add character-level label collaboration, collection-member CRDTs, graph undo, audit history, per-field UI atoms, replicated journal storage, or a new offline-edit preservation guarantee.
+This plan does not add character-level label collaboration, collection-member CRDTs, graph undo (added later by [ADR-0007](../docs/adr/0007-collaborative-undo.md)), audit history, per-field UI atoms, replicated journal storage, or a new offline-edit preservation guarantee.
 
 ## Existing constraints and evidence
 

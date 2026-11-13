@@ -89,6 +89,6 @@ export const startRenameNodeCommand = {
     const nodeId = args?.nodeId ?? ctx.selectedNode?.id;
     if (!nodeId) return;
     ctx.ui.dispatchRenameNode(nodeId);
-    // Not undoable — the editing session has its own revert (Escape)
+    // Opening the editor writes nothing. The input's own writes form one graph undo step, and Escape undoes that step.
   },
 };

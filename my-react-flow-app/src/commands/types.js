@@ -4,9 +4,10 @@
  * These JSDoc typedefs define the shape of the command system.
  * They are consumed by the registry, dispatch hook, and individual commands.
  *
- * Commands carry no undo metadata of their own. Graph undo and redo are the
- * commands `edit.undo` and `edit.redo`, which act on the per-tab graph history
- * (`ctx.history`) that records the command boundaries of `runGraphCommand`.
+ * Commands carry no undo metadata of their own. Graph writes are undoable steps
+ * because they run through `runGraphCommand`; undo and redo are the commands
+ * `edit.undo` and `edit.redo`, which act on the per-tab graph history
+ * (`ctx.history`). See ADR-0007 (`docs/adr/0007-collaborative-undo.md`).
  */
 
 /**

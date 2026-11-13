@@ -2,7 +2,7 @@
  * Navigation and view commands.
  *
  * These commands control UI panels, selection state, and viewport.
- * None are undoable — they change ephemeral UI state, not graph data.
+ * None writes graph data, so none is a step of the graph undo history; they change ephemeral UI state only.
  *
  * @module commands/navigationCommands
  */

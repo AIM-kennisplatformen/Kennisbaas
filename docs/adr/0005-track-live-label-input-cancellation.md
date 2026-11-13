@@ -6,6 +6,8 @@ Status: Policy selected by the user; implementation and verification in progress
 
 Extends [ADR-0004](0004-retained-changes-projection.md) for [issue #128](https://github.com/AIM-kennisplatformen/Kennisbaas/issues/128).
 
+Amended by [ADR-0007](0007-collaborative-undo.md): the client now implements Escape on a label input that made one undo step as an undo of that step through the graph history. It is still sent as this ADR's cancellation frame, with the lifecycle and server facts unchanged. The setter restore described here remains the path for inputs without a single step.
+
 ## Context
 
 Canvas titles, detail-panel titles and directional arrow labels write scalar Yjs values as the user types. Enter, Tab and click-away keep those values; Escape writes the input's original value back. These collaborative writes and their existing conflict behavior must remain unchanged.
@@ -78,4 +80,4 @@ Lifecycle frames use the same bounded, document-owned causal queue and acceptanc
 
 The feed stays live without confusing display-window expiry with input completion. Cancellation requires bounded supporting state and explicit lifecycle transport; value-only heuristics are insufficient.
 
-This is existing input cancellation, not local graph/wiki undo, historical version browsing or restoration. It does not fix the separate live-socket revocation release blocker documented in ADR-0004 and does not authorize deployment.
+This is existing input cancellation, not local graph/wiki undo (added later by ADR-0007), historical version browsing or restoration. It does not fix the separate live-socket revocation release blocker documented in ADR-0004 and does not authorize deployment.

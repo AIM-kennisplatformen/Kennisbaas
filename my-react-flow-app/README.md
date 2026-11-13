@@ -122,7 +122,9 @@ empty history. Current account access and immutable knowledgebase identity scope
 every read. Entries expire 90 days after their latest content edit, including in
 inactive knowledgebases. Opening or expanding Changes does not extend retention.
 Feed visibility follows TypeDB projection, so it can lag the durable-save status.
-Changes is not an undo stack or historical-version browser. See
+Changes is not an undo stack or historical-version browser. Undo is a separate
+history, local to each browser tab, for the graph and the wiki separately
+([ADR-0007](../docs/adr/0007-collaborative-undo.md)). See
 [ADR-0004](../docs/adr/0004-retained-changes-projection.md) for storage, migrations
 and the human-review/release gates.
 

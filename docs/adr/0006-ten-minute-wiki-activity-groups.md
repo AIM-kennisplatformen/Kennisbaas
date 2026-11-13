@@ -4,6 +4,8 @@ Date: 2026-11-11
 
 Status: Accepted product decision. Implementation belongs to issue #132. Authentication, data-model and storage changes still require Robert Holwerda's review before merge or release.
 
+Amended by [ADR-0007](0007-collaborative-undo.md): the product now has local, per-editor wiki undo and a graph undo. The statement below that no local undo is added applies to #132 and to the Changes feed; a wiki undo is an ordinary Yjs update from the user's own editor and changes nothing in this decision's capture or grouping.
+
 Complements [ADR-0004](0004-retained-changes-projection.md) and [ADR-0005](0005-track-live-label-input-cancellation.md). This decision supersedes the wiki visit and word-summary requirements in [issue #132](https://github.com/AIM-kennisplatformen/Kennisbaas/issues/132) and [epic #136](https://github.com/AIM-kennisplatformen/Kennisbaas/issues/136) where they conflict with the decisions below. Other epic requirements and native issue relationships are unchanged.
 
 ## Context
@@ -95,4 +97,4 @@ must be observed so a severity change cannot hide a failed collaboration check.
 
 Backend BDD owns the strict ten-minute boundary, shared contributors, graph/wiki grouping independence, net-zero behavior, replay, current access and retention. Browser component BDD owns readable generic wiki summaries and participant presentation without active-session or text-comparison controls. Focused real two-user transport and actual UI checks prove shared writing, saved content, reload and supported recovery. Technical capture, origin and protocol matrices remain in their existing native owners.
 
-No local undo, revision archive, historical versions or restore controls are added. This decision does not authorize a push, merge or deployment and does not remove the existing connected-socket revocation release blocker.
+No local undo (added later by ADR-0007), revision archive, historical versions or restore controls are added by this decision. This decision does not authorize a push, merge or deployment and does not remove the existing connected-socket revocation release blocker.

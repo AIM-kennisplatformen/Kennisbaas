@@ -92,6 +92,6 @@ export const startEditEdgeLabelCommand = {
 
   execute: (ctx, args) => {
     ctx.ui.setEditingEdgeId(String(args.edgeId));
-    // Not undoable — the editing session has its own revert (Escape)
+    // Opening the editor writes nothing. The input's own writes form one graph undo step, and Escape undoes that step.
   },
 };
