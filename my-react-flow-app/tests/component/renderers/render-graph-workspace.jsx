@@ -32,7 +32,7 @@ import { useGraphUndo } from '@/hooks/useGraphUndo';
 import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import { createGraphProjection } from '@/utils/graphProjection';
-import { useConceptDeletion } from '@/hooks/useConceptDeletion';
+import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
 import { useFcoseLayout } from '@/hooks/useFcoseLayout';
 import { useYjs } from '@/contexts/YjsContext';
@@ -73,6 +73,7 @@ registerBuiltinCommands();
 // The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
 function UndoLayer({
   nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
+  selectedId, clearCcn,
 }) {
   const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
@@ -88,7 +89,7 @@ function UndoLayer({
     autoSeededRunRef, updateLayoutMetrics: NOOP,
   });
   useEffect(() => { onLayoutReady({ handleFcoseLayout }); }, [handleFcoseLayout, onLayoutReady]);
-  const { history, feedback } = useGraphUndoControls({
+  const { history, feedback, notify } = useGraphUndoControls({
     nodes,
     visibleConceptIds,
     visibleArrowIds,
@@ -100,8 +101,10 @@ function UndoLayer({
     detailPanelWidth: coveringPanelWidth,
     layoutRun,
   });
+  // The real selection and detail panel, so the toolbar's Fit Map and Clean-up layout act on them as in App.
+  const selectedNode = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
   const { dispatch } = useCommandDispatch({
-    nodes: [], fitView, setNodes: NOOP, clearCcn: NOOP, setContextMenu, contextMenuOpenRef, history,
+    nodes, selectedNode, fitView, setNodes, clearCcn, setContextMenu, contextMenuOpenRef, history,
   });
   useHistoryShortcuts(dispatch);
   return (
@@ -109,6 +112,7 @@ function UndoLayer({
       dispatch={dispatch}
       history={history}
       historyFeedback={feedback}
+      onNotify={notify}
       isAnimating={isAnimating}
       onFcoseLayout={handleCleanupLayout}
     />
@@ -551,6 +555,7 @@ function GraphWorkspaceBody({
     clearCcn,
     cancelPendingSelection,
     closeContextMenu,
+    canUserMutate,
   });
   return (
     <JotaiProvider store={store}>
@@ -601,6 +606,7 @@ function GraphWorkspaceBody({
               }}
               onBeforeDelete={onBeforeDelete}
               onNodesDelete={onNodesDelete}
+              deleteKeyCode={DELETE_KEY_CODE}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
               onNodesChange={undoToolbar ? onNodesChange : undefined}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
@@ -643,6 +649,8 @@ function GraphWorkspaceBody({
                 coveringPanelWidth={coveringPanelWidth}
                 setContextMenu={setMenuState}
                 onLayoutReady={onLayoutReady}
+                selectedId={selectedId}
+                clearCcn={clearCcn}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (

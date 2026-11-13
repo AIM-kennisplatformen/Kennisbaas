@@ -24,9 +24,13 @@ import { readGraphRecord } from '../yjs/graphRecords';
  * @param {{ current: { ydoc: Object, roomGeneration: unknown, teamSlug: string, teamId: unknown, schemaReady: boolean } }} options.layoutContextRef - the room a run must still belong to
  * @param {{ current: boolean }} options.autoSeededRunRef - set once the automatic layout started
  * @param {(updates: Object) => void} options.updateLayoutMetrics
+ * `onStart` runs once the run holds the claim, before it animates; `onBusy` runs
+ * when another client's layout holds it. A run that is refused for any other
+ * reason calls neither.
+ *
  * @returns {{
- *   handleFcoseLayout: (options?: { source?: string, randomize?: boolean, onComplete?: Function }) => boolean,
- *   handleCleanupLayout: () => void,
+ *   handleFcoseLayout: (options?: { source?: string, randomize?: boolean, onStart?: () => void, onBusy?: () => void, onComplete?: Function }) => boolean,
+ *   handleCleanupLayout: (callbacks?: { onStart?: () => void, onBusy?: () => void }) => void,
  *   layoutRun: { isAnimating: boolean, stopAnimation: (reason: string) => void },
  * }} `layoutRun` is for `useGraphUndoControls`: it animates only while a layout runs that will be an undo step
  */
@@ -44,7 +48,12 @@ export function useFcoseLayout({
     // Its positions could not be published: it would animate and snap back. Nothing is claimed for it.
     if (isUndoableLayoutSource(source) && !canUserMutate) return false;
     const claim = claimLayout(ydoc);
-    if (!claim) return false;
+    if (!claim) {
+      // Another client's running layout (or a crashed claim younger than 15 s) holds the slot.
+      options.onBusy?.();
+      return false;
+    }
+    options.onStart?.();
     if (source === 'auto-seeded') autoSeededRunRef.current = true;
     const isCurrent = () => {
       const current = layoutContextRef.current;
@@ -101,8 +110,8 @@ export function useFcoseLayout({
     return true;
   }, [applyFcosePositions, autoSeededRunRef, canUserMutate, draggingNodeId, graphSubset, layoutContextRef, nodeCount, updateLayoutMetrics, ydoc]);
 
-  const handleCleanupLayout = useCallback(() => {
-    handleFcoseLayout({ source: 'cleanup-button' });
+  const handleCleanupLayout = useCallback(({ onStart, onBusy } = {}) => {
+    handleFcoseLayout({ source: 'cleanup-button', onStart, onBusy });
   }, [handleFcoseLayout]);
 
   const layoutRun = useMemo(

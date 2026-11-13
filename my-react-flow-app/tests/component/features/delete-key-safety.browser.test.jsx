@@ -3,9 +3,12 @@ import { expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
+import { http, HttpResponse } from 'msw';
 import { CollaborationEditing } from '@/collaboration/collaborationSession';
 import { ManagementDrawer } from '@/components/management/ManagementDrawer';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { mswWorker } from '../msw-worker';
+import musicSchema from '../../fixtures/musicSchema.json';
 
 const feature = await loadFeature('./delete-key-safety.feature');
 
@@ -13,6 +16,9 @@ let screen;
 let ydoc;
 
 const node = (id) => screen.getByTestId(`rf__node-${id}`);
+const LUNA = { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 };
+const NEON = { concept_uuid: 'entity-b', type_name: 'band', label: 'The Neon Collective', has_wiki: false, position_x: 320, position_y: 180 };
+const SAM = { concept_uuid: 'entity-c', type_name: 'musician', label: 'Sam Delta', has_wiki: false, position_x: 140, position_y: 330 };
 const hasEntity = (id) => ydoc.getMap('entities').has(id);
 const openConceptId = () => screen.getByTestId('component-detail-panel').element().getAttribute('data-node-id');
 
@@ -39,6 +45,17 @@ async function shiftSelect(id) {
 async function focusConcept(id) {
   node(id).element().focus();
   await expect.element(node(id)).toHaveFocus();
+}
+
+// Moves focus with the Tab key from `fromId` to the concept, never selecting it. Other things take focus on the
+// way (arrows, the toolbar): Tab until the concept has it.
+async function tabTo(id, fromId = 'entity-a') {
+  await focusConcept(fromId);
+  for (let presses = 0; presses < 12 && document.activeElement !== node(id).element(); presses += 1) {
+    await userEvent.tab();
+  }
+  await expect.element(node(id)).toHaveFocus();
+  expect(node(id).element().classList.contains('selected')).toBe(false);
 }
 
 async function openDrawer() {
@@ -85,14 +102,120 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     await userEvent.keyboard('{Backspace}');
   };
 
-  Scenario('Backspace on a selected concept deletes it, not the open concept', ({ Given, When, Then, And }) => {
+  const neonIsGone = async () => {
+    await expect.element(node('entity-b')).not.toBeInTheDocument();
+    expect(hasEntity('entity-b')).toBe(false);
+  };
+
+  const neonIsStillThere = () => {
+    expect(hasEntity('entity-b')).toBe(true);
+  };
+
+  ScenarioOutline('<key> on a selected concept deletes it, not the open concept', ({ Given, When, Then, And }, variables) => {
     Given(GIVEN_OPEN, () => open());
-    When('I select "The Neon Collective" and press Backspace', selectNeonAndPressBackspace);
-    Then('"The Neon Collective" is gone', async () => {
-      await expect.element(node('entity-b')).not.toBeInTheDocument();
-      expect(hasEntity('entity-b')).toBe(false);
+    When('I select "The Neon Collective" and press <key>', async () => {
+      await shiftSelect('entity-b');
+      await focusConcept('entity-b');
+      await userEvent.keyboard(`{${variables.key}}`);
     });
+    Then('"The Neon Collective" is gone', neonIsGone);
     And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+  });
+
+  ScenarioOutline('<key> on a concept reached with Tab deletes that concept, not the open concept', ({ Given, When, And, Then }, variables) => {
+    Given(GIVEN_OPEN, () => open());
+    When('I Tab to "The Neon Collective" without selecting it', () => tabTo('entity-b'));
+    And('I press <key>', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"The Neon Collective" is gone', neonIsGone);
+    And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+  });
+
+  ScenarioOutline('<key> twice on Tab-focused concepts deletes the next focused concept, not the open concept', ({ Given, When, And, Then }, variables) => {
+    Given('the graph with "Luna Rivers", "The Neon Collective" and "Sam Delta" is open and "Luna Rivers" is the open concept',
+      () => open({ initialEntities: [LUNA, NEON, SAM] }));
+    When('I Tab to "Sam Delta" without selecting it', () => tabTo('entity-c'));
+    And('I press <key> on it', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"Sam Delta" is gone', async () => {
+      await expect.element(node('entity-c')).not.toBeInTheDocument();
+      expect(hasEntity('entity-c')).toBe(false);
+    });
+    And('the focus is on "The Neon Collective"', () => expect.element(node('entity-b')).toHaveFocus());
+    When('I press <key> again', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"The Neon Collective" is gone', neonIsGone);
+    And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+  });
+
+  Scenario('Deleting a Tab-focused concept is refused while editing is blocked and the focus stays', ({ Given, When, And, Then }) => {
+    Given('the graph is open with "Luna Rivers" as the open concept while editing is blocked',
+      () => open({ editingState: CollaborationEditing.BLOCKED }));
+    When('I Tab to "The Neon Collective" without selecting it', () => tabTo('entity-b'));
+    And('I press Delete', () => userEvent.keyboard('{Delete}'));
+    Then('"The Neon Collective" is still there', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      neonIsStillThere();
+    });
+    And('the focus is on "The Neon Collective"', () => expect.element(node('entity-b')).toHaveFocus());
+    And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+  });
+
+  ScenarioOutline('<key> in a dropdown of the open concept\'s properties does not delete it', ({ Given, When, And, Then }, variables) => {
+    Given('the graph is open with "The Neon Collective" as the open concept and its properties panel shown', async () => {
+      mswWorker.use(http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
+        ...musicSchema,
+        graph_subset_field: null,
+        graph_subset: { field_name: null, values: [], assigned_values: [] },
+      })));
+      await open({
+        initialEntities: [NEON, LUNA],
+        realDetailPanel: true,
+        schemaContext: { kbSlug: 'music', teamId: 'team-a' },
+      });
+    });
+    When('I focus the "Band Status" dropdown', async () => {
+      const dropdown = page.getByLabelText('Band Status:');
+      await expect.element(dropdown).toBeVisible();
+      dropdown.element().focus();
+      await expect.element(dropdown).toHaveFocus();
+    });
+    And('I press <key>', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"The Neon Collective" and its open wiki are still there', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(hasEntity('entity-b')).toBe(true);
+      await expect.element(node('entity-b')).toBeVisible();
+      expect(openConceptId()).toBe('entity-b');
+    });
+  });
+
+  ScenarioOutline('<key> with one concept selected and another focused deletes only the selected one', ({ Given, And, When, Then }, variables) => {
+    Given(GIVEN_OPEN, () => open());
+    And('"The Neon Collective" is selected', () => shiftSelect('entity-b'));
+    And('"Luna Rivers" is focused', async () => {
+      // Shift+Tab walks back through the focus order; other stops (arrows, the toolbar) may lie in between.
+      await focusConcept('entity-b');
+      for (let presses = 0; presses < 12 && document.activeElement !== node('entity-a').element(); presses += 1) {
+        await userEvent.tab({ shift: true });
+      }
+      await expect.element(node('entity-a')).toHaveFocus();
+      expect(node('entity-b').element().classList.contains('selected')).toBe(true);
+    });
+    When('I press <key>', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"The Neon Collective" is gone', neonIsGone);
+    And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+  });
+
+  ScenarioOutline('<key> with no concept focused or selected deletes the open concept', ({ Given, And, When, Then }, variables) => {
+    Given(GIVEN_OPEN, () => open());
+    And('no concept is focused or selected', () => {
+      document.activeElement?.blur();
+      expect(document.activeElement.closest('.react-flow__node')).toBeNull();
+      expect(document.querySelector('.react-flow__node.selected')).toBeNull();
+    });
+    When('I press <key>', () => userEvent.keyboard(`{${variables.key}}`));
+    Then('"Luna Rivers" is gone', async () => {
+      await expect.element(node('entity-a')).not.toBeInTheDocument();
+      expect(hasEntity('entity-a')).toBe(false);
+    });
+    And('"The Neon Collective" is still there', neonIsStillThere);
   });
 
   Scenario('Holding Backspace deletes the selection once, not the open concept after it', ({ Given, When, And, Then }) => {
@@ -118,6 +241,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.poll(() => ydoc.getMap('edges').has('edge-a-b') || document.querySelector('[data-testid="rf__edge-edge-a-b"]') !== null).toBe(false);
     });
     And('"Luna Rivers" and its open wiki are still there', lunaAndItsWikiAreThere);
+    And('"The Neon Collective" is still there', neonIsStillThere);
   });
 
   Scenario('Delete on a focused arrow leaves the open concept alone', ({ Given, When, And, Then }) => {

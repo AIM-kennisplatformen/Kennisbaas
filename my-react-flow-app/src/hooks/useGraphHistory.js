@@ -30,7 +30,9 @@ function useTransientMessage(duration, scope) {
 /**
  * The graph history of the Yjs context as the `edit.undo` and `edit.redo`
  * commands and the toolbar use it (`GraphHistory` in `commands/types.js`),
- * and the message about what the last undo or redo could not do.
+ * and the message about what the last undo or redo could not do. `notify(text)`
+ * shows another neutral message in the same place (Clean-up layout refused);
+ * it replaces the current one and goes after the same 4 s.
  *
  * `undo()` and `redo()` replace the message with the one of their own result
  * (none when the step was fully undone) and call `onApplied({ conceptIds,
@@ -43,7 +45,7 @@ function useTransientMessage(duration, scope) {
  *
  * @param {(affected: { conceptIds: string[], arrowIds: string[] }) => void} [onApplied]
  * @param {{ isAnimating: boolean, stopAnimation: (reason: string) => void }} [layoutRun] - the running layout animation, if the canvas has one
- * @returns {{ history: import('../commands/types').GraphHistory, feedback: { text: string, id: number } | null }}
+ * @returns {{ history: import('../commands/types').GraphHistory, feedback: { text: string, id: number } | null, notify: (text: string) => void }}
  */
 export function useGraphHistory(onApplied, layoutRun = null) {
   const { ydoc, graphUndo, canUserMutate } = useYjs();
@@ -79,5 +81,5 @@ export function useGraphHistory(onApplied, layoutRun = null) {
     undo: () => run('undo'),
     redo: () => run('redo'),
   }), [canUserMutate, layoutAnimating, stopLayout, graphUndo.canUndo, graphUndo.canRedo, graphUndo.undoLabel, graphUndo.redoLabel, run]);
-  return { history, feedback };
+  return { history, feedback, notify: showFeedback };
 }

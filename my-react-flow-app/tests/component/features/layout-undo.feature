@@ -7,10 +7,12 @@ Feature: Undoing a layout as one step
     Given the graph with "Luna Rivers" and "The Neon Collective" is open
 
   Scenario: The Clean-up layout button is visible next to Fit Map and runs the layout
+    Given "The Neon Collective" is selected and "Luna Rivers" is the open concept
     Then the Clean-up layout button is visible and enabled, directly right of the Fit Map button
     When I click the Clean-up layout button
     Then both concepts end up at the places the layout calculated
     And the shared document holds those places
+    And no concept is selected and no concept is open
 
   Scenario: One layout is one undo step however many frames the animation has
     When I click the Clean-up layout button
@@ -75,3 +77,22 @@ Feature: Undoing a layout as one step
     When I activate the Clean-up layout button anyway
     Then nothing was laid out and no layout claim was written
     And a layout I ask for is refused but an automatic layout still starts
+
+  Scenario Outline: Another client's layout blocks mine only while its claim is younger than 15 seconds
+    Given another client started a layout <age> seconds ago
+    When I click the Clean-up layout button
+    Then the message reads "<message>" in the polite live region
+    And <holder> holds the layout claim
+    And <outcome>
+
+    Examples:
+      | age | message                                           | holder           | outcome                                                           |
+      | 14  | Another layout is running. Try again in a moment. | the other client | no concept moves and nothing is added to my undo history          |
+      | 16  |                                                   | my client        | the concepts end up at the places the layout calculated and I can undo them |
+
+  Scenario: A refused layout keeps my selection and the open concept
+    Given "The Neon Collective" is selected and "Luna Rivers" is the open concept
+    And another client started a layout 14 seconds ago
+    When I click the Clean-up layout button
+    Then the message reads "Another layout is running. Try again in a moment."
+    And "The Neon Collective" is still selected and the wiki of "Luna Rivers" is still open

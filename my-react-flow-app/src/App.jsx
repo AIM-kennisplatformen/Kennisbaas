@@ -36,7 +36,7 @@ import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
 import { useGraphUndo } from './hooks/useGraphUndo';
 import { useGraphUndoControls } from './hooks/useGraphUndoControls';
 import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
-import { useConceptDeletion } from './hooks/useConceptDeletion';
+import { DELETE_KEY_CODE, useConceptDeletion } from './hooks/useConceptDeletion';
 import * as graphRecords from './yjs/graphRecords';
 import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
@@ -1649,7 +1649,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const clearArrowSelection = useCallback(() => setSelectedArrow(null), []);
   const selectArrow = useCallback((arrowId) => setSelectedArrow({ owner: navigationOwner, id: arrowId }), [navigationOwner]);
   const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false);
-  const { history, feedback: historyFeedback } = useGraphUndoControls({
+  const { history, feedback: historyFeedback, notify: notifyHistory } = useGraphUndoControls({
     nodes,
     visibleConceptIds: visibleEntityIds,
     visibleArrowIds: arrowIds,
@@ -1776,7 +1776,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
   }, []);
   const { onBeforeDelete, onNodesDelete, onContextDeleteNode: handleContextDeleteNode } = useConceptDeletion({
-    deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu,
+    deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu, canUserMutate,
   });
 
   const handleContextEditLabel = useCallback((edgeId) => {
@@ -2338,6 +2338,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           isAnimating={isAnimating}
           history={history}
           historyFeedback={historyFeedback}
+          onNotify={notifyHistory}
         />
         
         <ReactFlow
@@ -2348,6 +2349,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onEdgesChange={onEdgesChange}
           onBeforeDelete={onBeforeDelete}
           onNodesDelete={onNodesDelete}
+          deleteKeyCode={DELETE_KEY_CODE}
           onConnect={onConnect}
           onConnectStart={onConnectStart}
           onConnectEnd={onConnectEnd}

@@ -5,7 +5,7 @@ import { cleanup, render } from 'vitest-browser-react/pure';
 import * as Y from 'yjs';
 
 import { CollaborationEditing } from '@/collaboration/collaborationSession';
-import { LAYOUT_CLAIM_KEY } from '@/utils/layoutClaim';
+import { LAYOUT_CLAIM_KEY, claimLayout } from '@/utils/layoutClaim';
 import { IS_MAC } from '@/utils/platform';
 import { applyFcoseLayout } from '@/utils/cytoscapeLayout';
 import { readGraphRecord, setGraphField, setGraphPosition } from '@/yjs/graphRecords';
@@ -62,14 +62,14 @@ const captureDocument = (value) => { ydoc = value; };
 const captureBinding = (value) => { binding = value; };
 const captureLayout = (value) => { layout = value; };
 
-async function openWorkspace() {
+async function openWorkspace(initialSelectedIds = []) {
   // The algorithm puts the concepts in a column that runs down to the right, in the order it is given them.
   applyFcoseLayout.mockImplementation((nodes) => Object.fromEntries(
     nodes.map((node, index) => [node.id, { x: 600 + 400 * index, y: 300 + 500 * index }]),
   ));
   entityTransactions = 0;
   // Stable callbacks: a rerender must not look like a new document to the renderer.
-  workspaceProps = { undoToolbar: true, onDocumentReady: captureDocument, onBindingReady: captureBinding, onLayoutReady: captureLayout };
+  workspaceProps = { undoToolbar: true, initialSelectedIds, onDocumentReady: captureDocument, onBindingReady: captureBinding, onLayoutReady: captureLayout };
   screen = await render(<GraphWorkspace {...workspaceProps} />);
   await expect.element(screen.getByTestId('rf__node-entity-a')).toBeVisible();
   await expect.element(screen.getByTestId('rf__node-entity-b')).toBeVisible();
@@ -113,15 +113,48 @@ async function layoutHasFinished() {
   await expect.element(layoutButton()).toHaveTextContent('Clean-up layout');
 }
 
-function collaborate(edit) {
+// A second client of the same document: it starts from what this client holds.
+function remoteClient() {
   if (!remote) {
     remote = new Y.Doc();
     Y.applyUpdate(remote, Y.encodeStateAsUpdate(ydoc));
   }
-  Y.applyUpdate(remote, Y.encodeStateAsUpdate(ydoc, Y.encodeStateVector(remote)), 'local');
-  remote.transact(() => edit(remote.getMap('entities')), 'collaborator');
+  return remote;
+}
+
+// What the second client did arrives at this client the way a provider delivers it.
+function receiveFromRemote() {
   Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(remote, Y.encodeStateVector(ydoc)), 'remote');
 }
+
+function collaborate(edit) {
+  remoteClient();
+  Y.applyUpdate(remote, Y.encodeStateAsUpdate(ydoc, Y.encodeStateVector(remote)), 'local');
+  remote.transact(() => edit(remote.getMap('entities')), 'collaborator');
+  receiveFromRemote();
+}
+
+// The clock is frozen, so the claim is exactly `seconds` old when the button is pressed.
+const NOW = Date.UTC(2026, 10, 13, 12, 0, 0);
+function otherClientStartedLayout(secondsAgo) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  expect(claimLayout(remoteClient(), NOW - secondsAgo * 1000)).not.toBeNull();
+  receiveFromRemote();
+}
+
+const claimOf = () => ydoc.getMap('layoutMeta').get(LAYOUT_CLAIM_KEY);
+const BUSY_MESSAGE = 'Another layout is running. Try again in a moment.';
+
+// Reopens the canvas with a concept selected; "Luna Rivers" (the first concept) is the open one.
+async function reopenWithNeonSelected() {
+  await cleanup();
+  remote?.destroy();
+  remote = null;
+  await openWorkspace(['entity-b']);
+}
+const selectedConceptIds = () => [...document.querySelectorAll('.react-flow__node.selected')].map((node) => node.getAttribute('data-id'));
+const openConceptId = () => screen.getByTestId('component-detail-panel').element().getAttribute('data-node-id');
 
 async function tooltipOf(kind) {
   // A click closes the tooltip and the pointer may still rest on the button: leave it before hovering.
@@ -168,7 +201,7 @@ function recordCanvasPlaces() {
   return { samples, stop: () => { running = false; } };
 }
 
-describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
+describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     await cleanup();
     remote?.destroy();
@@ -184,7 +217,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     Given('the graph with "Luna Rivers" and "The Neon Collective" is open', () => openWorkspace());
   });
 
-  Scenario('The Clean-up layout button is visible next to Fit Map and runs the layout', ({ Then, When, And }) => {
+  Scenario('The Clean-up layout button is visible next to Fit Map and runs the layout', ({ Given, Then, When, And }) => {
+    Given('"The Neon Collective" is selected and "Luna Rivers" is the open concept', async () => {
+      await reopenWithNeonSelected();
+      expect(selectedConceptIds()).toEqual(['entity-b']);
+      expect(openConceptId()).toBe('entity-a');
+    });
     Then('the Clean-up layout button is visible and enabled, directly right of the Fit Map button', async () => {
       await expect.element(layoutButton()).toBeVisible();
       await expect.element(layoutButton()).toBeEnabled();
@@ -201,6 +239,10 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     And('the shared document holds those places', () => {
       expect(IDS.map(positionOf)).toEqual(IDS.map((id) => LAID_OUT[id]));
+    });
+    And('no concept is selected and no concept is open', async () => {
+      await expect.poll(selectedConceptIds).toEqual([]);
+      await expect.poll(openConceptId).toBeNull();
     });
   });
 
@@ -374,6 +416,49 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       expect(ydoc.getMap('layoutMeta').has(LAYOUT_CLAIM_KEY)).toBe(false);
       startLayoutClock();
       expect(layout.handleFcoseLayout({ source: 'auto-seeded', randomize: true })).toBe(true);
+    });
+  });
+
+  ScenarioOutline('Another client\'s layout blocks mine only while its claim is younger than 15 seconds', ({ Given, When, Then, And }, variables) => {
+    Given('another client started a layout <age> seconds ago', () => otherClientStartedLayout(Number(variables.age)));
+    When('I click the Clean-up layout button', () => layoutButton().click());
+    Then('the message reads "<message>" in the polite live region', async () => {
+      await nextFrames(3);
+      if (variables.message) await expectMessage(variables.message);
+      expect(bubble().element().textContent).toBe(variables.message);
+      expect(bubble().element().getAttribute('aria-live')).toBe('polite');
+    });
+    And('<holder> holds the layout claim', () => {
+      const holder = variables.holder === 'the other client' ? remote.clientID : ydoc.clientID;
+      expect(claimOf()).toMatchObject({ status: 'running', clientId: holder });
+    });
+    And('<outcome>', async () => {
+      if (variables.outcome === 'no concept moves and nothing is added to my undo history') {
+        expect(layoutButton().element().textContent).not.toContain('Animating');
+        expect(canvasPositions()).toEqual(FIRST_PLACE);
+        expect(IDS.map(positionOf)).toEqual(IDS.map((id) => FIRST_PLACE[id]));
+        expect(entityTransactions).toBe(0);
+        await expectDisabled('undo');
+      } else {
+        await layoutHasFinished();
+        await expect.poll(canvasPositions).toEqual(LAID_OUT);
+        await expectEnabledWithLabel('undo', 'Undo layout', UNDO_SHORTCUT);
+      }
+    });
+  });
+
+  Scenario('A refused layout keeps my selection and the open concept', ({ Given, And, When, Then }) => {
+    Given('"The Neon Collective" is selected and "Luna Rivers" is the open concept', async () => {
+      await reopenWithNeonSelected();
+      expect(selectedConceptIds()).toEqual(['entity-b']);
+      expect(openConceptId()).toBe('entity-a');
+    });
+    And('another client started a layout 14 seconds ago', () => otherClientStartedLayout(14));
+    When('I click the Clean-up layout button', () => layoutButton().click());
+    Then('the message reads "Another layout is running. Try again in a moment."', () => expectMessage(BUSY_MESSAGE));
+    And('"The Neon Collective" is still selected and the wiki of "Luna Rivers" is still open', () => {
+      expect(selectedConceptIds()).toEqual(['entity-b']);
+      expect(openConceptId()).toBe('entity-a');
     });
   });
 });

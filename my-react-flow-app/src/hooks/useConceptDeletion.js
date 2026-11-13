@@ -2,21 +2,39 @@ import { useCallback, useEffect } from 'react';
 import { CMD_NODE_DELETE } from '../commands';
 import { isOwnKeySurface, keyTargetKind } from '../utils/keyTarget';
 
+/** React Flow's `deleteKeyCode`: both keys delete the selected concepts, so Delete acts like Backspace. */
+export const DELETE_KEY_CODE = ['Backspace', 'Delete'];
+
+// A press on one of these is about the control, not about a concept.
+const FORM_CONTROLS = 'select, button, input, textarea';
+
+/** Moves keyboard focus from a concept that is being deleted to the concept drawn next to it (next, else previous). */
+function focusNeighbour(nodeElement) {
+  const neighbour = nodeElement.nextElementSibling ?? nodeElement.previousElementSibling;
+  if (neighbour?.matches('.react-flow__node')) neighbour.focus();
+}
+
 /**
  * Every way the user deletes concepts from the canvas, in one place. None asks
  * for confirmation: a deletion is one graph undo step (see `runGraphCommand`),
  * and Undo brings the concepts, their arrows and their wiki text back. Called
  * by `App`; the component test renderer calls the same hook.
  *
- * - `onBeforeDelete` and `onNodesDelete` are React Flow's props: Backspace on
- *   the selected concepts (several at once are one step).
+ * - `onBeforeDelete` and `onNodesDelete` are React Flow's props, with `deleteKeyCode={DELETE_KEY_CODE}`: Backspace or
+ *   Delete on the selected concepts (several at once are one step).
  * - `onContextDeleteNode` serves the "Delete concept" item of the context menu.
- * - A window listener deletes the focused concept (the CCN) on Backspace or
- *   Delete when nothing is selected, as React Flow's own key only takes the
- *   selection (#18 AC-2). It acts once per press (not on auto-repeat), only
- *   when no concept and no arrow is selected, and never for a press that is
- *   about something else: text in a field or the wiki editor (AC-3), a dialog or
- *   popover, a focused arrow. React Flow's own path honours the dialog rule too.
+ * - A window listener deletes a single concept on Backspace or Delete when
+ *   nothing is selected, as React Flow's own key only takes the selection (#18
+ *   AC-2): the concept that has keyboard focus (reached with Tab), else the open
+ *   concept (the CCN). The focused concept is the `.react-flow__node` that
+ *   contains the target of the key press, found by its `data-id`; focus then
+ *   moves to the neighbouring concept, so the next press does not fall through
+ *   to the open concept. The listener
+ *   acts once per press (not on auto-repeat), only when no concept and no arrow
+ *   is selected, and never for a press that is about something else: text in a
+ *   field or the wiki editor (AC-3), a dialog or popover, a focused arrow, a
+ *   dropdown or button.
+ *   React Flow's own path honours the dialog rule too.
  *
  * Must run inside the React Flow provider's tree for `getNodes` to be live.
  *
@@ -30,6 +48,7 @@ import { isOwnKeySurface, keyTargetKind } from '../utils/keyTarget';
  * @param {() => void} options.clearCcn - closes the wiki panel and clears the CCN
  * @param {() => void} options.cancelPendingSelection - the deferred CCN timer must not select a node that is being deleted
  * @param {() => void} options.closeContextMenu
+ * @param {boolean} options.canUserMutate - false while editing is blocked: a refused deletion leaves the focus where it is
  * @returns {{
  *   onBeforeDelete: (change: { nodes?: Array<{ id: string }> }) => Promise<boolean>,
  *   onNodesDelete: (deleted: Array<{ id: string }>) => void,
@@ -37,7 +56,7 @@ import { isOwnKeySurface, keyTargetKind } from '../utils/keyTarget';
  * }}
  */
 export function useConceptDeletion({
-  deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu,
+  deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu, canUserMutate,
 }) {
   // Persist selected concepts before React Flow mutates its local node state.
   // Waiting until onNodesDelete can race the controlled-node reconstruction,
@@ -81,19 +100,26 @@ export function useConceptDeletion({
       // calls preventDefault on every canvas Backspace (to stop the browser
       // navigating back), so it says nothing about whether anything was deleted.
       if (keyTargetKind(e) !== 'canvas' || isOwnKeySurface(e)) return;
+      const target = e.composedPath?.()[0] ?? e.target;
       // A key press on a focused arrow is about the arrow, never about the open concept.
-      if ((e.composedPath?.()[0] ?? e.target)?.closest?.('.react-flow__edge')) return;
+      if (target?.closest?.('.react-flow__edge')) return;
+      // A dropdown or button outside a dialog (the properties panel, the toolbar) is about itself too.
+      if (target?.closest?.(FORM_CONTROLS)) return;
       // A selection is React Flow's own path; don't delete twice. Read it in the capture phase: React Flow
       // deletes the selection on this same press, and by the bubble phase it may already be gone.
       if (getNodes().some((node) => node.selected) || getEdges().some((edge) => edge.selected)) return;
-      const ccn = selectedNodeRef.current;
-      if (!ccn) return;
+      // The concept the press landed on wins over the open one: a Tab-focused concept is the one the user means.
+      const focusedNode = target?.closest?.('.react-flow__node');
+      const nodeId = focusedNode?.getAttribute('data-id') ?? selectedNodeRef.current?.id;
+      if (!nodeId) return;
+      // Focus would fall to <body> with the concept, and the next press would delete the open concept: pass it on.
+      if (focusedNode && canUserMutate) focusNeighbour(focusedNode);
       cancelPendingSelection();
-      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
+      dispatch(CMD_NODE_DELETE, { nodeId });
     };
     window.addEventListener('keydown', onDeleteKey, true);
     return () => window.removeEventListener('keydown', onDeleteKey, true);
-  }, [getNodes, getEdges, selectedNodeRef, cancelPendingSelection, dispatch]);
+  }, [getNodes, getEdges, selectedNodeRef, cancelPendingSelection, dispatch, canUserMutate]);
 
   return { onBeforeDelete, onNodesDelete, onContextDeleteNode };
 }

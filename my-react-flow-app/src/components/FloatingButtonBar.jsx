@@ -1,7 +1,7 @@
 import { Button } from './ui/button';
 import { UndoToolbar } from './UndoToolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
+import { LAYOUT_BUSY_MESSAGE, LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -19,7 +19,8 @@ import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-
 
 /**
  * FloatingButtonBar - A floating toolbar that sits on top of the graph area
- * Contains the undo/redo buttons (when `history` is given), "Fit Map" and "Layout"
+ * Contains the undo/redo buttons (when `history` is given), "Fit Map" and "Layout".
+ * `onNotify(text)` shows a neutral message in the undo toolbar's live region.
  */
 export function FloatingButtonBar({
   onFcoseLayout,
@@ -32,6 +33,7 @@ export function FloatingButtonBar({
   isAnimating = false,
   history = null,
   historyFeedback = null,
+  onNotify = null,
 }) {
   const handleFitMap = () => {
     dispatch(CMD_VIEW_FIT_MAP);
@@ -43,11 +45,16 @@ export function FloatingButtonBar({
 
   const handleCleanupLayout = () => {
     if (!layoutAvailable) return;
-    // Deselect + close panel (same prep as Fit Map, but without fitView —
-    // the fcose layout algorithm handles its own viewport animation)
-    dispatch(CMD_NAV_DESELECT_ALL);
-    dispatch(CMD_NAV_CLOSE_DETAIL_PANEL);
-    onFcoseLayout?.();
+    onFcoseLayout?.({
+      // Deselect + close panel (same prep as Fit Map, but without fitView —
+      // the fcose layout algorithm handles its own viewport animation).
+      // Only once the layout runs: a refused layout changes nothing.
+      onStart: () => {
+        dispatch(CMD_NAV_DESELECT_ALL);
+        dispatch(CMD_NAV_CLOSE_DETAIL_PANEL);
+      },
+      onBusy: () => onNotify?.(LAYOUT_BUSY_MESSAGE),
+    });
   };
 
   return (

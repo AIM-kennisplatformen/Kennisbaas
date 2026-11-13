@@ -7,7 +7,6 @@ import { mswWorker } from './msw-worker';
 import { LoginPage } from '@/pages/LoginPage';
 import { IdentityPanel } from '@/components/IdentityPanel';
 import { FloatingButtonBar } from '@/components/FloatingButtonBar';
-import { CMD_NAV_DESELECT_ALL, CMD_NAV_CLOSE_DETAIL_PANEL } from '@/commands';
 import {
   installComponentSession,
   ManagementShell,
@@ -126,22 +125,6 @@ test('self avatar is emphasized and still identifies the current user', async ()
   expect(getComputedStyle(element).boxShadow).not.toBe('none');
   await avatar.hover();
   await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Alice');
-});
-
-test('the single Clean-up layout control dispatches prep commands before starting the layout', async () => {
-  const dispatch = vi.fn();
-  const onFcoseLayout = vi.fn();
-  const screen = await render(
-    <FloatingButtonBar dispatch={dispatch} onFcoseLayout={onFcoseLayout} teamSlug="music" />,
-  );
-  const cleanup = screen.getByRole('button', { name: 'Clean-up layout', exact: true });
-  await expect.element(cleanup).toBeVisible();
-  expect(document.querySelectorAll('[data-testid="cleanup-layout-button"]')).toHaveLength(1);
-  await cleanup.click();
-  expect(dispatch.mock.calls).toEqual([[CMD_NAV_DESELECT_ALL], [CMD_NAV_CLOSE_DETAIL_PANEL]]);
-  expect(onFcoseLayout).toHaveBeenCalledTimes(1);
-  expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[1]);
-  expect(dispatch.mock.invocationCallOrder[1]).toBeLessThan(onFcoseLayout.mock.invocationCallOrder[0]);
 });
 
 test('the Clean-up layout control does nothing while editing is paused or a layout is animating, and keeps focus', async () => {
