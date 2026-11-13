@@ -8,6 +8,7 @@ import {
   waitForYjsConnection,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
+import { getWikiEditor, normalizeText } from '../support/wiki-helpers';
 
 const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
@@ -34,16 +35,8 @@ function getDetailPanel(page: Page): Locator {
   return page.getByTestId('detail-panel');
 }
 
-function getWikiEditor(page: Page): Locator {
-  return getDetailPanel(page).locator('[contenteditable="true"]').first();
-}
-
 function getDetailPanelTitle(page: Page): Locator {
   return getDetailPanel(page).locator('h1').first();
-}
-
-function normalizeText(value: string | null | undefined): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
 async function waitForWikiEditor(page: Page, timeout = 15000): Promise<Locator> {
@@ -416,9 +409,7 @@ When('{string} types {string} in the wiki editor', async ({ userSessions }, user
 
 Given('{string} has room south-east of the current concept for wiki creation', async ({ userSessions }, userName: string) => {
   const session = getSession(userSessions, userName);
-  await session.graphPage.contextClickEmptyCanvas();
-  await session.page.getByTestId('graph-context-menu').getByText('Zoom to 100%', { exact: true }).click();
-  await session.graphPage.waitForViewportStable();
+  await session.graphPage.zoomTo100();
   const baseline = await session.page.evaluate(() => {
     const sourceId = document.querySelector('[data-testid="detail-panel"]')?.getAttribute('data-node-id');
     const ydoc = window.ydoc;

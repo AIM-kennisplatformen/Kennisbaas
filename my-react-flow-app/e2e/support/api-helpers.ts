@@ -1,4 +1,4 @@
-import { request as playwrightRequest, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, type Page } from '@playwright/test';
 
 import { SEED_SCHEMA_NAME } from './seed-data';
 import { redactCredentials, redactDiagnosticUrl } from './logging';
@@ -264,4 +264,32 @@ export async function apiGetConceptTypes<T = unknown>(
   return await apiGetJson<T>(
     `${baseUrl}/schema/concept-types?schema_name=${encodeURIComponent(schemaName)}`,
   );
+}
+
+/** The graph TypeDB holds for the knowledgebase (internal service read), not the live Hocuspocus room. */
+export async function readBackendGraph(kbSlug: string): Promise<StructuredGraphPayload> {
+  const response = await getInternalKnowledgebaseGraph(
+    process.env.BACKEND_URL || 'http://localhost:8000',
+    kbSlug,
+    resolveHocuspocusServiceToken(),
+  );
+  expect(response.status, `Internal graph read for ${kbSlug}`).toBe(200);
+  return response.json;
+}
+
+export type ChangesFeed<Entry> = { kb_id: string; revision: number; items: Entry[]; next_cursor: string | null };
+
+/** The retained Changes feed, read with an account token; fails unless it belongs to the session's knowledgebase. */
+export async function getChangesFeed<Entry>(
+  session: { page: Page; kbSlug: string; kbId: string; userToken: string },
+  backendUrl: string,
+): Promise<ChangesFeed<Entry>> {
+  const response = await session.page.request.get(`${backendUrl}/knowledgebases/${encodeURIComponent(session.kbSlug)}/changes`, {
+    headers: { Authorization: `Bearer ${session.userToken}` }, timeout: 15_000,
+  });
+  expect(response.status(), 'Authorized retained history read').toBe(200);
+  const feed: ChangesFeed<Entry> = await response.json();
+  expect(feed.kb_id).toBe(session.kbId);
+  expect(Array.isArray(feed.items)).toBe(true);
+  return feed;
 }

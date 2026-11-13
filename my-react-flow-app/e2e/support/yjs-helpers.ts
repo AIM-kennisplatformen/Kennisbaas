@@ -145,6 +145,38 @@ export async function getYjsEntityIds(page: Page): Promise<string[]> {
 }
 
 /**
+ * Get all edge (arrow) IDs from Y.js.
+ */
+export async function getYjsEdgeIds(page: Page): Promise<string[]> {
+  return await page.evaluate(() => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    return [...(window.ydoc?.getMap('edges').keys() ?? [])].map((id: unknown) => String(id));
+  });
+}
+
+/** UUIDs of every arrow in the page's live Y.Doc that starts or ends at the concept. */
+export async function getYjsArrowIdsOfConcept(page: Page, conceptId: string): Promise<string[]> {
+  return await page.evaluate((id) => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    const edges = window.ydoc?.getMap('edges');
+    if (!edges) return [];
+    const arrows = Array.from(edges.values() as Iterable<unknown>, (record) => window.graphRecords.readGraphRecord(record));
+    return arrows
+      .filter((arrow) => arrow.source_concept_uuid === id || arrow.target_concept_uuid === id)
+      .map((arrow) => String(arrow.arrow_uuid));
+  }, conceptId);
+}
+
+/** The given arrow UUIDs that exist in the page's live Y.Doc. */
+export async function filterExistingYjsArrowIds(page: Page, ids: string[]): Promise<string[]> {
+  return await page.evaluate((arrowIds) => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    const edges = window.ydoc?.getMap('edges');
+    return edges ? arrowIds.filter((id) => edges.has(id)) : [];
+  }, ids);
+}
+
+/**
  * Get an entity's position from Y.js.
  */
 export async function getYjsEntityPosition(

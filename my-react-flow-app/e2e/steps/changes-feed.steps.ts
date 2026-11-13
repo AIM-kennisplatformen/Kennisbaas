@@ -6,6 +6,7 @@ import { After, Given, Then, When, test, type UserSession } from '../fixtures/te
 import {
   acceptKnowledgebaseDocument,
   flushKnowledgebaseDocument,
+  getChangesFeed,
   getInternalKnowledgebaseGraph,
   resolveHocuspocusServiceToken,
   type AcceptanceReceipt,
@@ -147,14 +148,7 @@ async function healthy(request: APIRequestContext, url: string): Promise<void> {
   }, { timeout: 30_000, intervals: [250, 500, 1_000] }).toBe(200);
 }
 async function history(session: UserSession): Promise<Feed> {
-  const response = await session.page.request.get(`${BACKEND_URL}/knowledgebases/${encodeURIComponent(session.kbSlug)}/changes`, {
-    headers: { Authorization: `Bearer ${session.userToken}` }, timeout: 15_000,
-  });
-  expect(response.status(), 'Authorized retained history read').toBe(200);
-  const feed: Feed = await response.json();
-  expect(feed.kb_id).toBe(session.kbId);
-  expect(Array.isArray(feed.items)).toBe(true);
-  return feed;
+  return getChangesFeed<FeedEntry>(session, BACKEND_URL);
 }
 function matchesTarget(entry: FeedEntry, state: ChangesState): entry is Movement {
   return entry.category === 'movement' && entry.targets.some((target) => target.object_id === state.before.concept_uuid);

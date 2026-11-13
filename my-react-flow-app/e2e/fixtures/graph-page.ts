@@ -480,6 +480,16 @@ export class GraphPage {
   }
 
   /**
+   * Zoom to 100% from the pane's context menu. The view centres on the current
+   * central node when there is one, otherwise on its own centre.
+   */
+  async zoomTo100(): Promise<void> {
+    await this.contextClickEmptyCanvas();
+    await this.page.getByTestId('graph-context-menu').getByText('Zoom to 100%', { exact: true }).click();
+    await this.waitForViewportStable();
+  }
+
+  /**
    * Draw a rubber-band selection box on the pane between two fractional points
    * of the canvas (Miro-style marquee). Relies on `selectionOnDrag` so a plain
    * left-drag on the pane selects instead of panning. The start point must be on
