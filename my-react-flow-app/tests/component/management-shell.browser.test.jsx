@@ -128,8 +128,7 @@ test('self avatar is emphasized and still identifies the current user', async ()
   await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Alice');
 });
 
-// Disabled while the Clean-up layout button is hidden.
-test.skip('the single Clean-up layout control dispatches prep commands and runs fcose', async () => {
+test('the single Clean-up layout control dispatches prep commands before starting the layout', async () => {
   const dispatch = vi.fn();
   const onFcoseLayout = vi.fn();
   const screen = await render(
@@ -143,6 +142,32 @@ test.skip('the single Clean-up layout control dispatches prep commands and runs 
   expect(onFcoseLayout).toHaveBeenCalledTimes(1);
   expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(dispatch.mock.invocationCallOrder[1]);
   expect(dispatch.mock.invocationCallOrder[1]).toBeLessThan(onFcoseLayout.mock.invocationCallOrder[0]);
+});
+
+test('the Clean-up layout control does nothing while editing is paused or a layout is animating, and keeps focus', async () => {
+  const dispatch = vi.fn();
+  const onFcoseLayout = vi.fn();
+  const history = { canUserMutate: false, canUndo: false, canRedo: false, undoLabel: null, redoLabel: null, undo: vi.fn(), redo: vi.fn() };
+  const screen = await render(
+    <FloatingButtonBar dispatch={dispatch} onFcoseLayout={onFcoseLayout} teamSlug="music" history={history} />,
+  );
+  const cleanup = screen.getByTestId('cleanup-layout-button');
+  await expect.element(cleanup).toHaveAttribute('aria-disabled', 'true');
+  expect(cleanup.element().disabled).toBe(false);
+  cleanup.element().focus();
+  // The DOM click bypasses `pointer-events: none`, as a keyboard activation does.
+  cleanup.element().click();
+  expect(document.activeElement).toBe(cleanup.element());
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(onFcoseLayout).not.toHaveBeenCalled();
+
+  await screen.rerender(
+    <FloatingButtonBar dispatch={dispatch} onFcoseLayout={onFcoseLayout} teamSlug="music" history={{ ...history, canUserMutate: true }} isAnimating />,
+  );
+  await expect.element(cleanup).toHaveAttribute('aria-disabled', 'true');
+  cleanup.element().click();
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(onFcoseLayout).not.toHaveBeenCalled();
 });
 
 test('knowledgebase drawer opens and closes exact team assignment dialog', async () => {

@@ -132,9 +132,9 @@ and the human-review/release gates.
 - **AVSDF Layout** - Circular arrangement algorithm
 - **Random Layout** - Scattered positioning for contrast
 
-The "Clean-up layout" toolbar button is temporarily hidden. Its implementation
-is retained, and its component and back-navigation tests are skipped until the
-button is re-enabled.
+The "Clean-up layout" toolbar button runs the fCoSE layout. A layout you start
+is one undo step (Undo moves the concepts back at once, without animation); the
+automatic layout of a newly seeded knowledgebase is not a step.
 
 ### Advanced Animations
 - **Smooth 60fps Animations** using requestAnimationFrame

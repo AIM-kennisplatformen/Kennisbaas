@@ -18,6 +18,7 @@ import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
+import { useFcoseLayout } from './hooks/useFcoseLayout';
 import { useGraphBounds } from './hooks/useGraphBounds';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
@@ -35,7 +36,7 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
+import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
 import { keyTargetKind } from './utils/keyTarget';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
@@ -99,8 +100,7 @@ import {
   hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
 import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
-import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, completeLayoutClaim, releaseLayoutClaim } from './utils/layoutClaim';
-import { isUndoableLayoutSource } from './utils/layoutSource';
+import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS } from './utils/layoutClaim';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
@@ -380,6 +380,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     loadState,
     startupState,
     isSeededWorkspace,
+    canUserMutate,
     users: connectedUsers = [],
     awareness,
   } = useYjs();
@@ -1527,64 +1528,19 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, [ydoc]);
 
-  const handleFcoseLayout = useCallback((options = {}) => {
-    const source = options.source ?? 'manual';
-    const context = layoutContextRef.current;
-    if (!context?.schemaReady || nodes.length === 0 || draggingNodeId != null) return false;
-    const claim = claimLayout(ydoc);
-    if (!claim) return false;
-    if (source === 'auto-seeded') hasAutoSeededLayoutRunRef.current = true;
-    const isCurrent = () => {
-      const current = layoutContextRef.current;
-      return current.ydoc === context.ydoc && current.teamSlug === context.teamSlug
-        && current.roomGeneration === context.roomGeneration && current.teamId === context.teamId
-        && current.schemaReady && ownsLayoutClaim(ydoc, claim);
-    };
-    const startUpdates = {
-      lastLayoutSource: source,
-    };
-
-    if (source === 'auto-seeded') {
-      startUpdates.autoFcoseStartedAt = Date.now();
-      startUpdates.autoFcoseCompletedAt = null;
-    }
-
-    updateLayoutMetrics(startUpdates);
-
-    applyFcosePositions({
-      source,
-      // The automatic initial layout of a new knowledgebase is no step of the user.
-      undoable: isUndoableLayoutSource(source),
-      randomize: options.randomize,
-      isCurrent,
-      expectedNodeIds: getVisibleGraphEntities(Array.from(ydoc.getMap('entities').values(), graphRecords.readGraphRecord), true, graphSubset)
-        .map((entity) => String(entity.concept_uuid)),
-      onCancel: ({ reason }) => {
-        releaseLayoutClaim(ydoc, claim);
-        if (source === 'auto-seeded' && layoutContextRef.current.ydoc === ydoc) hasAutoSeededLayoutRunRef.current = false;
-        updateLayoutMetrics({ lastLayoutCancelledSource: source, lastLayoutCancellationReason: reason });
-      },
-      onComplete: ({ finalPositions }) => {
-        if (!completeLayoutClaim(ydoc, claim)) return;
-        const completionUpdates = {
-          lastLayoutCompletedSource: source,
-          nodeCount: finalPositions.length,
-        };
-
-        if (source === 'auto-seeded') {
-          completionUpdates.autoFcoseCompletedAt = Date.now();
-        }
-
-        updateLayoutMetrics(completionUpdates);
-        options.onComplete?.({ finalPositions, source });
-      },
-    });
-    return true;
-  }, [applyFcosePositions, draggingNodeId, graphSubset, nodes.length, updateLayoutMetrics, ydoc]);
-
-  const handleCleanupLayout = useCallback(() => {
-    handleFcoseLayout({ source: 'cleanup-button' });
-  }, [handleFcoseLayout]);
+  const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
+    ydoc,
+    nodeCount: nodes.length,
+    draggingNodeId,
+    graphSubset,
+    canUserMutate,
+    applyFcosePositions,
+    isAnimating,
+    stopAnimation,
+    layoutContextRef,
+    autoSeededRunRef: hasAutoSeededLayoutRunRef,
+    updateLayoutMetrics,
+  });
 
   useEffect(() => {
     const existingClaim = ydoc?.getMap('layoutMeta').get(LAYOUT_CLAIM_KEY);
@@ -1822,6 +1778,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelOpen: Boolean(selectedNode),
     detailPanelWidth,
     sharedDrawerOpen,
+    layoutRun,
   });
 
   // --- Command layer: dispatch function for executing commands ---

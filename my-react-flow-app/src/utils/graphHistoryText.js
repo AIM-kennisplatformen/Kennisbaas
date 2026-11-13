@@ -20,6 +20,9 @@ export function historyTooltip(direction, label, editable = true) {
   return editable ? `${verb} ${label}` : `${verb} is unavailable while editing is paused`;
 }
 
+/** Tooltip of the Clean-up layout button while it is unavailable, worded like the undo tooltip. */
+export const LAYOUT_UNAVAILABLE_TOOLTIP = 'Layout is unavailable while editing is paused';
+
 /** The keyboard shortcut of the platform: ⌘Z and ⌘⇧Z on a Mac, Ctrl+Z and Ctrl+Y elsewhere. */
 export function historyShortcutLabel(direction, isMac = IS_MAC) {
   if (direction === 'undo') return formatShortcutFor(isMac, 'Z');

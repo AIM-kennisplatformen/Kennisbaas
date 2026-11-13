@@ -55,8 +55,6 @@ Feature: Back-Navigation via Client-Side Routing
     And node "Luna Rivers" is the current central node
 
   # Regression: cleanup layout closes the panel through command dispatch
-  # Disabled while the Clean-up layout button is hidden.
-  @skip
   Scenario: Clean-up layout clears the central node route
     When I focus the node titled "Luna Rivers"
     And I clean up the layout from the toolbar

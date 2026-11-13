@@ -286,10 +286,15 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
     And('that group is at the bottom right of the graph, apart from the identity panel', () => {
       const workspace = screen.getByTestId('graph-workspace').element().getBoundingClientRect();
+      // The Clean-up layout button ends the bar, directly right of Fit Map.
       const fit = screen.getByRole('button', { name: 'Fit Map', exact: true }).element().getBoundingClientRect();
-      expect(workspace.right - fit.right).toBeLessThanOrEqual(32);
-      expect(workspace.bottom - fit.bottom).toBeLessThanOrEqual(32);
+      const lastButton = screen.getByTestId('cleanup-layout-button').element().getBoundingClientRect();
+      expect(lastButton.left).toBeGreaterThanOrEqual(fit.right);
+      expect(lastButton.left - fit.right).toBeLessThanOrEqual(16);
+      expect(workspace.right - lastButton.right).toBeLessThanOrEqual(32);
+      expect(workspace.bottom - lastButton.bottom).toBeLessThanOrEqual(32);
       const group = undoGroup().element();
+      expect(workspace.bottom - group.getBoundingClientRect().bottom).toBeLessThanOrEqual(32);
       const identity = screen.getByTestId('team-badge').element();
       expect(identity.contains(group)).toBe(false);
       expect(group.getBoundingClientRect().top).toBeGreaterThan(identity.getBoundingClientRect().bottom);

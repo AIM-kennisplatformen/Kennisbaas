@@ -1,5 +1,8 @@
 import { readLatest } from '../yjs/graphHistory.js';
 
+/** What a layout step is called; it has no objects. A layout that still animates is offered under the same name. */
+export const LAYOUT_STEP_LABEL = 'layout';
+
 /** Object labels are cut at this many characters in step labels. */
 export const STEP_LABEL_OBJECT_LENGTH = 40;
 
@@ -40,7 +43,7 @@ function verbOf(kind, touched) {
  */
 export function describeStep(reader, stackItem, step) {
   // A layout has no objects and a move names its targets: neither needs the structs of the step.
-  if (step.kind === 'layout') return 'layout';
+  if (step.kind === 'layout') return LAYOUT_STEP_LABEL;
   const scanned = step.kind === 'move' ? NO_SCAN : reader.scan(stackItem);
   const touched = reader.touchedFields(scanned);
   const verb = verbOf(step.kind, touched);

@@ -1,5 +1,7 @@
 import { Button } from './ui/button';
 import { UndoToolbar } from './UndoToolbar';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -35,7 +37,12 @@ export function FloatingButtonBar({
     dispatch(CMD_VIEW_FIT_MAP);
   };
 
+  // Editing is paused when the history says so; a bar without history has nothing that can pause it.
+  const editable = history?.canUserMutate !== false;
+  const layoutAvailable = editable && !isAnimating;
+
   const handleCleanupLayout = () => {
+    if (!layoutAvailable) return;
     // Deselect + close panel (same prep as Fit Map, but without fitView —
     // the fcose layout algorithm handles its own viewport animation)
     dispatch(CMD_NAV_DESELECT_ALL);
@@ -96,18 +103,25 @@ export function FloatingButtonBar({
           <Maximize className="w-4 h-4" />
           <span>Fit Map</span>
         </Button>
-        {/* Temporarily hidden; retain the control and handler for re-enabling. */}
-        <Button
-          type="button"
-          variant="outline"
-          data-testid="cleanup-layout-button"
-          className="hidden bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
-          onClick={handleCleanupLayout}
-          disabled={isAnimating}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{isAnimating ? 'Animating…' : 'Clean-up layout'}</span>
-        </Button>
+        <Tooltip>
+          {/* A button that is `aria-disabled` keeps focus and takes no pointer events: the wrapper carries the tooltip. */}
+          <TooltipTrigger asChild>
+            <span data-testid="layout-trigger" className="inline-flex">
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="cleanup-layout-button"
+                className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                onClick={handleCleanupLayout}
+                aria-disabled={!layoutAvailable}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{isAnimating ? 'Animating…' : 'Clean-up layout'}</span>
+              </Button>
+            </span>
+          </TooltipTrigger>
+          {!editable && <TooltipContent side="top" sideOffset={8}>{LAYOUT_UNAVAILABLE_TOOLTIP}</TooltipContent>}
+        </Tooltip>
       </div>
     </>
   );

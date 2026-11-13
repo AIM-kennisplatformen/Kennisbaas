@@ -25,11 +25,12 @@ import { useRevealAffectedNodes } from './useRevealAffectedNodes';
  * @param {boolean} options.detailPanelOpen - the detail panel covers the left of the canvas
  * @param {number | null} options.detailPanelWidth - its overridden width, or null for the default
  * @param {boolean} options.sharedDrawerOpen - the left drawer (todo list, Changes) covers the left of the canvas
+ * @param {{ isAnimating: boolean, stopAnimation: (reason: string) => void }} [options.layoutRun] - the layout animation: while it runs, Undo stops it (see `useGraphHistory`)
  * @returns {{ history: import('../commands/types').GraphHistory, feedback: { text: string, id: number } | null }}
  */
 export function useGraphUndoControls({
   nodes, visibleConceptIds, visibleArrowIds, setNodes, clearArrowSelection, selectArrow,
-  detailPanelOpen, detailPanelWidth, sharedDrawerOpen,
+  detailPanelOpen, detailPanelWidth, sharedDrawerOpen, layoutRun,
 }) {
   const select = useCallback((conceptIds) => {
     clearArrowSelection();
@@ -57,5 +58,5 @@ export function useGraphUndoControls({
   const reveal = useRevealAffectedNodes({
     nodes, visibleConceptIds, visibleArrowIds, select, selectArrow: selectOneArrow, getInsetLeft,
   });
-  return useGraphHistory(reveal);
+  return useGraphHistory(reveal, layoutRun);
 }

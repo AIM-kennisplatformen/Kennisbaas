@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useYjs } from '../contexts/YjsContext';
+import { LAYOUT_STEP_LABEL } from '../collaboration/graphUndoLabels';
 import { describeHistoryResult } from '../utils/graphHistoryText';
 
 /** How long the message about an undo or redo stays (epic #141: "hides after ~4 s"). */
@@ -35,10 +36,16 @@ function useTransientMessage(duration, scope) {
  * (none when the step was fully undone) and call `onApplied({ conceptIds,
  * arrowIds })` with the concepts and arrows a done or partial step is about.
  *
+ * While a layout is animating it is not a step yet (its positions are published
+ * once, when the animation ends), so the history offers to undo that layout:
+ * `undo()` stops the animation, which puts the concepts back, and leaves the
+ * steps before it alone. Nothing can be redone meanwhile.
+ *
  * @param {(affected: { conceptIds: string[], arrowIds: string[] }) => void} [onApplied]
+ * @param {{ isAnimating: boolean, stopAnimation: (reason: string) => void }} [layoutRun] - the running layout animation, if the canvas has one
  * @returns {{ history: import('../commands/types').GraphHistory, feedback: { text: string, id: number } | null }}
  */
-export function useGraphHistory(onApplied) {
+export function useGraphHistory(onApplied, layoutRun = null) {
   const { ydoc, graphUndo, canUserMutate } = useYjs();
   const [feedback, showFeedback] = useTransientMessage(HISTORY_FEEDBACK_MS, ydoc);
   const applied = useRef(onApplied);
@@ -52,7 +59,18 @@ export function useGraphHistory(onApplied) {
     if (conceptIds.length > 0 || arrowIds.length > 0) applied.current?.({ conceptIds, arrowIds });
   }, [graphUndo, showFeedback]);
 
-  const history = useMemo(() => ({
+  const layoutAnimating = layoutRun?.isAnimating === true;
+  const stopLayout = layoutRun?.stopAnimation;
+
+  const history = useMemo(() => (layoutAnimating ? {
+    canUserMutate,
+    canUndo: true,
+    canRedo: false,
+    undoLabel: LAYOUT_STEP_LABEL,
+    redoLabel: null,
+    undo: () => stopLayout('undo'),
+    redo: () => {},
+  } : {
     canUserMutate,
     canUndo: graphUndo.canUndo,
     canRedo: graphUndo.canRedo,
@@ -60,6 +78,6 @@ export function useGraphHistory(onApplied) {
     redoLabel: graphUndo.redoLabel,
     undo: () => run('undo'),
     redo: () => run('redo'),
-  }), [canUserMutate, graphUndo.canUndo, graphUndo.canRedo, graphUndo.undoLabel, graphUndo.redoLabel, run]);
+  }), [canUserMutate, layoutAnimating, stopLayout, graphUndo.canUndo, graphUndo.canRedo, graphUndo.undoLabel, graphUndo.redoLabel, run]);
   return { history, feedback };
 }

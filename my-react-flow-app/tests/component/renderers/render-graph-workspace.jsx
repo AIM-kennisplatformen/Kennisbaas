@@ -34,6 +34,9 @@ import { useGraphUndo } from '@/hooks/useGraphUndo';
 import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import { createGraphProjection } from '@/utils/graphProjection';
+import { useFlowAnimation } from '@/hooks/useFlowAnimation';
+import { useFcoseLayout } from '@/hooks/useFcoseLayout';
+import { useYjs } from '@/contexts/YjsContext';
 import schema from '../../fixtures/musicSchema.json';
 
 const DEFAULT_ENTITIES = [
@@ -62,18 +65,30 @@ function createAwareness(states = new Map()) {
 }
 
 const NOOP = () => {};
+// The renderer shows every concept, as a knowledgebase without a subset does.
+const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
 
 // App registers its commands at module load; the toolbar and shortcuts dispatch through the registry.
 registerBuiltinCommands();
 
-// The graph history wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
+// The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
 function UndoLayer({
-  nodes, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu,
+  nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
 }) {
   const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
   const contextMenuOpenRef = useRef(false);
   const { fitView } = useReactFlow();
+  const { ydoc, canUserMutate } = useYjs();
+  const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, edges, setNodes);
+  const layoutContextRef = useRef(null);
+  layoutContextRef.current = { ydoc, roomGeneration: 0, teamSlug: 'music', teamId: null, schemaReady: true };
+  const autoSeededRunRef = useRef(false);
+  const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
+    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, canUserMutate, applyFcosePositions, isAnimating, stopAnimation, layoutContextRef,
+    autoSeededRunRef, updateLayoutMetrics: NOOP,
+  });
+  useEffect(() => { onLayoutReady({ handleFcoseLayout }); }, [handleFcoseLayout, onLayoutReady]);
   const { history, feedback } = useGraphUndoControls({
     nodes,
     visibleConceptIds,
@@ -84,12 +99,21 @@ function UndoLayer({
     sharedDrawerOpen,
     detailPanelOpen: coveringPanelWidth !== null,
     detailPanelWidth: coveringPanelWidth,
+    layoutRun,
   });
   const { dispatch } = useCommandDispatch({
     nodes: [], fitView, setNodes: NOOP, clearCcn: NOOP, setContextMenu, contextMenuOpenRef, history,
   });
   useHistoryShortcuts(dispatch);
-  return <FloatingButtonBar dispatch={dispatch} history={history} historyFeedback={feedback} />;
+  return (
+    <FloatingButtonBar
+      dispatch={dispatch}
+      history={history}
+      historyFeedback={feedback}
+      isAnimating={isAnimating}
+      onFcoseLayout={handleCleanupLayout}
+    />
+  );
 }
 
 export function GraphWorkspace({
@@ -118,6 +142,8 @@ export function GraphWorkspace({
   // keeps the canvas current with undo, redo and collaborators, and the full graph binding for the test.
   undoToolbar = false,
   onBindingReady = NOOP,
+  // With undoToolbar: hands the test the layout runner of the production `useFcoseLayout`.
+  onLayoutReady = NOOP,
   // With undoToolbar: a panel that covers the left of the graph pane, as App's detail panel does
   // (its width without the 24 px margin), and the collaborators in the awareness states.
   coveringPanelWidth = null,
@@ -196,16 +222,34 @@ export function GraphWorkspace({
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
   const binding = useGraphYjsBinding(ydoc, userMutationGuard, schema);
-  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput } = binding;
+  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput, syncAllPositions } = binding;
   useEffect(() => { onBindingReady(binding); });
   const canUserMutate = editingState !== CollaborationEditing.BLOCKED;
   // The graph history of the production app (YjsInitializer): one per document, only when asked for.
   const graphUndo = useGraphUndo(undoToolbar ? ydoc : null, canUserMutate);
   // App keeps node selection in the nodes; here it is the selectedIds state. React Flow's setNodes
   // is stood in for by a setter that applies the update to the current nodes and keeps what it selects.
+  // Like React Flow's, an update sees the result of the updates queued before it, not only the last render.
   const nodesRef = useRef([]);
+  const queuedNodesRef = useRef(null);
+  const storedPositionsRef = useRef(new Map());
+  const publishedPositionsRef = useRef(null);
+  // Positions that only the canvas shows (the frames of a layout animation), as React Flow keeps them in its nodes.
+  const [localPositions, setLocalPositions] = useState(null);
   const setFlowNodes = useCallback((update) => {
-    setSelectedIds(new Set(update(nodesRef.current).filter((node) => node.selected).map((node) => node.id)));
+    const next = update(queuedNodesRef.current ?? nodesRef.current);
+    queuedNodesRef.current = next;
+    setSelectedIds(new Set(next.filter((node) => node.selected).map((node) => node.id)));
+    const moved = next.filter((node) => {
+      const stored = storedPositionsRef.current.get(node.id);
+      return stored && (stored.x !== node.position.x || stored.y !== node.position.y);
+    });
+    setLocalPositions((current) => {
+      if (moved.length === 0) return current === null ? current : null;
+      const same = current?.size === moved.length
+        && moved.every((node) => current.get(node.id)?.x === node.position.x && current.get(node.id)?.y === node.position.y);
+      return same ? current : new Map(moved.map((node) => [node.id, node.position]));
+    });
   }, []);
   const clearArrowSelection = useCallback(
     () => setEdgesState((current) => (current.some((edge) => edge.selected) ? current.map((edge) => ({ ...edge, selected: false })) : current)),
@@ -272,6 +316,7 @@ export function GraphWorkspace({
         if (accepted) publishEntity(String(id));
         return accepted;
       },
+      syncAllPositions,
       updateEntityType(id, typeName, initialValues) {
         return mutateEntity(id, (record) => replaceGraphType(record, typeName, schema, initialValues));
       },
@@ -280,7 +325,7 @@ export function GraphWorkspace({
       },
     };
   }, [canUserMutate, collaborationSession.editBlockAt, editingState, graphUndo, initialEntities, initialWiki, onEntitiesChange, provider, store,
-    userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput]);
+    userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput, syncAllPositions]);
 
   // The Changes consumer must see replacement records through current flat
   // projections, just as the room-owned graph observer publishes them in App.
@@ -296,6 +341,21 @@ export function GraphWorkspace({
       store.set(edgesDataAtom, nextEdges);
       store.set(relationshipsAtom, nextEdges);
       setEntitiesState(nextEntities);
+      // As `projectNodes` does: a position that only the canvas shows (a layout's frame) is replaced when the
+      // document's coordinates of that concept changed, and kept when anything else changed.
+      const before = publishedPositionsRef.current ?? storedPositionsRef.current;
+      const after = new Map(nextEntities.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
+      publishedPositionsRef.current = after;
+      setLocalPositions((current) => {
+        if (!current) return current;
+        const kept = new Map([...current].filter(([id]) => {
+          const was = before.get(id);
+          const now = after.get(id);
+          return was && now && was.x === now.x && was.y === now.y;
+        }));
+        if (kept.size === current.size) return current;
+        return kept.size === 0 ? null : kept;
+      });
       // A selected arrow stays selected across a Yjs update, as App keeps arrow selection outside the document.
       setEdgesState((current) => (undoToolbar
         ? nextEdges.map((edge) => ({ ...edge, selected: current.some((known) => known.arrow_uuid === edge.arrow_uuid && known.selected) }))
@@ -427,13 +487,17 @@ export function GraphWorkspace({
   const nodes = entitiesState.map((entity) => ({
     id: String(entity.concept_uuid),
     type: 'concept',
-    position: { x: Number(entity.position_x), y: Number(entity.position_y) },
+    position: localPositions?.get(String(entity.concept_uuid)) ?? { x: Number(entity.position_x), y: Number(entity.position_y) },
     selected: selectedIds.has(String(entity.concept_uuid)),
     data: { label: entity.label, distance: String(entity.concept_uuid) === selectedId ? 0 : 1 },
     ...(undoToolbar && measuredById[String(entity.concept_uuid)] ? { measured: measuredById[String(entity.concept_uuid)] } : {}),
   }));
   // A layout effect: the passive effects of the undo layer, a child, run after it and must see these nodes.
-  useLayoutEffect(() => { nodesRef.current = nodes; });
+  useLayoutEffect(() => {
+    nodesRef.current = nodes;
+    queuedNodesRef.current = null;
+    storedPositionsRef.current = new Map(entitiesState.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
+  });
   const requestNodeDeletion = (ids) => {
     if (!confirmDeletes || readSkipDeleteConfirm()) {
       ids.forEach(deleteEntity);
@@ -541,6 +605,7 @@ export function GraphWorkspace({
             {undoToolbar && (
               <UndoLayer
                 nodes={nodes}
+                edges={edges}
                 arrowIds={edgesState.map((edge) => String(edge.arrow_uuid))}
                 setNodes={setFlowNodes}
                 clearArrowSelection={clearArrowSelection}
@@ -548,6 +613,7 @@ export function GraphWorkspace({
                 sharedDrawerOpen={sharedDrawerOpen}
                 coveringPanelWidth={coveringPanelWidth}
                 setContextMenu={setMenuState}
+                onLayoutReady={onLayoutReady}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (
