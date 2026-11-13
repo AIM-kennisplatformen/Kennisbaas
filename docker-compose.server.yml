@@ -25,7 +25,6 @@ services:
   frontend:
     build:
       args:
-        VITE_APP_MODE: ${VITE_APP_MODE:-demo}
         VITE_HOCUSPOCUS_URL: "${VITE_HOCUSPOCUS_URL:?Set the public Hocuspocus WebSocket URL}"
         VITE_HOCUSPOCUS_STATUS_URL: "${VITE_HOCUSPOCUS_STATUS_URL:?Set the public Hocuspocus status URL}"
         VITE_BACKEND_URL: "${VITE_BACKEND_URL:?Set the public backend URL}"

@@ -12,7 +12,6 @@ services:
     build:
       target: production
       args:
-        VITE_APP_MODE: development
         VITE_HOCUSPOCUS_URL: ws://localhost:${HOCUSPOCUS_HOST_PORT:-${PORT_PREFIX:-}1234}
         VITE_HOCUSPOCUS_STATUS_URL: http://localhost:${HOCUSPOCUS_STATUS_HOST_PORT:-${PORT_PREFIX:-}1235}
         VITE_BACKEND_URL: http://localhost:${BACKEND_HOST_PORT:-${PORT_PREFIX:-}8000}

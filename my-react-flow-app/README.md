@@ -21,19 +21,33 @@ ticks do not restart the animation or repeat the screen-reader announcement;
 reduced-motion settings disable the slide. The unchanged saved-baseline
 disconnection, editing-paused, and capacity messages keep their existing treatment.
 
+Browser titles are `<knowledgebase name> | Kennisbaas` inside a knowledgebase and
+`Kennisbaas` otherwise. The favicon uses `public/Kennisbaas-logo.png`.
+
 ### Changes drawer
 
-Todo and Changes use one drawer with stacked left-edge handles. Switching tabs
-replaces its contents; the active handle or backdrop closes it. Changes remains
-available when Todo is empty.
+Todo and Changes use one drawer with compact left-edge handles and subtly distinct
+panel/tab colors. Both tabs remain available when Todo is empty. Only the active
+handle follows the panel and says “Hide”; the inactive handle stays at the window
+edge. Opening the other tab replaces the current panel. The active handle or
+backdrop closes it. Panel and active handle slide together over 300 ms, without
+motion when reduced motion is requested.
+Panel content scrolls underneath the tabs; no extra tab-clearance inset is reserved.
 
 Changes retains concept and arrow creation/deletion, concept movements, label
 renames, saved properties, type replacements and direction flips, including your
 own edits. It records each contributor's historical name/avatar, target labels
 and actual edit times. Consecutive qualifying moves merge within 30 seconds;
 label edits on the same field group within two minutes. Zero-net groups disappear.
-Compact movement amounts use locale-aware precision; expanded details keep full
-saved coordinates in canvas units.
+Contributor and change-type filters sit side by side. Each collapsed row combines
+the contributor names and action, quoting historical labels as `« label »` with
+U+202F narrow no-break spaces inside the guillemets,
+then shows its timestamp underneath. Dates under a week old use minutes/hours,
+“yesterday” or a weekday; older entries show an absolute local date and time.
+Expanded coordinates are rounded to whole canvas units; stored values are unchanged.
+Account IDs deterministically select avatar colors across presence, history and
+sessions; retained names and initials remain historical. The existing finite
+palette can be shared by different accounts; names and initials identify them.
 
 Selected drags retain their original concept set through one validated atomic
 position batch. Repeated drags merge only for an identical set, regardless of
@@ -51,17 +65,21 @@ own execution IDs even when manual drags share a display group.
 
 Each intentional creation/deletion command has one completed summary. A concept
 deletion includes connected arrows and any owned wiki in that summary. Inline
-details show recorded graph values and exact identities, not serialized records
-or deleted wiki text. Current target availability refreshes independently of
+details show recorded graph values without technical IDs, serialized records or
+deleted wiki text. Current target availability refreshes independently of
 historical content revisions, so an older entry becomes unavailable when its
-object is deleted, even if another object still has the same label. Navigation
-and restoration controls are not part of this feature.
+object is deleted, even if another object still has the same label. Available
+object labels in the main description link to the current object only when it
+is also in the current visible projection. Concepts use a light version of their
+type color; arrows use cyan. Links have no underline. Expanded details do not
+repeat their object-title heading or an unchanged label field, and never restore
+saved values. Bulk actions list their individual target links in the description.
 
 Property, type-change and direction commands create completed entries without a
 new grouping window. A command changing several properties stays one entry;
-typed replacement includes its original and resulting subtype values. Short
-values appear inline; long or multiple changes expand beneath their summary
-using existing schema property labels and type-display conventions. Null and
+typed replacement includes its original and resulting subtype values. Changed
+values expand beneath the summary using existing schema property labels and
+type-display conventions. Null and
 empty collections show saved clears; omitted fields do not invent clears.
 Flip Direction changes only the saved `flipped_direction` flag. Persisted
 `is_unplaced` is included, but derived colors, unfinished styling, selection and
@@ -76,9 +94,10 @@ fresh-contribution markers. Graph work and editor open/close/reconnect neither
 split nor extend wiki grouping. Actual writing still interrupts the writer's
 graph group, not another historical participant's unrelated work.
 
-Wiki rows expand only their historical concept identity and first/latest edit
-metadata. They have no active/completed session label, word counts, excerpts,
-text comparisons or restore controls. Complete saved-content net-zero hides an
+Wiki rows show their historical concept title directly in the description, linked
+when available, without an empty expansion control. Rows have no active/completed
+session label, first/last-edit lines, word counts, excerpts, text comparisons or
+restore controls. Complete saved-content net-zero hides an
 entry; a qualifying edit can revive its original group. Whole-content hashes
 stay private to backend grouping. Current full wiki content retains the existing
 save/recovery path. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).

@@ -174,9 +174,7 @@ async function marker(sequence) { await expect.poll(() => localStorage.getItem(m
 async function open() { await handle().click(); await expect.element(list()).toBeVisible(); await frame(); }
 async function renderedWikiVersion(sequence) {
   const timestamp = new Date(Date.parse(AT) + sequence * 1000).toISOString();
-  await expect.element(list()).toHaveTextContent('Edited the wiki text of Miles Davis');
   await expect.poll(() => list().element().querySelector(`li[id="${GROUP}"] time`)?.getAttribute('datetime')).toBe(timestamp);
-  await expect.poll(() => list().element().querySelector(`li[id="${GROUP}"] time`)?.textContent).toBe(new Date(timestamp).toLocaleString());
 }
 async function invalidate() {
   fixture.revision += 1;
@@ -197,7 +195,7 @@ async function contribute(other = 12, own = 0) {
   fixture.rows = [updated, ...fixture.rows.filter((row) => row.group_id !== GROUP)];
   await invalidate();
 }
-async function closeIfOpen() { if (document.querySelector('aside')) await handle().click(); }
+async function closeIfOpen() { if (handle().element().getAttribute('aria-expanded') === 'true') await handle().click(); }
 async function closedContribution() { await closeIfOpen(); await contribute(); }
 async function presented12() { await renderedWikiVersion(12); await absent(); await marker(12); }
 async function holdHead() {
@@ -239,7 +237,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('Changes has a subtle accessible unseen dot without a numeric count', shown);
     And('the drawer stays closed and no reading marker has been stored', async () => {
       await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
-      await expect.element(screen.getByRole('button', { name: /todos|Hide todo list/ })).not.toBeInTheDocument();
       await noMarker();
     });
     When('Bob opens the latest unfiltered Changes', open);
@@ -448,7 +445,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('private rows and the unseen indicator are cleared', async () => {
       await expect.element(screen.getByRole('alert')).toBeVisible(); await absent();
       await expect.element(list()).not.toBeInTheDocument();
-      await expect.element(screen.getByText('Edited the wiki text of Miles Davis', { exact: true })).not.toBeInTheDocument();
       await marker(10);
       observePrivacy();
     });

@@ -1,4 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAtomValue } from 'jotai';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { authedJson } from '../utils/apiClient';
 import { getCurrentEntry, getStoredUserSession } from '../utils/authSession';
@@ -6,36 +8,25 @@ import { YjsContext } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { formatTypeName } from '../utils/labelUtils';
 import { useChangesReading } from '../hooks/useChangesReading';
+import { describeChange, formatChangeTime, quoteChangeLabel } from '../utils/changePresentation';
+import { getCollaboratorColor } from '../utils/collaboratorColors';
+import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
+import { getLightEntityColor } from '../utils/colorUtils';
 
-const coordinates = (point) => `(${point.x}, ${point.y})`;
-const signed = (value) => value > 0 ? `+${value}` : String(value);
+const coordinates = (point) => `(${Math.round(point.x)}, ${Math.round(point.y)})`;
+const signed = (value) => Math.round(value) > 0 ? `+${Math.round(value)}` : String(Math.round(value));
 const displacement = (point) => `(${signed(point.x)}, ${signed(point.y)})`;
-const movementAmount = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
-
-function directionalDisplacement(point) {
-  const parts = [];
-  if (point.x !== 0) parts.push(`${point.x > 0 ? 'Right' : 'Left'} ${movementAmount.format(Math.abs(point.x))}`);
-  if (point.y !== 0) parts.push(`${point.y > 0 ? 'Down' : 'Up'} ${movementAmount.format(Math.abs(point.y))}`);
-  return parts.length > 0 ? `${parts.join(' · ')} canvas units` : 'No net movement';
-}
-
-const INLINE_RENAME_LIMIT = 80;
-const RENAME_SUMMARIES = {
-  label: 'Renamed concept',
-  label_forward: 'Renamed forward arrow label',
-  label_backward: 'Renamed backward arrow label',
-};
-const displayLabelValue = (value) => value === '' ? '(empty)' : value;
 const OBJECT_NAMES = { concept: 'Concept', arrow: 'Arrow', wiki: 'Wiki' };
 const GRAPH_FIELD_NAMES = {
   type_name: 'Type', label: 'Label', label_forward: 'Forward label', label_backward: 'Backward label',
-  source_concept_uuid: 'Source concept ID', target_concept_uuid: 'Target concept ID',
   position_x: 'Canvas X', position_y: 'Canvas Y', is_unplaced: 'Unplaced', flipped_direction: 'Flipped direction',
 };
 const graphFieldName = (name) => GRAPH_FIELD_NAMES[name] ?? name.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 const graphValue = (value) => value === null || value === '' ? '(empty)'
   : Array.isArray(value) ? value.length === 0 ? '(empty)' : value.map(graphValue).join(', ')
     : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value);
+const TECHNICAL_IDENTITY_FIELDS = new Set(['concept_uuid', 'arrow_uuid', 'source_concept_uuid', 'target_concept_uuid']);
+const isTechnicalIdentity = (field) => TECHNICAL_IDENTITY_FIELDS.has(field);
 
 function schemaFieldNames(schema) {
   const names = { ...GRAPH_FIELD_NAMES };
@@ -52,7 +43,8 @@ function schemaFieldNames(schema) {
 
 const propertyName = (field, names) => names[field] ?? graphFieldName(field);
 const propertyValue = (field, value) => field === 'type_name' ? formatTypeName(value)
-  : field === 'position' ? coordinates(value) : graphValue(value);
+  : field === 'position' ? coordinates(value)
+    : field === 'position_x' || field === 'position_y' ? String(Math.round(value)) : graphValue(value);
 
 function propertyRows(change) {
   if (change.property !== 'typed') return [{ field: change.property, before: change.before, after: change.after }];
@@ -63,27 +55,11 @@ function propertyRows(change) {
   }));
 }
 
-function PropertySummary({ entry, names }) {
-  const changes = entry.details.changes;
-  const typed = changes.find((change) => change.property === 'typed');
-  if (typed) return <p>{formatTypeName(typed.before.type_name)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {formatTypeName(typed.after.type_name)}{changes.length > 1 && ` · ${changes.length - 1} other changed properties`}</p>;
-  if (changes.length > 1) return <p>{changes.length} properties changed</p>;
-  const [change] = changes;
-  const before = propertyValue(change.property, change.before);
-  const after = propertyValue(change.property, change.after);
-  return <p className="break-words">
-    <span className="font-medium">{propertyName(change.property, names)}: </span>
-    {before.length + after.length > INLINE_RENAME_LIMIT || Array.isArray(change.before) || Array.isArray(change.after)
-      ? 'Changed value'
-      : <>{before} <span className="sr-only">to</span><span aria-hidden="true">→</span> {after}</>}
-  </p>;
-}
 
 function PropertyDetails({ entry, names }) {
-  return entry.details.changes.map((change) => (
-    <section key={`${change.object_kind}:${change.object_id}:${change.property}`} className="space-y-3">
-      <p className="flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
-      {propertyRows(change).map(({ field, before, after }) => (
+  return entry.details.changes.filter((change) => !isTechnicalIdentity(change.property)).map((change) => (
+    <section key={`${change.object_kind}:${change.object_id}:${change.property}`} data-change-target-id={change.object_id} className="space-y-3">
+      {propertyRows(change).filter(({ field }) => !isTechnicalIdentity(field)).map(({ field, before, after }) => (
         <div key={field} className="space-y-1">
           <p className="break-words font-medium">{propertyName(field, names)}</p>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
@@ -100,7 +76,32 @@ function PropertyDetails({ entry, names }) {
 
 function TargetAvailability({ entry, target }) {
   const availability = entry.target_availability?.find((item) => item.object_kind === target.object_kind && item.object_id === target.object_id);
-  return availability?.available === false ? <span className="text-xs font-normal text-gray-400">Unavailable</span> : null;
+  return availability?.available === false ? <span className="ml-1 text-xs font-normal text-gray-400">Unavailable</span> : null;
+}
+
+function ChangeObjectLabel({ entry, target, navigationTargets, onGoToObject, color }) {
+  const available = entry.target_availability?.some((item) => item.object_kind === target.object_kind
+    && item.object_id === target.object_id && item.available === true);
+  const visible = (target.object_kind === 'arrow' ? navigationTargets?.arrowIds : navigationTargets?.conceptIds)?.has(target.object_id);
+  const style = color ? { color } : undefined;
+  return <span className={target.object_kind === 'arrow' ? 'text-cyan-300' : undefined} style={style}>
+    {available && visible && onGoToObject ? (
+      <button type="button" role="link" aria-label={target.label} onClick={() => onGoToObject(target)}
+        className="rounded text-left hover:brightness-125 focus-visible:outline-2 focus-visible:outline-white">
+        {quoteChangeLabel(target.label)}
+      </button>
+    ) : <span>{quoteChangeLabel(target.label)}</span>}
+    <TargetAvailability entry={entry} target={target} />
+  </span>;
+}
+
+function ConceptChangeLabel({ entry, target, schema, ...props }) {
+  const entity = useAtomValue(entityAtomFamily(target.object_id));
+  const change = entry.details.changes?.find((item) => item.object_id === target.object_id);
+  const record = change?.property === 'record' ? change.after ?? change.before
+    : change?.property === 'typed' ? change.after : null;
+  return <ChangeObjectLabel {...props} entry={entry} target={target}
+    color={getLightEntityColor(entity?.type_name ?? record?.type_name, schema)} />;
 }
 
 function LifecycleDetails({ entry, names }) {
@@ -109,15 +110,11 @@ function LifecycleDetails({ entry, names }) {
     const change = changes.get(`${target.object_kind}:${target.object_id}`);
     const record = change ? change.after ?? change.before : null;
     return (
-      <section key={`${target.object_kind}:${target.object_id}`} className="space-y-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 break-words font-medium">
-          <span>{OBJECT_NAMES[target.object_kind]}: {target.label}</span>
-          <TargetAvailability entry={entry} target={target} />
-        </p>
+      <section key={`${target.object_kind}:${target.object_id}`} data-change-target-id={target.object_id} data-object-kind={target.object_kind} className="space-y-2">
+        <h3 className="text-xs font-medium text-gray-400">{OBJECT_NAMES[target.object_kind]}</h3>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-          <dt className="text-gray-400">{OBJECT_NAMES[target.object_kind]} ID</dt>
-          <dd className="break-all font-mono text-xs">{target.object_id}</dd>
-          {record && Object.entries(record).filter(([field]) => field !== 'concept_uuid' && field !== 'arrow_uuid').map(([field, value]) => (
+          {record && Object.entries(record).filter(([field, value]) => !isTechnicalIdentity(field)
+            && !(['label', 'label_forward', 'label_backward'].includes(field) && value === target.label)).map(([field, value]) => (
             <div key={field} className="contents">
               <dt className="break-words text-gray-400">{propertyName(field, names)}</dt>
               <dd className="break-words whitespace-pre-wrap">{propertyValue(field, value)}</dd>
@@ -130,113 +127,70 @@ function LifecycleDetails({ entry, names }) {
   });
 }
 
-function lifecycleCounts(targets) {
-  return Object.entries(OBJECT_NAMES).flatMap(([kind, name]) => {
-    const count = targets.filter((target) => target.object_kind === kind).length;
-    return count ? [`${count} ${name.toLowerCase()}${count === 1 ? '' : 's'}`] : [];
-  }).join(' · ');
-}
 
-const GraphEntry = memo(function GraphEntry({ entry, names, expanded, onToggle, navigationTargets, onGoToObject }) {
+const GraphEntry = memo(function GraphEntry({ entry, names, schema, expanded, onToggle, navigationTargets, onGoToObject }) {
   const detailsId = useId();
   const isRename = entry.category === 'rename';
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
   const isProperty = entry.category === 'property' || entry.category === 'type-change' || entry.category === 'direction';
-  const isPosition = entry.category === 'movement' || entry.category === 'layout';
   const isWiki = entry.category === 'wiki';
-  const longLabels = isRename && entry.details.changes.some((change) => change.before.length + change.after.length > INLINE_RENAME_LIMIT);
-  const summary = isRename && entry.details.changes.length === 1 && (longLabels || entry.details.changes[0].object_kind === 'arrow')
-    ? RENAME_SUMMARIES[entry.details.changes[0].property]
-    : entry.summary;
+  const description = describeChange(entry);
+  const primary = entry.targets.find((target) => description.includes(quoteChangeLabel(target.label)));
+  const marker = primary ? quoteChangeLabel(primary.label) : null;
+  const markerIndex = marker ? description.indexOf(marker) : -1;
+  const additionalTargets = entry.targets.filter((target) => target !== primary
+    && !(target.object_kind === 'wiki' && entry.targets.some((item) => item.object_kind === 'concept' && item.object_id === target.object_id)));
+  const label = (target) => target.object_kind === 'arrow'
+    ? <ChangeObjectLabel entry={entry} target={target} navigationTargets={navigationTargets} onGoToObject={onGoToObject} />
+    : <ConceptChangeLabel entry={entry} target={target} schema={schema} navigationTargets={navigationTargets} onGoToObject={onGoToObject} />;
   return (
-    <li id={entry.group_id} data-change-group-id={entry.group_id} className="border-b border-gray-700 last:border-b-0">
-      <div className="px-4 pt-4 space-y-2">
-        {entry.contributors.map((contributor) => (
-          <div key={contributor.user_id} className="flex items-center gap-2 text-sm text-gray-200">
-            <span
-              role="img"
-              aria-label={contributor.name}
-              className="flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-white text-xs font-semibold text-white shadow-sm"
-              style={{ backgroundColor: contributor.avatar.color }}
-            >
+    <li id={entry.group_id} data-drawer-item data-change-group-id={entry.group_id} className="border-b border-gray-700 last:border-b-0">
+      <div className="flex items-start gap-2 px-4 py-3 text-sm text-gray-200">
+        <span className="flex shrink-0 -space-x-2">
+          {entry.contributors.map((contributor) => (
+            <span key={contributor.user_id} role="img" aria-label={contributor.name}
+              className="flex size-6 shrink-0 items-center justify-center rounded-full border border-white text-xs font-semibold text-white"
+              style={{ backgroundColor: getCollaboratorColor(contributor.user_id) }}>
               {contributor.avatar.initials}
             </span>
-            <span className="min-w-0 break-words">{contributor.name}</span>
-          </div>
-        ))}
-        <div className="flex flex-wrap items-center gap-x-2 text-xs text-gray-400">
-          <time dateTime={entry.latest_content_at}>{new Date(entry.latest_content_at).toLocaleString()}</time>
-          {!isWiki && <span>{entry.status === 'active' ? 'Active' : 'Completed'}</span>}
-        </div>
+          ))}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block break-words">{entry.contributors.map((contributor, index) => (
+            <span key={contributor.user_id}>{index > 0 && ' and '}<span className="font-medium text-white">{contributor.name}</span></span>
+          ))}{' '}{primary ? <>{description.slice(0, markerIndex)}{label(primary)}{description.slice(markerIndex + marker.length)}</> : description}
+            {additionalTargets.length > 0 && <>{primary ? ' · ' : ': '}{additionalTargets.map((target, index) => (
+              <span key={`${target.object_kind}:${target.object_id}`}>{index > 0 && ', '}{label(target)}</span>
+            ))}</>}
+          </span>
+          <time className="mt-0.5 block text-xs text-gray-400" dateTime={entry.latest_content_at} title={new Date(entry.latest_content_at).toLocaleString()}>
+            {formatChangeTime(entry.latest_content_at)}
+          </time>
+        </span>
+        {!isWiki && <button type="button" aria-expanded={expanded} aria-controls={detailsId}
+          aria-label={`${entry.contributors.map((contributor) => contributor.name).join(' and ')} ${description}`}
+          onClick={() => onToggle(entry.group_id)}
+          className="flex size-6 shrink-0 items-center justify-center rounded hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
+          {expanded ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
+        </button>}
       </div>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={detailsId}
-        onClick={() => onToggle(entry.group_id)}
-        className="flex w-full items-start justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-white hover:bg-gray-700/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
-      >
-        <span className="min-w-0 break-words">{summary}</span>
-        {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
-      </button>
-      {!isWiki && <div className="space-y-1 px-4 pb-3 text-xs text-gray-300">
-        {isLifecycle ? <p>{lifecycleCounts(entry.targets)}</p> : isProperty ? <PropertySummary entry={entry} names={names} /> : isPosition && entry.details.changes.length > 1 ? null : entry.details.changes.map((change) => (
-          <p key={`${change.object_kind}:${change.object_id}:${change.property}`} className="break-words">
-            {entry.details.changes.length > 1 && <span className="font-medium">{isRename ? propertyName(change.property, names) : change.label}: </span>}
-            {isRename
-              ? longLabels ? 'Long label change' : <>{displayLabelValue(change.before)} <span className="sr-only">to</span><span aria-hidden="true">→</span> {displayLabelValue(change.after)}</>
-              : directionalDisplacement(change.displacement)}
-          </p>
-        ))}
-      </div>}
-      {expanded && (
-        <div id={detailsId} className="space-y-4 px-4 pb-4 text-sm text-gray-200">
-          {isWiki ? entry.targets.map((target) => (
-            <section key={target.object_id} className="space-y-2">
-              <p className="flex flex-wrap items-baseline gap-x-2 font-medium"><span>{target.label}</span><TargetAvailability entry={entry} target={target} /></p>
+      {expanded && !isWiki && (
+        <div id={detailsId} className="space-y-3 px-4 pb-3 text-sm text-gray-200">
+          {isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
+            <section key={`${change.object_kind}:${change.object_id}:${change.property}`} data-change-target-id={change.object_id}>
+              {isRename && (entry.details.changes.length > 1 || change.object_kind === 'arrow') && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-                <dt className="text-gray-400">Concept ID</dt>
-                <dd className="break-all font-mono text-xs">{target.object_id}</dd>
-              </dl>
-            </section>
-          )) : isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
-            <div key={`${change.object_kind}:${change.object_id}:${change.property}`}>
-              <p className="mb-2 flex flex-wrap items-baseline gap-x-2 break-words font-medium"><span>{change.label}</span><TargetAvailability entry={entry} target={change} /></p>
-              {isRename && entry.details.changes.length > 1 && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-                {isPosition && <>
-                  <dt className="text-gray-400">Concept ID</dt>
-                  <dd className="break-all font-mono text-xs">{change.object_id}</dd>
-                </>}
                 <dt className="text-gray-400">Before</dt>
-                <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.before) : coordinates(change.before)}</dd>
+                <dd className="break-words whitespace-pre-wrap tabular-nums">{isRename ? graphValue(change.before) : coordinates(change.before)}</dd>
                 <dt className="text-gray-400">After</dt>
-                <dd className="break-words whitespace-pre-wrap font-mono tabular-nums">{isRename ? displayLabelValue(change.after) : coordinates(change.after)}</dd>
+                <dd className="break-words whitespace-pre-wrap tabular-nums">{isRename ? graphValue(change.after) : coordinates(change.after)}</dd>
                 {!isRename && <>
                   <dt className="text-gray-400">Net movement</dt>
-                  <dd className="break-words font-mono tabular-nums">{displacement(change.displacement)}</dd>
+                  <dd className="break-words tabular-nums">{displacement(change.displacement)}</dd>
                 </>}
               </dl>
-            </div>
+            </section>
           ))}
-          {entry.targets.map((target) => {
-            const available = entry.target_availability?.some((item) => item.object_kind === target.object_kind
-              && item.object_id === target.object_id && item.available === true);
-            const visible = (target.object_kind === 'arrow' ? navigationTargets?.arrowIds : navigationTargets?.conceptIds)?.has(target.object_id);
-            return available && visible && onGoToObject ? (
-              <button key={`${target.object_kind}:${target.object_id}`} type="button"
-                aria-label={`Go to object: ${target.label}`} onClick={() => onGoToObject(target)}
-                className="block rounded border border-gray-500 px-3 py-2 text-left text-xs hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">
-                Go to object <span className="text-gray-400">· {target.label}</span>
-              </button>
-            ) : null;
-          })}
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-            <dt className="text-gray-400">First edit</dt>
-            <dd><time dateTime={entry.first_content_at}>{new Date(entry.first_content_at).toLocaleString()}</time></dd>
-            <dt className="text-gray-400">Latest edit</dt>
-            <dd><time dateTime={entry.latest_content_at}>{new Date(entry.latest_content_at).toLocaleString()}</time></dd>
-          </dl>
         </div>
       )}
     </li>
@@ -290,7 +244,7 @@ function assertFilterChoices(choices, kbId) {
 }
 
 /** Filters and choices belong to one drawer owner; the keyed reader owns only its query. */
-export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, navigationTargets, onGoToObject, onPresented, onAccessError }) {
+export function ChangesPanel({ active, kbId, accountId, kbSlug, token, cache, scrollRef, readerRef, noticesRef, navigationTargets, onGoToObject, onPresented, onAccessError }) {
   const owner = JSON.stringify([kbId, accountId, kbSlug, token]);
   const [filters, setFilters] = useState(() => cache.filters ?? EMPTY_FILTERS);
   const queryKey = JSON.stringify([filters.contributorId, filters.category]);
@@ -299,10 +253,13 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
   const [choicesAttempt, setChoicesAttempt] = useState(0);
   const [accessError, setAccessError] = useState(null);
   const choicesControllerRef = useRef(null);
+  // The exiting panel stays painted, but stops consuming private responses immediately.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const isCurrentScope = useCallback(() => {
     const account = getStoredUserSession();
     const entry = getCurrentEntry(kbSlug);
-    return account?.userId === accountId && account.token === token
+    return activeRef.current && account?.userId === accountId && account.token === token
       && entry?.kbId === kbId && entry.accountId === accountId;
   }, [accountId, kbId, kbSlug, token]);
   const isCurrentQuery = useCallback(() => isCurrentScope() && cache.query?.key === queryKey, [cache, isCurrentScope, queryKey]);
@@ -390,12 +347,12 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
   );
   return (
     <>
-      <fieldset aria-label="Filter changes" aria-busy={currentChoices?.loading ?? false} data-filters-active={activeFilters} className="space-y-3 border-b border-gray-700 p-4 text-sm text-gray-200">
-        <label className="block space-y-1">
+      <fieldset aria-label="Filter changes" aria-busy={currentChoices?.loading ?? false} data-filters-active={activeFilters} className="grid grid-cols-2 gap-2 border-b border-gray-700 px-4 py-3 text-xs text-gray-200">
+        <label className="min-w-0 space-y-1">
           <span>Contributor</span>
           <select aria-label="Contributor" value={filters.contributorId} onChange={(event) => changeFilters({ ...filters, contributorId: event.target.value })}
-            className="w-full min-w-0 rounded border border-gray-500 bg-gray-800 p-2 focus-visible:outline-2 focus-visible:outline-white">
-            <option value="">All contributors</option>
+            className="h-8 w-full min-w-0 rounded border border-gray-500 bg-slate-800 px-1 focus-visible:outline-2 focus-visible:outline-white">
+            <option value="">Everyone</option>
             {filters.contributorId && !contributors.some((actor) => actor.user_id === filters.contributorId)
               && <option value={filters.contributorId}>{selectedContributor?.name ?? filters.contributorId}</option>}
             {contributors.map((actor) => <option key={actor.user_id} value={actor.user_id}>
@@ -403,26 +360,26 @@ export function ChangesPanel({ kbId, accountId, kbSlug, token, cache, scrollRef,
             </option>)}
           </select>
         </label>
-        <label className="block space-y-1">
+        <label className="min-w-0 space-y-1">
           <span>Change type</span>
           <select aria-label="Change type" value={filters.category} onChange={(event) => changeFilters({ ...filters, category: event.target.value })}
-            className="w-full min-w-0 rounded border border-gray-500 bg-gray-800 p-2 focus-visible:outline-2 focus-visible:outline-white">
-            <option value="">All change types</option>
+            className="h-8 w-full min-w-0 rounded border border-gray-500 bg-slate-800 px-1 focus-visible:outline-2 focus-visible:outline-white">
+            <option value="">All types</option>
             {filters.category && !categories.includes(filters.category) && <option value={filters.category}>{categoryName(filters.category)}</option>}
             {categories.map((category) => <option key={category} value={category}>{categoryName(category)}</option>)}
           </select>
         </label>
-        {activeFilters && <button type="button" onClick={() => changeFilters(EMPTY_FILTERS)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Clear filters</button>}
+        {activeFilters && <button type="button" onClick={() => changeFilters(EMPTY_FILTERS)} className="col-span-2 justify-self-start rounded px-1 py-1 underline underline-offset-2 hover:text-white focus-visible:outline-2 focus-visible:outline-white">Clear filters</button>}
       </fieldset>
       <ChangesFeed key={queryKey} kbId={kbId} accountId={accountId} kbSlug={kbSlug} token={token}
         cache={cache.query} filters={filters} choicesError={currentChoices?.message} isCurrentScope={isCurrentQuery} onAccessError={failAccess} onRefreshChoices={refreshChoices}
-        scrollRef={scrollRef} readerRef={readerRef} navigationTargets={navigationTargets} onGoToObject={onGoToObject} onPresented={onPresented} />
+        scrollRef={scrollRef} readerRef={readerRef} noticesRef={noticesRef} navigationTargets={navigationTargets} onGoToObject={onGoToObject} onPresented={onPresented} />
     </>
   );
 }
 
 /** Each mounted reader belongs to an authoritative entry and one account. */
-function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesError, isCurrentScope, onAccessError, onRefreshChoices, scrollRef, readerRef, navigationTargets, onGoToObject, onPresented }) {
+function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesError, isCurrentScope, onAccessError, onRefreshChoices, scrollRef, readerRef, noticesRef, navigationTargets, onGoToObject, onPresented }) {
   const { schema } = useSchemaDiscovery();
   const fieldNames = useMemo(() => schemaFieldNames(schema), [schema]);
   const identity = JSON.stringify([kbId, accountId, filters.contributorId, filters.category]);
@@ -647,7 +604,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
   );
   return (
     <>
-      {(pending || current.refreshError || choicesError || navigationError) && <div className="sticky top-0 z-10 bg-gray-800 p-2">
+      {(pending || current.refreshError || choicesError || navigationError) && createPortal(<div className="bg-slate-800 p-2">
         {pending && <button type="button" onClick={returnLatest} className="w-full rounded border border-gray-400 bg-gray-700 px-3 py-2 text-sm font-medium hover:bg-gray-600 focus-visible:outline-2 focus-visible:outline-white">New changes</button>}
       {choicesAlert}
       {current.refreshError && (
@@ -658,10 +615,10 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
         </div>
       )}
       {navigationError && <p role="alert" className="p-4 text-sm text-gray-200">{navigationError}</p>}
-      </div>}
+      </div>, noticesRef.current)}
       {current.items.length > 0 ? (
         <ol ref={listRef} aria-label="Retained changes" data-reading-mode={readingMode} data-filters-active={Boolean(filters.contributorId || filters.category)}>{current.items.map((entry) => <GraphEntry key={entry.group_id}
-          entry={entry} names={fieldNames} expanded={expanded.has(entry.group_id)} onToggle={toggleExpanded}
+          entry={entry} names={fieldNames} schema={schema} expanded={expanded.has(entry.group_id)} onToggle={toggleExpanded}
           navigationTargets={navigationTargets} onGoToObject={goToObject} />)}</ol>
       ) : current.nextCursor === null && !current.refreshError ? <p className="p-4 text-sm text-gray-300">{filters.contributorId || filters.category ? 'No changes match these filters.' : 'No changes in the last 90 days.'}</p> : null}
       {current.pageError && (

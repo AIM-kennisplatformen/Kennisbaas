@@ -17,7 +17,6 @@ CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
 FROM development AS build
 
 # Vite substitutes public configuration at build time, not container startup.
-ARG VITE_APP_MODE=demo
 ARG VITE_BACKEND_URL
 ARG VITE_HOCUSPOCUS_URL
 ARG VITE_HOCUSPOCUS_STATUS_URL

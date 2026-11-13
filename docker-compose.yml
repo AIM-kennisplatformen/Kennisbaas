@@ -170,7 +170,6 @@ services:
       # Public browser configuration is compiled into the bundle. Rebuild the
       # image when these values change; runtime environment cannot rewrite it.
       args:
-        VITE_APP_MODE: ${VITE_APP_MODE:-demo}
         VITE_HOCUSPOCUS_URL: ${VITE_HOCUSPOCUS_URL:-wss://collab.kennisbaas.demopreview.nl}
         VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
         VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
