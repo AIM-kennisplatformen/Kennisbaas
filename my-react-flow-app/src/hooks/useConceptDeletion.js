@@ -22,7 +22,8 @@ function focusNeighbour(nodeElement) {
  *
  * - `onBeforeDelete` and `onNodesDelete` are React Flow's props, with `deleteKeyCode={DELETE_KEY_CODE}`: Backspace or
  *   Delete on the selected concepts (several at once are one step).
- * - `onContextDeleteNode` serves the "Delete concept" item of the context menu.
+ * - `onContextDeleteNodes` serves the delete item of the context menu: the clicked concept, or the whole
+ *   selection when the clicked concept is part of it (one step).
  * - A window listener deletes a single concept on Backspace or Delete when
  *   nothing is selected, as React Flow's own key only takes the selection (#18
  *   AC-2): the concept that has keyboard focus (reached with Tab), else the open
@@ -52,7 +53,7 @@ function focusNeighbour(nodeElement) {
  * @returns {{
  *   onBeforeDelete: (change: { nodes?: Array<{ id: string }> }) => Promise<boolean>,
  *   onNodesDelete: (deleted: Array<{ id: string }>) => void,
- *   onContextDeleteNode: (nodeId: string) => void,
+ *   onContextDeleteNodes: (nodeIds: string[]) => void,
  * }}
  */
 export function useConceptDeletion({
@@ -85,11 +86,11 @@ export function useConceptDeletion({
     deleteEntities(deletedIds);
   }, [selectedNode, clearCcn, cancelPendingSelection, deleteEntities]);
 
-  const onContextDeleteNode = useCallback((nodeId) => {
+  const onContextDeleteNodes = useCallback((nodeIds) => {
     closeContextMenu();
     cancelPendingSelection();
     // The command clears the CCN if it is being deleted, and cascades to the arrows.
-    dispatch(CMD_NODE_DELETE, { nodeId });
+    dispatch(CMD_NODE_DELETE, { nodeIds });
   }, [dispatch, closeContextMenu, cancelPendingSelection]);
 
   useEffect(() => {
@@ -121,5 +122,5 @@ export function useConceptDeletion({
     return () => window.removeEventListener('keydown', onDeleteKey, true);
   }, [getNodes, getEdges, selectedNodeRef, cancelPendingSelection, dispatch, canUserMutate]);
 
-  return { onBeforeDelete, onNodesDelete, onContextDeleteNode };
+  return { onBeforeDelete, onNodesDelete, onContextDeleteNodes };
 }

@@ -88,6 +88,8 @@ Decisions, integrity rules and known limits are in [ADR-0007](../docs/adr/0007-c
 
 **Delete.** Deleting concepts asks no confirmation (`useConceptDeletion`, shared by `App` and the test renderer): it is one undo step and brings the wiki text back. Backspace and Delete act alike: they delete the selected concepts, else the concept that has keyboard focus (a Tab-focused `.react-flow__node`, found by its `data-id`), else the open concept; never more than one of these. A deleted focused concept passes focus to its neighbouring concept (not while editing is blocked), so the next press cannot fall through to the open concept. Key auto-repeat is ignored, and Backspace inside dialogs, popovers and the wiki toolbar (`isOwnKeySurface`), and on a dropdown or button, deletes nothing.
 
+**Clipboard.** Paste and duplicate write through `insertGraphFragment` (`useGraphYjsBinding`), one `create` command for every pasted concept and arrow, so each is one undo step; cut deletes through `deleteEntities` and is an ordinary `delete` step. `insertGraphFragmentTransaction` builds nested records against the schema before it writes and refuses an id that is already taken. The clipboard (`src/clipboard/`) reads the document only as flat snapshots (`readGraphRecord`). The context menu's delete acts on the whole selection when the clicked concept is part of it (`onContextDeleteNodes`).
+
 **Wiki history.** `plugins/WikiYjsHistoryPlugin.jsx` owns a per-editor manager from `yjs/wikiHistory.js` (`createUndoManager` from `@lexical/yjs`, capped at 100 steps; dropped and cleared steps release their Yjs retention). It tracks only the user's own binding transactions: remote updates (provider origin) and the `typedb:hydrate`, `wiki:register` and `wiki:bulk-seed` origins never enter it, and closing the wiki discards the history. It handles Mod+Z, Mod+Shift+Z and Mod+Y and stops those key events so they never reach graph shortcuts. Updates tagged `history-merge` (a `[[link]]` replacing a typed `[[`) join the previous step.
 
 ### Core Data Flow
@@ -109,6 +111,7 @@ Decisions, integrity rules and known limits are in [ADR-0007](../docs/adr/0007-c
 - **Wiki Links:** `MarkdownEditor.jsx` (Lexical) parses `[[WikiLinks]]` which trigger graph selection in App.jsx.
 - **Wiki undo/redo:** see "Undo and redo" above.
 - **Distance Highlighting:** BFS algorithm (`graphTraversal.js`) calculates degrees of separation for visual styling.
+- **Help and releases:** `src/help/` holds the in-app manual (`manual.js`), release notes (`releases.js`, the only version source), displayed shortcuts (`shortcuts.js`) and drawings (`figures.jsx`). A change to behaviour, controls, shortcuts or how the canvas looks updates them in the same commit; see AGENTS.md, "Help, releases and tooltips". Tooltips go through `components/Hint.jsx`.
 
 ### Layout Algorithms
 
@@ -131,6 +134,7 @@ src/
 │   ├── MarkdownEditor.jsx        # Lexical editor with WikiLink support
 │   ├── SharedDrawer.jsx          # One Todo/Changes panel controller
 │   ├── ChangesPanel.jsx          # Account/KB-scoped retained movement and rename reader
+│   ├── Hint.jsx                  # The app's tooltip: label, consequence, key chips
 │   └── ui/                       # shadcn/ui components (Radix-based)
 ├── hooks/
 │   ├── useFlowAnimation.js       # Animation loop & layout transitions
@@ -140,6 +144,7 @@ src/
 │   ├── graphTraversal.js         # BFS for node distance calculation
 │   ├── entitySchema.js           # Entity type definitions
 │   └── nodeValidation.js         # Required field validation
+├── help/                         # In-app manual, release notes, shortcuts, figures (see AGENTS.md)
 ├── nodes/
 │   └── WikiLinkNode.js           # Lexical custom node
 ├── plugins/

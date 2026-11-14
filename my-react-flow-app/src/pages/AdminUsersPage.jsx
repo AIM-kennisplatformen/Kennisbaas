@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '../components/ui/button';
+import { Hint } from '../components/Hint';
 import { Input } from '../components/ui/input';
 import { Checkbox } from '../components/ui/checkbox';
 import {
@@ -296,24 +297,28 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-testid={`admin-toggle-admin-${user.email}`}
-                          aria-label={`${user.is_admin ? 'Revoke admin' : 'Make admin'}: ${user.email}`}
-                          onClick={() => handleToggleAdmin(user)}
-                        >
-                          {user.is_admin ? 'Revoke admin' : 'Make admin'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-testid={`admin-resend-invite-${user.email}`}
-                          aria-label={`Resend invite: ${user.email}`}
-                          onClick={() => handleResendInvite(user)}
-                        >
-                          Resend invite
-                        </Button>
+                        <Hint label={user.is_admin ? 'Removes administrator rights at once' : 'Full access to all users, teams and knowledge bases'} describes>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-testid={`admin-toggle-admin-${user.email}`}
+                            aria-label={`${user.is_admin ? 'Revoke admin' : 'Make admin'}: ${user.email}`}
+                            onClick={() => handleToggleAdmin(user)}
+                          >
+                            {user.is_admin ? 'Revoke admin' : 'Make admin'}
+                          </Button>
+                        </Hint>
+                        <Hint label="Emails a new activation link; following it sets a new password" describes>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            data-testid={`admin-resend-invite-${user.email}`}
+                            aria-label={`Resend invite: ${user.email}`}
+                            onClick={() => handleResendInvite(user)}
+                          >
+                            Resend invite
+                          </Button>
+                        </Hint>
                         <Button
                           size="sm"
                           variant="destructive"

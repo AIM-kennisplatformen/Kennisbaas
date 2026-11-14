@@ -130,8 +130,13 @@ describe('command registry', () => {
     const commands = ['node', 'edge', 'navigation', 'view']
       .flatMap((category) => commandRegistry.getByCategory(category));
     expect(commands.map((command) => command.id).sort()).toEqual([
+      'node.copy',
+      'node.cut',
       'node.delete',
+      'node.duplicate',
+      'node.paste',
       'node.startRename',
+      'navigation.selectAll',
       'edge.delete',
       'edge.flipDirection',
       'edge.startEditLabel',

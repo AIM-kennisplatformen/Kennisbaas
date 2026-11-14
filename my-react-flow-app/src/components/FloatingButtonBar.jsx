@@ -2,6 +2,8 @@ import { Button } from './ui/button';
 import { UndoToolbar } from './UndoToolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { LAYOUT_BUSY_MESSAGE, LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
+import { HelpButton } from '../help/HelpButton';
+import { Hint } from './Hint';
 import {
   CMD_VIEW_FIT_MAP,
   CMD_NAV_DESELECT_ALL,
@@ -101,15 +103,17 @@ export function FloatingButtonBar({
       >
         {history && <UndoToolbar history={history} feedback={historyFeedback} dispatch={dispatch} />}
         {/* Fit Map Button */}
-        <Button
-          onClick={handleFitMap}
-          variant="outline"
-          className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
-          disabled={isAnimating}
-        >
-          <Maximize className="w-4 h-4" />
-          <span>Fit Map</span>
-        </Button>
+        <Hint label="Show the whole map" detail="Also closes the open concept and clears the selection" describes>
+          <Button
+            onClick={handleFitMap}
+            variant="outline"
+            className="bg-white/95 backdrop-blur-sm shadow-lg hover:bg-white border-gray-200"
+            disabled={isAnimating}
+          >
+            <Maximize className="w-4 h-4" />
+            <span>Fit Map</span>
+          </Button>
+        </Hint>
         <Tooltip>
           {/* A button that is `aria-disabled` keeps focus and takes no pointer events: the wrapper carries the tooltip. */}
           <TooltipTrigger asChild>
@@ -129,6 +133,8 @@ export function FloatingButtonBar({
           </TooltipTrigger>
           {!editable && <TooltipContent side="top" sideOffset={8}>{LAYOUT_UNAVAILABLE_TOOLTIP}</TooltipContent>}
         </Tooltip>
+        {/* Help and manual, in the outer corner; it owns the `?` key and its dialog. */}
+        <HelpButton />
       </div>
     </>
   );

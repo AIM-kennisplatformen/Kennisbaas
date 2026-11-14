@@ -26,6 +26,8 @@ export function useCommandDispatch({
   tsmOpen,
   detailPanelWidth,
   schema,
+  canMutate = false,
+  clipboard = null,
 
   // Y.js operations
   deleteEntity,
@@ -72,6 +74,8 @@ export function useCommandDispatch({
     tsmOpen,
     detailPanelWidth,
     schema,
+    canMutate,
+    clipboard,
     deleteEntity,
     deleteEntities,
     deleteEdgeFn,
@@ -125,6 +129,10 @@ export function useCommandDispatch({
 
       // Schema
       schema: s.schema,
+
+      // Mutation permission and graph clipboard
+      canMutate: s.canMutate,
+      clipboard: s.clipboard,
 
       // Y.js operations (delegates)
       yjs: {

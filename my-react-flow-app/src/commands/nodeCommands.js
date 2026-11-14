@@ -8,6 +8,8 @@
  * @module commands/nodeCommands
  */
 
+import { resolveTargetNodeIds } from './targeting';
+
 /** @typedef {import('./types').Command} Command */
 
 export const CMD_NODE_DELETE = 'node.delete';
@@ -16,10 +18,10 @@ export const CMD_NODE_START_RENAME = 'node.startRename';
 /**
  * Delete one or more nodes with cascade-deleted edges.
  *
- * Targeting:
- * - If args.nodeId is provided (from context menu), deletes that single node.
- * - Otherwise, deletes the current multi-selection set.
- * - If neither exists but a CCN is set, deletes the CCN.
+ * Targeting (see `resolveTargetNodeIds`):
+ * - args.nodeIds / args.nodeId from the context menu,
+ * - otherwise the current multi-selection set,
+ * - otherwise the CCN.
  *
  * Wraps: deleteEntities() from useGraphYjsBinding, which handles cascade
  * deletion of connected edges inside a single Y.js transaction.
@@ -38,20 +40,12 @@ export const deleteNodeCommand = {
   category: 'node',
   skipWhenEditing: true,
 
-  canExecute: (ctx, args) => {
-    if (args?.nodeId) return true;
-    return ctx.selectedNodeIds.length > 0 || ctx.selectedNode !== null;
-  },
+  canExecute: (ctx, args) => resolveTargetNodeIds(ctx, args).length > 0,
 
   execute: (ctx, args) => {
-    // Determine target: explicit nodeId (context menu) or selection/CCN
-    const nodeIds = args?.nodeId
-      ? [String(args.nodeId)]
-      : ctx.selectedNodeIds.length > 0
-        ? [...ctx.selectedNodeIds]
-        : ctx.selectedNode
-          ? [ctx.selectedNode.id]
-          : [];
+    // Explicit ids (context menu: selection or the clicked node), else the
+    // selection, else the CCN.
+    const nodeIds = resolveTargetNodeIds(ctx, args);
 
     if (nodeIds.length === 0) return;
 

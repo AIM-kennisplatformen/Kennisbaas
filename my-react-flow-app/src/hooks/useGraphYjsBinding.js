@@ -6,7 +6,7 @@ import {
   edgesDataAtom,
   relationshipsAtom,
 } from '../store/knowledgeGraphAtoms';
-import { createEntityAndEdgeTransaction } from '../yjs/graphTransactions';
+import { createEntityAndEdgeTransaction, insertGraphFragmentTransaction } from '../yjs/graphTransactions';
 import { createEdgeRecordIndex } from '../utils/edgeRecordIndex';
 import {
   cancelGraphLabelInput, commitGraphLabelInput, isGraphLabelInputCurrent, runGraphCommand, startGraphLabelInput,
@@ -37,7 +37,7 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
     if (!ydoc) return false;
     if (options?.entityIds || options?.edgeIds) {
       if (!canAddGraphRecords(ydoc, options.entityIds, options.edgeIds)) {
-        setCapacityError(GRAPH_CAPACITY_MESSAGE);
+        setCapacityError(options.capacityMessage ?? GRAPH_CAPACITY_MESSAGE);
         return false;
       }
       setCapacityError(null);
@@ -216,11 +216,29 @@ export function useGraphYjsBinding(ydoc, userMutationGuard = null, schema = null
   const deleteEntity = useCallback((id) => deleteEntities([id]), [deleteEntities]);
   const deleteEdge = useCallback((id) => mutate(() => edgesMap.delete(String(id)), undefined, { kind: 'delete', targets: [String(id)] }), [edgesMap, mutate]);
 
+  /**
+   * Write a planned paste (concepts, relations, wikis) as one transaction and one undo step.
+   * The plan must come from `planGraphPaste`, which validated every input.
+   *
+   * @param {{entities: object[], edges: object[], wikis: object[]}} plan
+   * @param {{capacityMessage?: string}} [options] message shown when the paste does not fit
+   * @returns {boolean} whether the fragment was written; false when the guard
+   *   or the transaction refused it, and then nothing was written
+   */
+  const insertGraphFragment = useCallback((plan, { capacityMessage } = {}) => {
+    const entityIds = plan.entities.map((entity) => String(entity.concept_uuid));
+    const edgeIds = plan.edges.map((edge) => String(edge.arrow_uuid));
+    return mutate(() => {
+      if (!schema) return false;
+      return insertGraphFragmentTransaction(ydoc, plan, { schema });
+    }, { entityIds, edgeIds, capacityMessage }, { kind: 'create', targets: [...entityIds, ...edgeIds] });
+  }, [ydoc, mutate, schema]);
+
   return {
     capacityError, initializeYjs,
     startLabelInput, commitLabelInput, cancelLabelInput,
     updateEntityField, updateEntityType, getEntityTypedScope,
-    updateEntityPosition, syncAllPositions, createEntity, deleteEntity, deleteEntities,
+    updateEntityPosition, syncAllPositions, createEntity, deleteEntity, deleteEntities, insertGraphFragment,
     createEdge, createEntityAndEdge, deleteEdge, updateEdgeField, updateEdgeType, getEdgeTypedScope,
     ydoc, entitiesMap, edgesMap,
   };

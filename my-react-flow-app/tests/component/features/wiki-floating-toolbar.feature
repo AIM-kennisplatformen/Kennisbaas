@@ -23,9 +23,9 @@ Feature: Floating wiki formatting toolbar
     And I activate the exact "Code block" toolbar action twice
     Then exact text "phase two code block toolbar text" is in a paragraph and not a code block
 
-  Scenario: Blockquote toolbar button wraps the selection in a blockquote
+  Scenario: Quote toolbar button wraps the selection in a blockquote
     When I type and select "phase two distinctive quote text"
-    And I activate the exact "Blockquote" toolbar action
+    And I activate the exact "Quote" toolbar action
     Then exact text "phase two distinctive quote text" is in a blockquote
 
   Scenario: Collapsing the selection hides the floating toolbar

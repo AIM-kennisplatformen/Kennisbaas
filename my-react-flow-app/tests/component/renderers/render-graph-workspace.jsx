@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Provider as JotaiProvider, createStore } from 'jotai';
+import { createPortal } from 'react-dom';
+import { Provider as JotaiProvider, createStore, useAtomValue } from 'jotai';
 import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import * as Y from 'yjs';
 import { HocuspocusProvider } from '@hocuspocus/provider';
@@ -38,6 +39,11 @@ import { useFlowAnimation } from '@/hooks/useFlowAnimation';
 import { useFcoseLayout } from '@/hooks/useFcoseLayout';
 import { useYjs } from '@/contexts/YjsContext';
 import schema from '../../fixtures/musicSchema.json';
+import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
+import { graphNoticeAtom } from '@/store/graphNoticeAtom';
+import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
+import { contextMenuTargetIds } from '@/commands/targeting';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -67,6 +73,52 @@ function createAwareness(states = new Map()) {
 const NOOP = () => {};
 // The renderer shows every concept, as a knowledgebase without a subset does.
 const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
+
+/**
+ * Opt-in production clipboard wiring for clipboard scenarios. Mounted inside
+ * the React Flow and Jotai providers so it runs the same hook as App
+ * (`useCanvasClipboard`) over the renderer's graph binding. Only how this
+ * renderer stores selection and focus is supplied here.
+ */
+function ClipboardBridge({
+  ydoc, kbSlug, canMutate, nodes, insertGraphFragment, deleteEntities, capacityError, getSelectedIds, selectExactly,
+  getFocusedConceptId, cancelPendingFocus, onFocusedConceptRemoved, requestDelete, onReady,
+}) {
+  const { screenToFlowPosition } = useReactFlow();
+  const canvas = useCanvasClipboard({
+    ydoc,
+    schema,
+    graphSubset: NO_SUBSET,
+    kbSlug,
+    canMutate,
+    nodes,
+    getSelectedIds,
+    selectExactly,
+    getFocusedConceptId,
+    cancelPendingFocus,
+    onFocusedConceptRemoved,
+    insertGraphFragment,
+    deleteEntities,
+    requestDelete,
+  });
+  useEffect(() => {
+    onReady({ canvas, screenToFlowPosition });
+  }, [canvas, onReady, screenToFlowPosition]);
+  const graphNotice = useAtomValue(graphNoticeAtom);
+  return createPortal(
+    <>
+      <p data-testid="graph-notice">{selectGraphMessage({ capacityError, graphNotice }) ?? ''}</p>
+      <p data-testid="graph-announcer" aria-live="polite" className="sr-only">{canvas.announcement}</p>
+    </>,
+    document.body,
+  );
+}
+
+/** Opt-in App keyboard: the window-level Escape listener App mounts. Deleting is `useConceptDeletion`, always mounted. */
+function AppKeyboardBridge({ onEscapeInWiki, onEscapeOnCanvas }) {
+  useCanvasEscapeKey({ onEscapeInWiki, onEscapeOnCanvas });
+  return null;
+}
 
 // App registers its commands at module load; the toolbar and shortcuts dispatch through the registry.
 registerBuiltinCommands();
@@ -159,6 +211,13 @@ function GraphWorkspaceBody({
   // (its width without the 24 px margin), and the collaborators in the awareness states.
   coveringPanelWidth = null,
   collaborators,
+  // Opt-in: mount the production clipboard and mirror the graph from Y.js, so
+  // records written by production transactions render.
+  clipboard = false,
+  kbSlug = 'music',
+  children = null,
+  // Opt-in: App's window-level Escape listener.
+  appKeyboard = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -200,7 +259,8 @@ function GraphWorkspaceBody({
       const id = String(entity.concept_uuid);
       entities.set(id, createEntityRecord(entity, schema));
     }
-    for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
+    // `selected` is view state (App keeps arrow selection outside the document), never part of the record.
+    for (const { selected: _selected, ...edge } of initialEdges) edges.set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
     const primaryId = String(initialEntities[0].concept_uuid);
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
@@ -284,6 +344,24 @@ function GraphWorkspaceBody({
     });
   }, []);
 
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+  const [clipboardBridge, setClipboardBridge] = useState(null);
+  // How this renderer stores selection and focus, for the shared clipboard wiring.
+  const clipboardHandlers = useMemo(() => ({
+    getSelectedIds: () => [...selectedIdsRef.current],
+    selectExactly: (ids) => setSelectedIds(new Set(ids)),
+    getFocusedConceptId: () => selectedIdRef.current,
+    cancelPendingFocus: () => {
+      clearTimeout(pendingNavigationRef.current);
+      pendingNavigationRef.current = null;
+    },
+    onFocusedConceptRemoved: () => setSelectedId(null),
+    onReady: setClipboardBridge,
+  }), []);
+
   const yjs = useMemo(() => {
     const publishEntity = (id) => {
       const nextEntity = readGraphRecord(ydoc.getMap('entities').get(id));
@@ -339,7 +417,7 @@ function GraphWorkspaceBody({
   // The Changes consumer must see replacement records through current flat
   // projections, just as the room-owned graph observer publishes them in App.
   useEffect(() => {
-    if (!realSharedDrawer && !undoToolbar) return undefined;
+    if (!realSharedDrawer && !undoToolbar && !clipboard) return undefined;
     const entities = ydoc.getMap('entities');
     const arrows = ydoc.getMap('edges');
     const publish = () => {
@@ -365,16 +443,20 @@ function GraphWorkspaceBody({
         if (kept.size === current.size) return current;
         return kept.size === 0 ? null : kept;
       });
+      // As App's projection does, the clipboard canvas renders only arrows between existing concepts.
+      const rendered = clipboard
+        ? nextEdges.filter((edge) => after.has(String(edge.source_concept_uuid)) && after.has(String(edge.target_concept_uuid)))
+        : nextEdges;
       // A selected arrow stays selected across a Yjs update, as App keeps arrow selection outside the document.
-      setEdgesState((current) => (undoToolbar
-        ? nextEdges.map((edge) => ({ ...edge, selected: current.some((known) => known.arrow_uuid === edge.arrow_uuid && known.selected) }))
-        : nextEdges));
+      setEdgesState((current) => (undoToolbar || clipboard
+        ? rendered.map((edge) => ({ ...edge, selected: current.some((known) => known.arrow_uuid === edge.arrow_uuid && known.selected) }))
+        : rendered));
     };
     publish();
     entities.observeDeep(publish);
     arrows.observeDeep(publish);
     return () => { entities.unobserveDeep(publish); arrows.unobserveDeep(publish); };
-  }, [realSharedDrawer, undoToolbar, store, ydoc]);
+  }, [realSharedDrawer, undoToolbar, clipboard, store, ydoc]);
 
   const addEdge = ({ targetId }) => {
     let result = null;
@@ -506,6 +588,7 @@ function GraphWorkspaceBody({
     storedPositionsRef.current = new Map(entitiesState.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
   });
 
+
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
     source: String(edge.source_concept_uuid),
@@ -546,7 +629,7 @@ function GraphWorkspaceBody({
     contextMenuOpenRef,
     clearCcn,
   });
-  const { onBeforeDelete, onNodesDelete, onContextDeleteNode } = useConceptDeletion({
+  const { onBeforeDelete, onNodesDelete, onContextDeleteNodes } = useConceptDeletion({
     deleteEntities,
     dispatch,
     getNodes,
@@ -605,7 +688,14 @@ function GraphWorkspaceBody({
               }}
               onNodeContextMenu={(event, node) => {
                 event.preventDefault();
-                setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
+                setMenuState({
+                  type: 'node',
+                  nodeId: node.id,
+                  targetIds: clipboard && clipboardBridge
+                    ? clipboardBridge.canvas.contextMenu.targetIdsFor(node.id)
+                    : contextMenuTargetIds(node.id, [...selectedIds]),
+                  position: { x: event.clientX, y: event.clientY },
+                });
               }}
               onBeforeDelete={onBeforeDelete}
               onNodesDelete={onNodesDelete}
@@ -620,7 +710,11 @@ function GraphWorkspaceBody({
               onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
               onPaneContextMenu={(event) => {
                 event.preventDefault();
-                setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
+                const position = { x: event.clientX, y: event.clientY };
+                const flowPosition = clipboard && clipboardBridge
+                  ? clipboardBridge.screenToFlowPosition(position)
+                  : { x: 0, y: 0 };
+                setMenuState({ type: 'canvas', position, flowPosition });
               }}
               onEdgeClick={(_event, selectedEdge) => {
                 setEdgesState((current) => current.map((edge) => ({
@@ -639,6 +733,25 @@ function GraphWorkspaceBody({
             >
               <Background />
             </ReactFlow>
+            {appKeyboard && (
+              <AppKeyboardBridge
+                onEscapeInWiki={() => setSelectedId(null)}
+                onEscapeOnCanvas={() => setSelectedIds(new Set())}
+              />
+            )}
+            {clipboard && (
+              <ClipboardBridge
+                ydoc={ydoc}
+                kbSlug={kbSlug}
+                canMutate={canUserMutate}
+                nodes={nodes}
+                insertGraphFragment={binding.insertGraphFragment}
+                deleteEntities={deleteEntities}
+                capacityError={binding.capacityError}
+                requestDelete={onContextDeleteNodes}
+                {...clipboardHandlers}
+              />
+            )}
             </NodeMeasurementProvider>
             {undoToolbar && (
               <UndoLayer
@@ -665,7 +778,10 @@ function GraphWorkspaceBody({
           <GraphContextMenu
             menuState={menuState}
             onClose={() => setMenuState(null)}
-            onDeleteNode={onContextDeleteNode}
+            onDeleteNode={(nodeId) => onContextDeleteNodes(menuState?.targetIds ?? [nodeId])}
+            {...(clipboard && clipboardBridge
+              ? clipboardBridge.canvas.contextMenu.props(menuState, () => setMenuState(null))
+              : {})}
             onDeleteEdge={deleteEdge}
             onEditTitle={(nodeId) => {
               window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
@@ -734,6 +850,7 @@ function GraphWorkspaceBody({
               />
             ) : null}
           </div>
+          {children}
         </div>
       </YjsProvider>
     </JotaiProvider>

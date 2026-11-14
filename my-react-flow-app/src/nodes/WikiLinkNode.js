@@ -1,6 +1,6 @@
 import { ElementNode, $applyNodeReplacement, TextNode, $createTextNode } from 'lexical';
 
-const FILTERED_LINK_TITLE = 'This concept is outside the active subset';
+const FILTERED_LINK_TITLE = "This concept is outside your team's domains";
 
 export class WikiLinkNode extends ElementNode {
   /** The target page name / title (display fallback, self-heals on rename) */
@@ -268,11 +268,15 @@ export class WikiLinkNode extends ElementNode {
   }
 
   static importJSON(serializedNode) {
-    const node = $createWikiLinkNode(
+    // Lexical appends the serialized children itself. Creating the node with
+    // $createWikiLinkNode would add a second text child and double the link text.
+    const node = $applyNodeReplacement(new WikiLinkNode(
       serializedNode.target,
-      serializedNode.displayText,
-      serializedNode.targetId ?? null
-    );
+      serializedNode.displayText ?? null,
+      null,
+      undefined,
+      serializedNode.targetId ?? null,
+    ));
     if (serializedNode.entityType) {
       node.setEntityType(serializedNode.entityType);
     }

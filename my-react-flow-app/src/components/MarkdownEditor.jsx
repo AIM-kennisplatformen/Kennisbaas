@@ -6,9 +6,6 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $convertFromMarkdownString, ORDERED_LIST, TRANSFORMERS, UNORDERED_LIST } from '@lexical/markdown';
-import { HeadingNode, QuoteNode } from '@lexical/rich-text';
-import { ListItemNode, ListNode } from '@lexical/list';
-import { CodeNode } from '@lexical/code';
 import { LinkNode, $isLinkNode } from '@lexical/link';
 import {
   $getNearestNodeFromDOMNode,
@@ -29,7 +26,8 @@ import {
   syncYjsStateToLexicalV2__EXPERIMENTAL,
 } from '@lexical/yjs';
 import { useYjs } from '../contexts/YjsContext';
-import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
+import { $isWikiLinkNode } from '../nodes/WikiLinkNode';
+import { EDITOR_NODES } from '../lexical/editorNodes';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
 import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
 import { FloatingToolbarPlugin } from '../plugins/FloatingToolbarPlugin';
@@ -42,16 +40,6 @@ import { mergeIntoPreviousStep } from '../yjs/undoHistory';
 import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
 import { UnmentionedRelations } from './UnmentionedRelations';
 import * as Y from 'yjs';
-
-const EDITOR_NODES = [
-  HeadingNode,
-  ListNode,
-  ListItemNode,
-  QuoteNode,
-  CodeNode,
-  LinkNode,
-  WikiLinkNode,
-];
 
 function useOptionalYjsContext() {
   try {

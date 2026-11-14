@@ -12,6 +12,7 @@ import { useDrawerItemReveal } from '../hooks/useDrawerItemReveal';
 import { getCurrentEntry } from '../utils/authSession';
 import { SHARED_DRAWER_GUTTER_PX, SHARED_DRAWER_MAX_WIDTH_PX } from '../utils/flowLayoutGeometry';
 import { ChangesPanel } from './ChangesPanel';
+import { Hint } from './Hint';
 
 /**
  * Individual todo item displaying an entity and its validation issues
@@ -53,8 +54,9 @@ function TodoItem({ entity, issues, onClick, schema }) {
   );
 }
 
-function DrawerHandle({ active, variant, label, children, onClick, panelId, buttonRef, unseen, indicatorId }) {
-  return (
+function DrawerHandle({ active, variant, label, hint = null, children, onClick, panelId, buttonRef, unseen, indicatorId }) {
+  const [tipOpen, setTipOpen] = useState(false);
+  const button = (
     <button
       ref={buttonRef}
       type="button"
@@ -80,6 +82,13 @@ function DrawerHandle({ active, variant, label, children, onClick, panelId, butt
         {active ? <ChevronLeft className="size-3" /> : <ChevronRight className="size-3" />}
       </span>
     </button>
+  );
+  if (!hint) return button;
+  return (
+    // Only while the panel is closed: open, the handle hides it.
+    <Hint label={hint} describes={!active} side="right" open={tipOpen && !active} onOpenChange={setTipOpen}>
+      {button}
+    </Hint>
   );
 }
 
@@ -190,7 +199,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject, on
         </aside>;
       })}
       <div className="absolute top-1/2 z-[3] flex -translate-y-1/2 flex-col gap-2">
-          <DrawerHandle active={activeTab === 'todo'} label={activeTab === 'todo' ? 'Hide todo list' : `${count} todos`} panelId={`${panelId}-todo`} buttonRef={todoHandle} onClick={() => toggle('todo')}>
+          <DrawerHandle active={activeTab === 'todo'} label={activeTab === 'todo' ? 'Hide todo list' : `${count} todos`} hint="Unfinished concepts and what they still need" panelId={`${panelId}-todo`} buttonRef={todoHandle} onClick={() => toggle('todo')}>
             {activeTab === 'todo' ? 'Hide' : `${count} to-do${count !== 1 ? 's' : ''}`}
           </DrawerHandle>
         <DrawerHandle active={activeTab === 'changes'} variant="changes" label="Changes" panelId={`${panelId}-changes`} buttonRef={changesHandle} onClick={() => toggle('changes')} unseen={unseen} indicatorId={unseenId}>

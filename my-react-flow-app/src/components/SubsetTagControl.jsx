@@ -2,6 +2,7 @@ import { Check, Plus, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 import { Button } from './ui/button';
+import { Hint } from './Hint';
 import {
   Command,
   CommandEmpty,
@@ -55,24 +56,36 @@ export function SubsetTagControl({
       <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400">
         {label}
       </span>
-      {selectedValues.map((selected) => (
-        <span
-          key={selected}
-          className="inline-flex items-center gap-1 rounded-full border border-stone-300/80 bg-white/60 px-2 py-0.5 text-xs font-medium text-stone-600"
-        >
-          {selected}
-          {!readOnly && (
-            <button
-              type="button"
-              aria-label={`Remove ${selected}`}
-              className="rounded-full text-stone-400 hover:text-rose-700"
-              onClick={() => toggleValue(selected)}
-            >
-              <X size={12} aria-hidden="true" />
-            </button>
-          )}
-        </span>
-      ))}
+      {selectedValues.map((selected) => {
+        const tag = (
+          <span
+            key={selected}
+            // Read-only tags can be reached with Tab, so keyboard users get the
+            // same explanation as people pointing at them.
+            tabIndex={readOnly ? 0 : undefined}
+            className="inline-flex items-center gap-1 rounded-full border border-stone-300/80 bg-white/60 px-2 py-0.5 text-xs font-medium text-stone-600 outline-none focus-visible:ring-2 focus-visible:ring-stone-400"
+          >
+            {selected}
+            {!readOnly && (
+              <Hint label={`Remove ${selected}`}>
+                <button
+                  type="button"
+                  aria-label={`Remove ${selected}`}
+                  className="rounded-full text-stone-400 hover:text-rose-700"
+                  onClick={() => toggleValue(selected)}
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </Hint>
+            )}
+          </span>
+        );
+        return readOnly ? (
+          <Hint key={selected} label={`Your team works in one ${label.toLowerCase()}. New concepts get it once they have a type.`} describes>
+            {tag}
+          </Hint>
+        ) : tag;
+      })}
       {selectedValues.length === 0 && (
         <span className="text-xs text-stone-500">
           Choose at least one {label.toLowerCase()} to finish this concept.

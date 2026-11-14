@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import '@xyflow/react/dist/style.css';
 import './index.css'
 import App from './App.jsx'
+import { TooltipProvider } from './components/ui/tooltip'
 
 // This store belongs to the application root; bindings use the mounted Provider.
 const jotaiStore = createStore();
@@ -34,7 +35,9 @@ async function fetchDataAndRender() {
     root.render(
       <StrictMode>
         <BrowserRouter>
-          <App store={jotaiStore} />
+          <TooltipProvider>
+            <App store={jotaiStore} />
+          </TooltipProvider>
         </BrowserRouter>
       </StrictMode>
     );
