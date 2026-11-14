@@ -59,8 +59,8 @@ Feature: Collaborative undo with two clients
     When "Alice" flushes the knowledgebase to the backend
     Then the Changes feed read by "Bob" holds one creation of the node "Luna Rivers" contributed only by "Alice"
     When "Bob" opens the Changes drawer
-    Then "Bob" sees the Changes entry starting with "Created Luna Rivers" contributed by "Alice"
-    And "Bob" sees the Changes entry starting with "Deleted Luna Rivers" contributed by "Alice"
+    Then "Bob" sees the creation of the node "Luna Rivers" by "Alice" in the Changes drawer
+    And "Bob" sees the deletion of the node "Luna Rivers" by "Alice" in the Changes drawer
 
   @smoke
   Scenario: Mod+Z on the canvas undoes a move in the real app

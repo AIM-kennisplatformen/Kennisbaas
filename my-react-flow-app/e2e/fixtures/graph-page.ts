@@ -1021,22 +1021,24 @@ export class GraphPage {
   }
 
   /**
-   * Drag from a source handle on one node to a target handle on another node.
+   * Press at the centre of source handle `fromHandleId` of `fromNode`, drag, and release at the centre of target
+   * handle `toHandleId` of `toNode`. A card paints each target handle over the source handle of the same side, so
+   * the press grabs the target handle there (see CustomNode.jsx); the arrow's direction follows from that.
    *
    * Uses a combination of hover (to trigger group-hover CSS) and
    * low-level mouse API to simulate the drag sequence React Flow expects.
    */
   async dragHandleToHandle(
-    sourceNode: Locator,
-    sourceHandleId: string,
-    targetNode: Locator,
-    targetHandleId: string
+    fromNode: Locator,
+    fromHandleId: string,
+    toNode: Locator,
+    toHandleId: string
   ): Promise<void> {
     // Step 1: Hover source node to make handles visible (group-hover CSS)
-    await this.hoverNode(sourceNode);
+    await this.hoverNode(fromNode);
 
     // Step 2: Get source handle center via evaluate (reliable for tiny elements)
-    const srcHandle = this.getSourceHandle(sourceNode, sourceHandleId);
+    const srcHandle = this.getSourceHandle(fromNode, fromHandleId);
     await srcHandle.waitFor({ state: 'attached' });
     const srcCenter = await this.getHandleCenter(srcHandle);
 
@@ -1047,7 +1049,7 @@ export class GraphPage {
     ;
 
     // Step 4: Drag towards target node center (intermediate movement)
-    const tgtNodeBox = await targetNode.boundingBox();
+    const tgtNodeBox = await toNode.boundingBox();
     if (!tgtNodeBox) throw new Error('Target node has no bounding box');
     const tgtNodeCenterX = tgtNodeBox.x + tgtNodeBox.width / 2;
     const tgtNodeCenterY = tgtNodeBox.y + tgtNodeBox.height / 2;
@@ -1055,7 +1057,7 @@ export class GraphPage {
     ;
 
     // Step 5: Get target handle center and move precisely to it
-    const tgtHandle = this.getTargetHandle(targetNode, targetHandleId);
+    const tgtHandle = this.getTargetHandle(toNode, toHandleId);
     const tgtCenter = await this.getHandleCenter(tgtHandle);
     await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 5 });
     ;

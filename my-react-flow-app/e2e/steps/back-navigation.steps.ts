@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { randomUUID } from 'crypto';
-import { Given, When, Then } from '../fixtures/test';
+import { Given, When, Then, test } from '../fixtures/test';
 import type { GraphPage } from '../fixtures/graph-page';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-helpers';
@@ -15,6 +15,12 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
  */
 
 const POLL = { timeout: 15_000 } as const;
+/**
+ * Each knowledgebase the switcher step creates, with its team, took 12–15 s under the four-worker run. The
+ * Background's own knowledgebase and the assertions already use the 60 s default test timeout, so the step
+ * adds this much per knowledgebase it creates. A further team of a knowledgebase it already has costs little.
+ */
+const CREATED_KNOWLEDGEBASE_ALLOWANCE_MS = 20_000;
 
 const renamedNodes = new WeakMap<object, { id: string; label: string }>();
 const switcherEntries = new WeakMap<object, WorkspaceEntry[]>();
@@ -62,12 +68,19 @@ async function rightClickCurrentCcn(graphPage: GraphPage): Promise<string> {
 }
 
 Given('I have multiple knowledgebases with distinct team choices', async ({ graphPage, page, workspaceFactory, scenarioKey }) => {
-  const first = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-music', 'Music editors');
-  const second = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-music', 'Music reviewers');
-  const third = await workspaceFactory.enterAsUser('Grouped switcher user', 'switcher-other-music', 'Other music editors');
-  switcherEntries.set(scenarioKey, [first, second, third]);
-  await workspaceFactory.installEntry(page, first);
-  graphPage.setWorkspace(first);
+  const choices = [
+    ['switcher-music', 'Music editors'],
+    ['switcher-music', 'Music reviewers'],
+    ['switcher-other-music', 'Other music editors'],
+  ] as const;
+  test.setTimeout(test.info().timeout + CREATED_KNOWLEDGEBASE_ALLOWANCE_MS * new Set(choices.map(([kbKey]) => kbKey)).size);
+  const entries: WorkspaceEntry[] = [];
+  for (const [kbKey, teamName] of choices) {
+    entries.push(await workspaceFactory.enterAsUser('Grouped switcher user', kbKey, teamName));
+  }
+  switcherEntries.set(scenarioKey, entries);
+  await workspaceFactory.installEntry(page, entries[0]);
+  graphPage.setWorkspace(entries[0]);
   await graphPage.goto();
   await graphPage.waitForGraphLoaded();
 });

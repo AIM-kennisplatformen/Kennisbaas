@@ -32,6 +32,7 @@ import { useGraphUndo } from '@/hooks/useGraphUndo';
 import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
 import { createGraphProjection } from '@/utils/graphProjection';
+import { isPlainNodeClick } from '@/utils/conceptClick';
 import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
 import { useFcoseLayout } from '@/hooks/useFcoseLayout';
@@ -585,6 +586,8 @@ function GraphWorkspaceBody({
                   });
                   return;
                 }
+                // The second click of a double-click, a modifier or a control of the card opens nothing, as in App.
+                if (!isPlainNodeClick(event)) return;
                 // Match App's deferred CCN activation so a real double-click can
                 // rename without the preceding click opening the wiki.
                 pendingNavigationRef.current = setTimeout(() => {

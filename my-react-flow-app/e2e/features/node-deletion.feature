@@ -62,6 +62,16 @@ Feature: Durable node deletion that can be undone
     When I focus the node titled "Luna Rivers"
     Then the wiki editor should contain the text "Written before the deletion"
 
+  Scenario: After undoing a deletion, clicking the restored concept opens it
+    When I select the node titled "Luna Rivers"
+    And I press Backspace
+    Then the graph should not contain node "Luna Rivers"
+    When I click the Undo button
+    Then the node titled "Luna Rivers" should be selected
+    And no node is the current central node
+    When I click the node titled "Luna Rivers"
+    Then node "Luna Rivers" is the current central node
+
   Scenario: After undoing a deletion, the concept, its arrows and its wiki text survive a reload
     When I focus the node titled "Luna Rivers"
     And the wiki editor is ready

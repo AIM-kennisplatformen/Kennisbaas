@@ -138,6 +138,7 @@ async function expectHandleReachable(handle: Locator, description: string): Prom
 }
 
 type ChangesEntry = {
+  group_id: string;
   category: string;
   summary: string;
   targets: Array<{ object_id: string; object_kind: string; label: string }>;
@@ -330,10 +331,16 @@ When(
     const source = graphPage.getNodeById(sourceId);
     const target = graphPage.getNodeById(targetId);
     await graphPage.waitForViewportStable();
-    await expectHandleReachable(graphPage.getSourceHandle(source, 'right'), `right handle of "${sourceTitle}"`);
-    await expectHandleReachable(graphPage.getTargetHandle(target, 'target-left'), 'left target handle of the new node');
+    // A card paints the target handle of a side over its source handle at the same spot (CustomNode.jsx), so a
+    // press on a side grabs the target handle: dragging from the source node's right side would make the reverse
+    // arrow. While a drag from a target handle runs, React Flow takes `connectionindicator` (and with it pointer
+    // events) from the other target handles, so a drop on the right side of the source node reaches the source
+    // handle beneath. The arrow from the source node to the new node is therefore dragged from the left side of the
+    // new node to the right side of the source node.
+    await expectHandleReachable(graphPage.getTargetHandle(target, 'target-left'), 'left handle of the new node');
+    await expectHandleReachable(graphPage.getTargetHandle(source, 'target-right'), `right handle of "${sourceTitle}"`);
     const before = await getYjsEdgeIds(page);
-    await graphPage.dragHandleToHandle(source, 'right', target, 'target-left');
+    await graphPage.dragHandleToHandle(target, 'left', source, 'target-right');
     await expect.poll(async () => (await getYjsEdgeIds(page)).filter((id) => !before.includes(id)).length, {
       ...POLL, message: 'Exactly one new arrow must appear in the document after the drag, but there are',
     }).toBe(1);
@@ -405,14 +412,27 @@ Then(
 );
 
 Then(
-  '{string} sees the Changes entry starting with {string} contributed by {string}',
-  async ({ userSessions }, userName: string, summaryStart: string, contributorName: string) => {
-    const { page } = sessionFor(userSessions, userName);
-    const escaped = summaryStart.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const row = page.getByRole('list', { name: 'Retained changes', exact: true }).getByRole('listitem')
-      .filter({ has: page.getByRole('button', { name: new RegExp(`^${escaped}`) }) });
+  '{string} sees the {word} of the node {string} by {string} in the Changes drawer',
+  async ({ userSessions, workspaceFactory, scenarioKey }, userName: string, category: string, title: string, contributorName: string) => {
+    if (category !== 'creation' && category !== 'deletion') throw new Error(`Expected a creation or a deletion, not a "${category}"`);
+    const session = sessionFor(userSessions, userName);
+    // The contributor must be a user of this scenario: an unknown name would otherwise create a new account.
+    sessionFor(userSessions, contributorName);
+    const contributor = await workspaceFactory.getOrCreateAccount(contributorName);
+    const { conceptId } = notedNode(stateFor(scenarioKey), title);
+    // The row is located by the group identity of the retained entry, not by its wording. Exactly one entry of
+    // this category holds the concept, and only the named account contributed to it.
+    const entries = async () => (await getChangesFeed<ChangesEntry>(session, BACKEND_URL)).items
+      .filter((entry) => entry.category === category
+        && entry.targets.some((target) => target.object_kind === 'concept' && target.object_id === conceptId));
+    await expect.poll(async () => (await entries()).length, POLL).toBe(1);
+    const [entry] = await entries();
+    expect(entry.contributors.map(({ user_id }) => user_id)).toEqual([contributor.userId]);
+    const row = session.page.locator(`[data-change-group-id="${entry.group_id}"]`);
     await expect(row).toHaveCount(1, POLL);
     await expect(row.getByText(contributorName, { exact: true })).toBeVisible();
+    const verb = category === 'creation' ? 'created' : 'deleted';
+    await expect(row.locator('button[aria-expanded]')).toHaveAccessibleName(new RegExp(`^${contributorName} ${verb} «`));
   },
 );
 

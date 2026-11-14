@@ -54,6 +54,12 @@ When('I select the node titled {string}', async ({ graphPage, page }, title: str
   await graphPage.waitForViewportStable();
 });
 
+// A bare click, without waiting for a selection: the node may already be selected.
+When('I click the node titled {string}', async ({ graphPage, page }, title: string) => {
+  await waitForYjsEntityByLabel(page, title, 15_000);
+  await graphPage.clickNodeByLabel(title);
+});
+
 When('I press Backspace', async ({ page }) => {
   await page.keyboard.press('Backspace');
 });

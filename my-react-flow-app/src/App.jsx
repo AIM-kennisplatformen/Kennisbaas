@@ -28,6 +28,7 @@ import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
 import { keyTargetKind } from './utils/keyTarget';
+import { isConceptOpeningClick } from './utils/conceptClick';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
@@ -661,6 +662,71 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     return () => window.removeEventListener('keydown', onEscape);
   }, [deselectAllNodes]);
   
+  // Opens a concept (the CCN) after DOUBLE_CLICK_DELAY, so that a double-click can
+  // cancel it and rename instead. Shared by a select change (onNodesChange) and by
+  // a click on the already selected concept (onNodeClick), for which React Flow
+  // emits no select change.
+  const scheduleConceptActivation = useCallback((node, nodesSnapshot) => {
+    // If a context menu is open, or a handle drag just ended, skip all
+    // CCN timer scheduling for this selection event.
+    const suppressionIsActive = suppressCcnUntilRef.current > Date.now();
+    const suppressedNodeMatches = suppressedCcnNodeIdRef.current === null
+      || String(suppressedCcnNodeIdRef.current) === String(node.id);
+    if (contextMenuOpenRef.current || (suppressionIsActive && suppressedNodeMatches)) return;
+
+    // Cancel any previous pending selection
+    clearTimeout(pendingSelectionTimerRef.current);
+
+    // Capture viewport data now, with the snapshot the caller saw.
+    const currentViewport = getViewport();
+
+    // Remember the focus that existed before this click so a following
+    // double-click can revert to it if the timer below opens the wiki.
+    ccnBeforePendingRef.current = selectedNodeRef.current;
+
+    // Store pending selection
+    pendingSelectionRef.current = {
+      node,
+      nodesSnapshot,
+      currentViewport,
+    };
+
+    // Delay the CCN activation to see if a double-click follows
+    pendingSelectionTimerRef.current = setTimeout(() => {
+      const pending = pendingSelectionRef.current;
+      if (pending) {
+        setSelectedNode(pending.node);
+        // Synchronous bookkeeping so a trailing double-click can tell
+        // it was *this* timer that just opened the wiki, and revert it
+        // (focus + camera) cleanly.
+        selectedNodeRef.current = pending.node;
+        lastActivatedNodeIdRef.current = String(pending.node.id);
+        ccnActivatedAtRef.current = Date.now();
+        viewportBeforePendingRef.current = pending.currentViewport;
+
+        const windowWidth = window.innerWidth;
+        const windowHeight = window.innerHeight;
+
+        const newViewport = calculateViewportForSelection(
+          pending.node,
+          pending.nodesSnapshot,
+          normalizedGraphEdges,
+          pending.currentViewport,
+          windowWidth,
+          windowHeight
+        );
+
+        setViewport(
+          newViewport,
+          { duration: 500, easing: (t) => t * (2 - t) }
+        );
+
+        pendingSelectionRef.current = null;
+      }
+      pendingSelectionTimerRef.current = null;
+    }, DOUBLE_CLICK_DELAY);
+  }, [getViewport, setViewport, normalizedGraphEdges]);
+
   const onNodesChange = useCallback(
     (changes) => {
       if (changes.some((change) => change.type === 'select' && change.selected)) setSelectedArrow(null);
@@ -683,71 +749,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         // Skip CCN entirely during multi-select operations.
         const selectedChange = newSelections.length === 1 ? newSelections[0] : null;
         if (selectedChange && !isMultiSelect) {
-          // If a context menu is open, or a handle drag just ended, skip all
-          // CCN timer scheduling for this selection event.
-          const suppressionIsActive = suppressCcnUntilRef.current > Date.now();
-          const suppressedNodeMatches = suppressedCcnNodeIdRef.current === null
-            || String(suppressedCcnNodeIdRef.current) === String(selectedChange.id);
-          const isCcnSuppressed = contextMenuOpenRef.current
-            || (suppressionIsActive && suppressedNodeMatches);
-          if (!isCcnSuppressed) {
-            const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
-            if (newSelectedNode) {
-              // Cancel any previous pending selection
-              if (pendingSelectionTimerRef.current) {
-                clearTimeout(pendingSelectionTimerRef.current);
-              }
-
-              // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
-              const currentViewport = getViewport();
-
-              // Remember the focus that existed before this click so a following
-              // double-click can revert to it if the timer below opens the wiki.
-              ccnBeforePendingRef.current = selectedNodeRef.current;
-
-              // Store pending selection
-              pendingSelectionRef.current = {
-                node: newSelectedNode,
-                nodesSnapshot,
-                currentViewport,
-              };
-
-              // Delay the CCN activation to see if a double-click follows
-              pendingSelectionTimerRef.current = setTimeout(() => {
-                const pending = pendingSelectionRef.current;
-                if (pending) {
-                  setSelectedNode(pending.node);
-                  // Synchronous bookkeeping so a trailing double-click can tell
-                  // it was *this* timer that just opened the wiki, and revert it
-                  // (focus + camera) cleanly.
-                  selectedNodeRef.current = pending.node;
-                  lastActivatedNodeIdRef.current = String(pending.node.id);
-                  ccnActivatedAtRef.current = Date.now();
-                  viewportBeforePendingRef.current = pending.currentViewport;
-
-                  const windowWidth = window.innerWidth;
-                  const windowHeight = window.innerHeight;
-
-                  const newViewport = calculateViewportForSelection(
-                    pending.node,
-                    pending.nodesSnapshot,
-                    normalizedGraphEdges,
-                    pending.currentViewport,
-                    windowWidth,
-                    windowHeight
-                  );
-
-                  setViewport(
-                    newViewport,
-                    { duration: 500, easing: (t) => t * (2 - t) }
-                  );
-
-                  pendingSelectionRef.current = null;
-                }
-                pendingSelectionTimerRef.current = null;
-              }, DOUBLE_CLICK_DELAY);
-            }
-          }
+          const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
+          if (newSelectedNode) scheduleConceptActivation(newSelectedNode, nodesSnapshot);
         } else if (isMultiSelect) {
           // Multi-select (Shift-toggle or marquee) is DECOUPLED from the CCN:
           // adding/removing nodes from the selection must never change which
@@ -840,8 +843,26 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         return updatedNodes;
       });
     },
-    [draggingNodeId, normalizedGraphEdges, getViewport, setViewport, subtitleMeasurementKeysById, subtitleSchemaKey],
+    [draggingNodeId, scheduleConceptActivation, subtitleMeasurementKeysById, subtitleSchemaKey],
   );
+
+  // A plain click on the only selected concept that is not the open one opens it
+  // like a click on an unselected concept (`isConceptOpeningClick` owns the rule).
+  // Undo and redo select the restored concept this way, and React Flow emits no
+  // select change for a click on a node that is already selected, so
+  // onNodesChange never sees that click.
+  const onNodeClick = useCallback((event, node) => {
+    const currentNodes = getNodes();
+    const selectedNodes = currentNodes.filter((candidate) => candidate.selected);
+    if (!isConceptOpeningClick(event, {
+      nodeId: node.id,
+      openId: selectedNodeRef.current?.id,
+      pendingId: pendingSelectionRef.current?.node.id,
+      selectedIds: selectedNodes.map((candidate) => candidate.id),
+    })) return;
+    scheduleConceptActivation(selectedNodes[0], currentNodes);
+  }, [getNodes, scheduleConceptActivation]);
+
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((change) => {
       if (change.type === 'select') {
@@ -2357,6 +2378,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onNodeDragStart={onNodeDragStart}
           onNodeDragStop={onNodeDragStop}
           onDoubleClick={onPaneDoubleClick}
+          onNodeClick={onNodeClick}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
           onPaneClick={onPaneClick}
