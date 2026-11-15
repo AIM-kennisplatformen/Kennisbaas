@@ -36,3 +36,9 @@ export function searchManual(query, tabs = MANUAL_TABS) {
     return words.every((word) => haystack.includes(word));
   });
 }
+
+export function searchSummary(query, results) {
+  return results.length === 0
+    ? `Nothing matches “${query.trim()}”. Try a shorter word.`
+    : `${results.length} ${results.length === 1 ? 'match' : 'matches'}`;
+}

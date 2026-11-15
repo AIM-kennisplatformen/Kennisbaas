@@ -120,6 +120,11 @@ export function useCanvasClipboard(options) {
     }, args);
   }, [getNodes]);
 
+  const getTargetIds = useCallback(() => resolveTargetNodeIds({
+    selectedNodeIds: optionsRef.current.getSelectedIds(),
+    selectedNode: focusedNodeOf(optionsRef.current),
+  }), []);
+
   const clipboard = useGraphClipboard({
     ydoc: options.ydoc,
     schema: options.schema,
@@ -132,10 +137,7 @@ export function useCanvasClipboard(options) {
     getViewport,
     setViewport,
     screenToFlowPosition,
-    getTargetIds: () => resolveTargetNodeIds({
-      selectedNodeIds: optionsRef.current.getSelectedIds(),
-      selectedNode: focusedNodeOf(optionsRef.current),
-    }),
+    getTargetIds,
     getVisibleArea: () => visibleGraphArea(
       optionsRef.current.containerRef?.current?.getBoundingClientRect() ?? null,
       optionsRef.current.getPanelRight?.() ?? null,
@@ -164,6 +166,16 @@ export function useCanvasClipboard(options) {
   });
   clipboardRef.current = clipboard;
 
+  const hasTargets = getTargetIds().length > 0;
+  const toolbar = useMemo(() => ({
+    canCopy: hasTargets,
+    canCut: options.canMutate && hasTargets,
+    canPaste: options.canMutate && clipboard.hasClipboard,
+    copy: () => runCommand(CMD_NODE_COPY),
+    cut: () => runCommand(CMD_NODE_CUT),
+    paste: () => runCommand(CMD_NODE_PASTE),
+  }), [clipboard.hasClipboard, hasTargets, options.canMutate, runCommand]);
+
   const contextMenu = useMemo(() => ({
     /** The whole selection when the right-clicked concept is part of it. */
     targetIdsFor: (nodeId) => contextMenuTargetIds(nodeId, optionsRef.current.getSelectedIds()),
@@ -183,5 +195,5 @@ export function useCanvasClipboard(options) {
     },
   }), [clipboard.hasClipboard, options.canMutate, runCommand]);
 
-  return useMemo(() => ({ clipboard, announcement, contextMenu }), [announcement, clipboard, contextMenu]);
+  return useMemo(() => ({ clipboard, announcement, contextMenu, toolbar }), [announcement, clipboard, contextMenu, toolbar]);
 }

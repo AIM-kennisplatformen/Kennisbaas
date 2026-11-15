@@ -126,7 +126,7 @@ registerBuiltinCommands();
 // The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
 function UndoLayer({
   nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
-  selectedId, clearCcn,
+  selectedId, clearCcn, clipboard,
 }) {
   const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
@@ -164,6 +164,7 @@ function UndoLayer({
     <FloatingButtonBar
       dispatch={dispatch}
       history={history}
+      clipboard={clipboard}
       historyFeedback={feedback}
       onNotify={notify}
       isAnimating={isAnimating}
@@ -214,6 +215,7 @@ function GraphWorkspaceBody({
   // Opt-in: mount the production clipboard and mirror the graph from Y.js, so
   // records written by production transactions render.
   clipboard = false,
+  clipboardToolbar = false,
   kbSlug = 'music',
   children = null,
   // Opt-in: App's window-level Escape listener.
@@ -753,6 +755,13 @@ function GraphWorkspaceBody({
               />
             )}
             </NodeMeasurementProvider>
+            {clipboardToolbar && !undoToolbar && clipboardBridge && (
+              <FloatingButtonBar
+                clipboard={clipboardBridge.canvas.toolbar}
+                dispatch={() => {}}
+                onFcoseLayout={() => {}}
+              />
+            )}
             {undoToolbar && (
               <UndoLayer
                 nodes={nodes}
@@ -767,6 +776,7 @@ function GraphWorkspaceBody({
                 onLayoutReady={onLayoutReady}
                 selectedId={selectedId}
                 clearCcn={clearCcn}
+                clipboard={clipboardToolbar ? clipboardBridge?.canvas.toolbar : null}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (

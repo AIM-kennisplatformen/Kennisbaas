@@ -82,7 +82,7 @@ function Label({ x, y, children, size = 5, color = C.inkSoft, anchor = 'middle',
 
 const DRAWINGS = {
   // The editor at a glance: panel left, map behind, identity top right,
-  // status bottom left, Fit Map and ? bottom right.
+  // status bottom left, grouped action bar and protruding help book bottom right.
   screen: () => (
     <>
       <rect x={4} y={4} width={124} height={56} rx={3} fill="#fff" stroke={C.rule} />
@@ -97,11 +97,20 @@ const DRAWINGS = {
       <Card x={60} y={22} w={22} h={12} />
       <Card x={96} y={32} w={22} h={12} color={C.typeB} />
       <Arrow x1={82} y1={30} x2={96} y2={36} color={C.muted} width={0.75} />
-      <Label x={89} y={52} size={4.4}>map</Label>
+      <Label x={62} y={53} size={4.4}>map</Label>
       <rect x={8} y={56} width={30} height={1.4} rx={0.7} fill={C.muted} />
-      <rect x={100} y={48} width={17} height={8} rx={2} fill="#fff" stroke={C.rule} />
-      <rect x={119} y={48} width={8} height={8} rx={2} fill="#fff" stroke={C.rule} />
-      <Label x={123} y={54} size={5} weight={600} color={C.inkSoft}>?</Label>
+      <rect x={73} y={49} width={54} height={6} rx={1.5} fill="#fff" stroke={C.rule} />
+      <line x1={97} y1={50} x2={97} y2={54} stroke={C.rule} strokeWidth={0.5} />
+      <circle cx={77.5} cy={53} r={0.8} fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <path d="M78 52.5l2-2 M78 52.5l2 1.5" fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <rect x={84} y={50} width={2.5} height={3.5} fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <path d="M85 49h2.5v3.5 M91.5 50h3v4h-3z" fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <rect x={92} y={49.5} width={2} height={1} fill="#fff" stroke={C.inkSoft} strokeWidth={0.5} />
+      <path d="M99 52h2a1.5 1.5 0 0 1 0 3 M100.5 50.5L99 52l1.5 1.5 M108 52h-2a1.5 1.5 0 0 0 0 3 M106.5 50.5L108 52l-1.5 1.5" fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <line x1={110} y1={50} x2={110} y2={54} stroke={C.rule} strokeWidth={0.5} />
+      <path d="M114 50h-1.5v1.5 M115 50h1.5v1.5 M114 54h-1.5v-1.5 M115 54h1.5v-1.5" fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <circle cx={123} cy={52} r={4.5} fill="#fff" stroke={C.rule} />
+      <path d="M123 50.5c-1-.8-2-.8-3-.5v3c1-.3 2-.3 3 .5 1-.8 2-.8 3-.5v-3c-1-.3-2-.3-3 .5v3" fill="none" stroke={C.inkSoft} strokeWidth={0.5} strokeLinejoin="round" />
     </>
   ),
 

@@ -1,5 +1,5 @@
 /**
- * The Kennisbaas manual, as data. HelpManual.jsx renders it; search.js searches it.
+ * The Kennisbaas manual, shared by the dialog, standalone help pages and PDF.
  *
  * MAINTENANCE RULE (also in AGENTS.md, "Help, releases and tooltips"):
  * whenever behaviour, controls or shortcuts change, update the row that
@@ -54,12 +54,17 @@ export const MANUAL_TABS = [
           {
             id: 'screen-bottom',
             term: 'Bottom corners',
-            body: 'Bottom left, a line says whether your changes are saved. Bottom right are the **Undo** and **Redo** arrows, **Fit Map**, **Clean-up layout** and **?**, which opens this manual.',
+            body: 'Bottom left, a line says whether your changes are saved. Bottom right, one bar groups **Cut**, **Copy**, **Paste**, **Undo** and **Redo**, and **Fit Map**. The round open-book **Help** button overlaps the bar and opens this manual. You can also press **?**.',
+          },
+          {
+            id: 'screen-help',
+            term: 'Read and share help',
+            body: 'In the manual, **Open in new tab** opens the topic you are reading in a separate browser tab, or keeps your search if you are searching. The help pages work without signing in. Their contents and topic headings link to individual sections and topics, so you can bookmark or share them. **Download complete manual (PDF)**, in both views, downloads all topics, drawings, keyboard shortcuts and release notes.',
           },
           {
             id: 'screen-todo',
             term: 'Left edge',
-            body: 'A to-do tab appears there while some concepts are unfinished (see “Finish what you started”).',
+            body: 'The **To-do** and **Changes** tabs share a panel on the left edge. To-do lists unfinished concepts. Changes shows who changed what in this knowledge base. Click a tab to open it or switch panels; click the active tab again, click outside the panel, or press `Esc` inside it to close.',
           },
         ],
       },
@@ -331,6 +336,16 @@ export const MANUAL_TABS = [
             body: 'Right-click a selected card and **Copy**, **Cut**, **Duplicate** and **Delete** act on the whole selection; the menu says how many. On a card that is not selected they act on that card alone. Right-click empty canvas and choose **Paste Here** to paste at that spot; it stays greyed out until you have copied concepts.',
           },
           {
+            id: 'copy-toolbar',
+            term: 'From the toolbar',
+            body: '**Cut** and **Copy** at the bottom right act on the selected concepts, or on the open concept if none are selected. **Paste** uses the graph clipboard already available in the app and places the concepts in the middle of the visible map. Use `Mod+V` to read the system clipboard, for example after copying in another browser. Point at a button to see its name and shortcut. While editing is paused, you can still copy, but not cut or paste.',
+          },
+          {
+            id: 'copy-image',
+            term: 'Paste into another application',
+            body: '**Copy** and **Cut**, from the keyboard, toolbar or menu, also put a PNG picture on the clipboard alongside the editable concepts and a plain-text list of their titles. The picture includes the copied cards and the relations between them, even off screen, on a white background without selection highlights or fading. It does not show wiki articles; those remain included in the editable graph. Large pictures are scaled down. The receiving application chooses which format to paste. If the image cannot be copied, a message says so; the concepts remain available to paste.',
+          },
+          {
             id: 'copy-text',
             term: 'Text stays text',
             body: 'In the wiki and in a title or any other field, `Mod+C`, `Mod+X`, `Mod+V` and `Mod+A` work on text as usual, never on concepts. `Mod+C` also copies text you have selected elsewhere on the page.',
@@ -395,6 +410,36 @@ export const MANUAL_TABS = [
             term: 'Who is here',
             body: 'The avatars at the top right show who else is in this knowledge base; yours is the larger one. Up to seven others are shown, then a count. Point at an avatar for the name.',
             figure: 'presence',
+          },
+          {
+            id: 'changes',
+            term: 'Changes tab',
+            body: 'Open **Changes** on the left edge to read saved activity from the last 90 days, newest first. It includes concept and relation creation and deletion, labels, properties, type changes, arrow direction, movements, layouts and wiki editing activity. Entries show the contributors and when they changed something.',
+          },
+          {
+            id: 'changes-details',
+            term: 'Inspect a change',
+            body: 'Expand a graph entry to see its recorded details, such as old and new values or movement coordinates. Wiki entries report editing activity, not a comparison of the text. Follow a linked title to close the drawer and reveal that exact concept or relation on the map. A deleted object is unavailable. Changes is a record of activity, not a way to restore old versions; use **Undo** for your own recent edits.',
+          },
+          {
+            id: 'changes-movements',
+            term: 'Grouped movements',
+            body: 'When more than two concepts move together, including a layout, the entry shows only how many moved. Expand it to see all of their names, without coordinates. Movements of one or two concepts keep their names in the description and their before, after and net coordinates in the details.',
+          },
+          {
+            id: 'changes-filter',
+            term: 'Filter changes',
+            body: 'Choose a **Contributor**, a **Change type**, or both. **Clear filters** returns to **Everyone** and **All types**. **Load older changes** adds the next page within the retained 90 days.',
+          },
+          {
+            id: 'changes-reading',
+            term: 'Keep your place',
+            body: 'While you read older entries, incoming activity does not pull you back to the top. **New changes** takes you to the newest activity. Closing Changes or switching to To-do keeps your reading position and expanded entries for when you return.',
+          },
+          {
+            id: 'changes-unseen',
+            term: 'Unseen activity',
+            body: 'A dot on the **Changes** tab means someone else has contributed activity you have not yet seen in this browser. It clears when the newest unfiltered activity is shown. Reading only filtered or older entries does not clear it. This is a private marker for your account and knowledge base in this browser, not a read receipt for other people.',
           },
           {
             id: 'saved',

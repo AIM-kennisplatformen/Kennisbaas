@@ -16,7 +16,7 @@ function HistoryButton({ direction, label, canDo, editable, dispatch }) {
   const enabled = editable && canDo;
   return (
     <Tooltip>
-      {/* A disabled button takes no pointer events: the wrapper carries the tooltip. */}
+      {/* The wrapper carries the tooltip; unavailable actions remain focusable. */}
       <TooltipTrigger asChild>
         <span data-testid={`${direction}-trigger`} className="inline-flex">
           {/* `aria-disabled`, not `disabled`: a disabled button drops focus to the page (after the last
@@ -29,7 +29,7 @@ function HistoryButton({ direction, label, canDo, editable, dispatch }) {
             aria-label={tooltip}
             aria-disabled={!enabled}
             onClick={() => { if (enabled) dispatch(command); }}
-            className="rounded-none hover:bg-white aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className="graph-action-button graph-action-icon"
           >
             <Icon className="size-4" />
           </Button>
@@ -58,12 +58,12 @@ function HistoryButton({ direction, label, canDo, editable, dispatch }) {
  */
 export function UndoToolbar({ history, feedback, dispatch }) {
   return (
-    <div className="relative" data-testid="undo-toolbar">
+    <div className="graph-action-section relative" data-action-section="" data-testid="undo-toolbar">
       <div
         role="group"
         aria-label="Undo and redo"
         data-testid="undo-group"
-        className="flex h-full divide-x divide-gray-200 overflow-hidden rounded-md border border-gray-200 bg-white/95 shadow-lg backdrop-blur-sm"
+        className="flex"
       >
         <HistoryButton direction="undo" label={history.undoLabel} canDo={history.canUndo} editable={history.canUserMutate} dispatch={dispatch} />
         <HistoryButton direction="redo" label={history.redoLabel} canDo={history.canRedo} editable={history.canUserMutate} dispatch={dispatch} />

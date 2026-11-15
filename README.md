@@ -182,6 +182,21 @@ The local override selects the `development` target, supplies runtime Vite
 environment values, and keeps source bind mounts, dependency volume, and HMR.
 `vite preview` remains a local preview command, not a production server.
 
+### Help pages and PDF
+
+The public manual starts at `/help/basics`. Sections and individual topics have
+stable addresses, for example `/help/advanced/copy-paste#copy-image`; no account
+or knowledgebase is required. The in-app manual opens its current topic or
+search in a separate tab.
+
+Both views download `/help/kennisbaas-manual.pdf`. The Vite plugin in
+`my-react-flow-app/build/help-pdf.mjs` generates it from the shared manual,
+keyboard shortcuts, release notes and SVG figures: on each download in
+development, and as a static asset during `npm run build`. No browser binary or
+backend service is needed to generate it. Rebuild the dev frontend container
+after changing the generator or its dependencies; manual and figure content
+remain under the existing source bind mount.
+
 ### After changing frontend dependencies, rebuild the frontend
 
 The `frontend` service bind-mounts only `src/`, `public/`, `index.html` and `vite.config.js` for hot-reload; `/app/node_modules` comes from the image. After changing `my-react-flow-app/package.json` / `package-lock.json` (or adding another top-level config file), rebuild:

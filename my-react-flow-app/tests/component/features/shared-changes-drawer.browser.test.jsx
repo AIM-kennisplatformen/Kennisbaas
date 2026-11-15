@@ -66,16 +66,18 @@ function groupedMovement(values) {
   }] };
 }
 
-function selectedMovementFeed(action, partial = false) {
+function selectedMovementFeed(action, partial = false, count = 2) {
   const changes = [
     { object_id: MILES_ID, object_kind: 'concept', label: 'Miles Davis', property: 'position',
       before: { x: 12, y: 34 }, after: { x: 37, y: 25 }, displacement: { x: 25, y: -9 } },
     { object_id: NINA_ID, object_kind: 'concept', label: 'Nina Simone', property: 'position',
       before: { x: 100, y: 34 }, after: { x: 125, y: 40 }, displacement: { x: 25, y: 6 } },
-  ].slice(partial ? 1 : 0);
+    { object_id: CONTRAST_CONCEPT_ID, object_kind: 'concept', label: 'John Coltrane', property: 'position',
+      before: { x: -15, y: 50 }, after: { x: 10, y: 41 }, displacement: { x: 25, y: -9 } },
+  ].slice(partial ? 1 : 0, count);
   return { ...retainedFeed, items: [{
     ...retainedFeed.items[0], category: action, command_kind: action === 'layout' ? 'layout' : 'move',
-    summary: partial ? 'Moved Nina Simone' : `${action === 'layout' ? 'Laid out' : 'Moved'} 2 concepts`,
+    summary: partial ? 'Moved Nina Simone' : `${action === 'layout' ? 'Laid out' : 'Moved'} ${changes.length} concepts`,
     targets: changes.map(({ object_id, object_kind, label }) => ({ object_id, object_kind, label })),
     details: { changes },
   }] };
@@ -1023,6 +1025,28 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(lifecycleRow().getByRole('button', { expanded: false })).toBeVisible();
       await expect.element(lifecycleRow()).not.toHaveTextContent('(12, 34)');
       await expect.element(lifecycleRow()).not.toHaveTextContent(NINA_ID);
+    });
+  });
+
+  ScenarioOutline('Large grouped movements show names instead of coordinates in their details', ({ Given, When, Then }, { action }) => {
+    Given('Bob has a retained "<action>" moving three concepts together', () => openWorkspace(false, selectedMovementFeed(action, false, 3)));
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed entry shows the affected count without any concept names', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent('3 concepts');
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/Miles Davis|Nina Simone|John Coltrane/);
+    });
+    When('I expand the three-concept movement', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('all three historical names appear without before after or net coordinates', async () => {
+      const row = lifecycleRow().element();
+      const detailsId = lifecycleRow().getByRole('button', { expanded: true }).element().getAttribute('aria-controls');
+      const details = row.querySelector(`[id="${detailsId}"]`);
+      expect([...details.querySelectorAll('[data-change-target-id]')].map((element) => element.dataset.changeTargetId))
+        .toEqual([MILES_ID, NINA_ID, CONTRAST_CONCEPT_ID]);
+      await expect.element(details).toHaveTextContent('Miles Davis');
+      await expect.element(details).toHaveTextContent('Nina Simone');
+      await expect.element(details).toHaveTextContent('John Coltrane');
+      await expect.element(details).not.toHaveTextContent(/Before|After|Net movement|\([+-]?\d+,\s*[+-]?\d+\)/);
+      await expect.element(details).not.toHaveTextContent('Miles Davis — current title');
     });
   });
 

@@ -29,6 +29,7 @@ import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
+import { HelpPage } from './help/HelpPage';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, applyNodesSelection, restoreNodePositions } from './utils/flowNodeChanges';
@@ -1508,7 +1509,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, [ydoc]);
 
-  const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
+  const { handleFcoseLayout, layoutRun } = useFcoseLayout({
     ydoc,
     nodeCount: nodes.length,
     draggingNodeId,
@@ -2387,8 +2388,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <MemoFloatingButtonBar
-          onFcoseLayout={handleCleanupLayout}
           dispatch={dispatch}
+          clipboard={canvasClipboard.toolbar}
           identityPanel={identityPanel}
           isAnimating={isAnimating}
           history={history}
@@ -3302,6 +3303,7 @@ export default function App({ store }) {
   return (
     <Provider store={store}>
       <Routes>
+        <Route path="/help/:tab?/:section?" element={<HelpPage />} />
         {/* Issue #82: real email/password login gates the whole app. */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

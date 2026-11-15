@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useSearchParams } from 'react-router-dom';
+import { BookOpen } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Hint } from '@/components/Hint';
@@ -95,16 +96,16 @@ export function HelpButton({ className }) {
           data-testid="help-button"
           onClick={() => openManual(null, buttonRef.current)}
           className={cn(
-            'relative border-gray-200 bg-white/95 text-stone-600 shadow-lg backdrop-blur-sm hover:bg-white hover:text-stone-900',
+            'relative size-[42px] rounded-full graph-action-button graph-action-help',
             className,
           )}
         >
-          <span aria-hidden="true" className="text-[15px] font-semibold leading-none">?</span>
+          <BookOpen aria-hidden="true" className="size-[18px]" />
           {unseen && (
             <span
               data-testid="help-new-release-dot"
               aria-hidden="true"
-              className="pointer-events-none absolute -right-1 -top-1 size-[7px] rounded-full bg-[oklch(55.5%_0.163_48.998)] ring-2 ring-white"
+              className="pointer-events-none absolute right-0.5 top-0.5 size-[7px] rounded-full bg-[oklch(55.5%_0.163_48.998)] ring-2 ring-white"
             />
           )}
         </Button>

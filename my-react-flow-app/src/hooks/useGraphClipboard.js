@@ -5,6 +5,7 @@ import { graphClipboardStore } from '../clipboard/graphClipboardStore';
 import { clipboardShortcut } from '../clipboard/clipboardShortcuts';
 import { clipboardMarkerValue, extractClipboardPayload } from '../clipboard/graphClipboardFormat';
 import { buildCopyFragment, cutSourceSignature, preparePaste } from '../clipboard/graphClipboardOperations';
+import { captureGraphPng } from '../clipboard/graphClipboardImage';
 import {
   PASTE_CASCADE_PX,
   formatPasteCapacityMessage,
@@ -23,6 +24,8 @@ export const COPY_FAILED_MESSAGE = 'The concepts could not be copied.';
 export const CUT_FAILED_MESSAGE = 'The concepts could not be cut.';
 export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste Here in this tab to put the concepts back.';
 export const CUT_CHANGED_MESSAGE = 'These concepts changed while you were cutting them, so nothing was cut. Try again.';
+export const COPY_IMAGE_FAILED_MESSAGE = 'Copied concepts, but their image could not be copied.';
+export const CUT_IMAGE_FAILED_MESSAGE = 'Cut concepts, but their image could not be copied.';
 
 const FLOW_SELECTOR = '.react-flow';
 
@@ -38,10 +41,14 @@ function isEditableTarget(target) {
 }
 
 /** @returns {Promise<boolean>} whether the system clipboard now holds the entry */
-async function writeSystemClipboard({ html, text }) {
+async function writeSystemClipboard({ html, text }, image) {
   try {
     if (typeof ClipboardItem !== 'function' || !navigator.clipboard?.write) return false;
+    // Start the write in the user gesture. The image may finish later without
+    // losing Safari's transient activation. PNG first also advertises it as the
+    // preferred external representation; Kennisbaas explicitly reads the HTML.
     await navigator.clipboard.write([new ClipboardItem({
+      'image/png': image,
       'text/html': new Blob([html], { type: 'text/html' }),
       'text/plain': new Blob([text], { type: 'text/plain' }),
     })]);
@@ -113,6 +120,7 @@ export function useGraphClipboard(options) {
   const pointerRef = useRef(null);
   const cascadeRef = useRef({ payloadId: null, key: null, count: 0 });
   const hasClipboard = useHasGraphClipboard();
+  const clipboardOperationRef = useRef(0);
   const flowStore = useStoreApi();
 
   const announce = useCallback((text) => optionsRef.current.announce?.(text), []);
@@ -235,25 +243,51 @@ export function useGraphClipboard(options) {
     });
   }, []);
 
+  const writeFragment = useCallback((fragment, clipboardData, isCurrent) => {
+    const entry = entryOf(fragment);
+    // Keep the synchronous graph/text copy as a fallback for a denied async
+    // write, and for a Paste pressed before image encoding has finished.
+    if (clipboardData) writeClipboardEvent(clipboardData, entry);
+    if (typeof ClipboardItem !== 'function' || !navigator.clipboard?.write) {
+      return Promise.resolve({ written: Boolean(clipboardData), imageWritten: false });
+    }
+    const image = captureGraphPng(getFlowElement(), {
+      nodeIds: fragment.payload.concepts.map(({ id }) => id),
+      edgeIds: fragment.payload.relations.map(({ id }) => id),
+    }).then((blob) => {
+      // A newer graph/text copy or logout must never be overwritten by a slow
+      // image from the previous operation.
+      if (!isCurrent()) throw new DOMException('Copy was superseded', 'AbortError');
+      return blob;
+    });
+    // A denied write need not consume the image promise.
+    void image.catch(() => {});
+    return writeSystemClipboard(entry, image).then((written) => ({
+      written: written || Boolean(clipboardData), imageWritten: written,
+    }));
+  }, [getFlowElement]);
+
   const copyIds = useCallback((ids, clipboardData = null) => {
     const fragment = fragmentFor(ids);
     if (!fragment) return false;
     optionsRef.current.notify(null);
-    // A fragment that cannot travel still serves this tab from memory.
     const entry = entryOf(fragment);
+    const operation = ++clipboardOperationRef.current;
     graphClipboardStore.setCopy(entry);
-    if (clipboardData) {
-      writeClipboardEvent(clipboardData, entry);
-    } else {
-      void writeSystemClipboard(entry).then((written) => {
-        if (written || graphClipboardStore.getEntry()?.payload.id !== entry.payload.id) return;
+    const isCurrent = () => clipboardOperationRef.current === operation
+      && graphClipboardStore.getEntry()?.payload.id === entry.payload.id;
+    void writeFragment(fragment, clipboardData, isCurrent).then(({ written, imageWritten }) => {
+      if (!isCurrent()) return;
+      if (!written) {
         graphClipboardStore.protect(entry.payload.id);
         optionsRef.current.notify(COPY_IN_TAB_MESSAGE);
-      });
-    }
-    announce(`${countLabel(fragment.payload.concepts.length)} copied`);
+      } else if (!imageWritten) {
+        optionsRef.current.notify(COPY_IMAGE_FAILED_MESSAGE);
+      }
+      announce(`${countLabel(fragment.payload.concepts.length)} copied`);
+    });
     return true;
-  }, [announce, fragmentFor]);
+  }, [announce, fragmentFor, writeFragment]);
 
   const cutIds = useCallback((ids, clipboardData = null) => {
     const current = optionsRef.current;
@@ -269,48 +303,49 @@ export function useGraphClipboard(options) {
     const entry = entryOf(fragment);
     const conceptIds = fragment.payload.concepts.map(({ id }) => id);
     const source = { ydoc: current.ydoc, signature: cutSourceSignature(current.ydoc, conceptIds) };
-    // Nothing is cut: the concepts stay where they are and still paste as copies.
-    const keepAsCopy = (systemClipboardHolds) => {
-      graphClipboardStore.setCopy(entry);
-      if (!systemClipboardHolds) graphClipboardStore.protect(entry.payload.id);
-    };
+    const operation = ++clipboardOperationRef.current;
+    graphClipboardStore.setCopy(entry);
+    const isCurrent = () => clipboardOperationRef.current === operation
+      && graphClipboardStore.getEntry()?.payload.id === entry.payload.id;
     const removeOriginals = (systemClipboardHolds) => {
+      if (!isCurrent()) return false;
       const latest = optionsRef.current;
       if (!latest.canMutate) {
-        keepAsCopy(systemClipboardHolds);
-        return;
+        if (!systemClipboardHolds) graphClipboardStore.protect(entry.payload.id);
+        return false;
       }
-      // The context menu waits for the clipboard write. A collaborator's edit
-      // or new relation meanwhile is not in the snapshot, and deleting it
-      // would lose it for good: call the cut off instead.
+      // The menu waits for the write. Reject edits or new relations that were
+      // not in the snapshot, and reject a switched knowledgebase.
       if (latest.ydoc !== source.ydoc || cutSourceSignature(latest.ydoc, conceptIds) !== source.signature) {
-        keepAsCopy(systemClipboardHolds);
+        if (!systemClipboardHolds) graphClipboardStore.protect(entry.payload.id);
         latest.notify(CUT_CHANGED_MESSAGE);
-        return;
+        return false;
       }
       latest.onBeforeRemove?.(conceptIds);
       if (latest.deleteEntities(conceptIds) === false) {
-        keepAsCopy(systemClipboardHolds);
-        return;
+        if (!systemClipboardHolds) graphClipboardStore.protect(entry.payload.id);
+        return false;
       }
       graphClipboardStore.setCut(entry, {
         kbSlug: latest.kbSlug,
         boundaryRelations: fragment.boundaryRelations,
         createdAt: fragment.createdAt,
       });
-      // The pending cut stays in memory either way; say where to restore it.
-      latest.notify(systemClipboardHolds ? null : CUT_IN_TAB_MESSAGE);
-      announce(`${countLabel(conceptIds.length)} cut`);
+      return true;
     };
-    if (clipboardData) {
-      writeClipboardEvent(clipboardData, entry);
-      removeOriginals(true);
-    } else {
-      // Context menu: only delete once the system clipboard write settled.
-      void writeSystemClipboard(entry).then(removeOriginals);
-    }
+    // Cloning starts synchronously, before Cut removes any source DOM.
+    const writing = writeFragment(fragment, clipboardData, isCurrent);
+    // Keyboard Cut already supplied a recoverable structured clipboard event.
+    // Keep its immediate deletion/restore behavior while the frozen PNG encodes.
+    const removed = clipboardData ? removeOriginals(true) : false;
+    void writing.then(({ written, imageWritten }) => {
+      if (!isCurrent()) return;
+      if (!(clipboardData ? removed : removeOriginals(written))) return;
+      optionsRef.current.notify(!written ? CUT_IN_TAB_MESSAGE : !imageWritten ? CUT_IMAGE_FAILED_MESSAGE : null);
+      announce(`${countLabel(conceptIds.length)} cut`);
+    });
     return true;
-  }, [announce, fragmentFor]);
+  }, [announce, fragmentFor, writeFragment]);
 
   const pastePayload = useCallback((payload, anchor) => {
     const current = optionsRef.current;
@@ -486,6 +521,7 @@ export function useGraphClipboard(options) {
           if (copiesText) {
             // Text copied elsewhere replaces what "Paste Here" may offer, also
             // when its editor already handled the event (Lexical always does).
+            if (event.type !== 'paste') clipboardOperationRef.current += 1;
             if (event.type !== 'paste') graphClipboardStore.clear();
             return;
           }

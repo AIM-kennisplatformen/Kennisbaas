@@ -227,6 +227,99 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     vi.mocked(insertGraphFragmentTransaction).mockReset();
   });
 
+  Scenario('The toolbar copies and pastes the whole canvas selection', ({ Given, When, Then }) => {
+    let context;
+    Given('the clipboard toolbar with both concepts selected', async () => {
+      context = await setup({ clipboardToolbar: true, initialSelectedIds: ['entity-a', 'entity-b'] });
+    });
+    Then('Paste is unavailable until a concept has been copied', async () => {
+      await expect.element(context.screen.getByRole('button', { name: 'Paste', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    });
+    When('I click Copy and then Paste on the toolbar', async () => {
+      await context.screen.getByRole('button', { name: 'Copy', exact: true }).click();
+      await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-a', 'entity-b']);
+      await expect.element(context.screen.getByRole('button', { name: 'Paste', exact: true })).toHaveAttribute('aria-disabled', 'false');
+      await context.screen.getByRole('button', { name: 'Paste', exact: true }).click();
+    });
+    Then('selected copies of both concepts and their relation exist', async () => {
+      await expect.poll(() => entities(context.ydoc).length).toBe(4);
+      const luna = entityTitled(context.ydoc, 'Luna Rivers (copy)');
+      const neon = entityTitled(context.ydoc, 'The Neon Collective (copy)');
+      await expect.poll(selectedIds).toEqual([luna.concept_uuid, neon.concept_uuid].sort());
+      expect(Array.from(context.ydoc.getMap('edges').values(), readGraphRecord)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ source_concept_uuid: luna.concept_uuid, target_concept_uuid: neon.concept_uuid }),
+      ]));
+    });
+  });
+
+  Scenario('The toolbar cuts the focused concept and restores it from memory', ({ Given, When, Then }) => {
+    let context;
+    Given('the clipboard toolbar with only "Luna Rivers" focused', async () => {
+      context = await setup({ clipboardToolbar: true });
+    });
+    When('I click Cut on the toolbar', async () => {
+      await context.screen.getByRole('button', { name: 'Cut', exact: true }).click();
+    });
+    Then('the focused concept is gone and Cut and Copy are unavailable', async () => {
+      await expect.poll(() => context.ydoc.getMap('entities').has('entity-a')).toBe(false);
+      await expect.element(context.screen.getByRole('button', { name: 'Cut', exact: true })).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(context.screen.getByRole('button', { name: 'Copy', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    });
+    When('I click Paste on the toolbar', async () => {
+      await context.screen.getByRole('button', { name: 'Paste', exact: true }).click();
+    });
+    Then('"Luna Rivers" is restored with its original identity and relation', async () => {
+      await expect.poll(() => entityOf(context.ydoc, 'entity-a')?.label).toBe('Luna Rivers');
+      expect(edgeOf(context.ydoc, 'edge-a-b')).toEqual(expect.objectContaining({
+        source_concept_uuid: 'entity-a', target_concept_uuid: 'entity-b',
+      }));
+    });
+  });
+
+  Scenario('The clipboard toolbar respects paused editing without losing keyboard focus', ({ Given, When, Then }) => {
+    let context;
+    Given('the clipboard toolbar while editing is paused with "The Neon Collective" selected', async () => {
+      context = await setup({ clipboardToolbar: true, initialSelectedIds: ['entity-b'], editingState: CollaborationEditing.BLOCKED });
+    });
+    When('I click Copy on the toolbar', async () => {
+      await context.screen.getByRole('button', { name: 'Copy', exact: true }).click();
+      await expect.poll(() => graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+    });
+    Then('Copy is available but Cut and Paste are unavailable and remain focusable', async () => {
+      await expect.element(context.screen.getByRole('button', { name: 'Copy', exact: true })).toHaveAttribute('aria-disabled', 'false');
+      const cut = context.screen.getByRole('button', { name: 'Cut', exact: true });
+      const paste = context.screen.getByRole('button', { name: 'Paste', exact: true });
+      await expect.element(cut).toHaveAttribute('aria-disabled', 'true');
+      await expect.element(paste).toHaveAttribute('aria-disabled', 'true');
+      cut.element().focus();
+      await expect.element(cut).toHaveFocus();
+      await userEvent.tab();
+      await userEvent.tab();
+      await expect.element(paste).toHaveFocus();
+    });
+    When('I activate unavailable Cut and Paste', async () => {
+      context.screen.getByRole('button', { name: 'Cut', exact: true }).element().click();
+      context.screen.getByRole('button', { name: 'Paste', exact: true }).element().click();
+      await userEvent.keyboard('{Enter}');
+    });
+    Then('the graph and its clipboard are unchanged', () => {
+      expectNothingDeleted(context.ydoc);
+      expect(entities(context.ydoc)).toHaveLength(2);
+      expect(graphClipboardStore.getEntry()?.payload.concepts.map(({ id }) => id)).toEqual(['entity-b']);
+    });
+  });
+
+  Scenario('Help-only chrome does not invent clipboard controls', ({ Given, Then }) => {
+    let screen;
+    Given('floating editor chrome without a clipboard', async () => {
+      screen = await render(<MemoryRouter><FloatingButtonBar dispatch={() => {}} /></MemoryRouter>);
+    });
+    Then('the help button is visible but no clipboard toolbar is shown', async () => {
+      await expect.element(screen.getByTestId('help-button')).toBeVisible();
+      expect(document.querySelector('[data-testid="clipboard-toolbar"]')).toBeNull();
+    });
+  });
+
   Scenario('Copy and paste creates selected copies with new identities', ({ Given, When, Then, And }) => {
     let context;
     Given('a canvas where "Luna Rivers" and "The Neon Collective" are selected', async () => {

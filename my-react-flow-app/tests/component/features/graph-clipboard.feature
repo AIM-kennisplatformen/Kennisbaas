@@ -1,6 +1,30 @@
 @component @clipboard
 Feature: Copy, cut, paste and duplicate concepts on the canvas
 
+  Scenario: The toolbar copies and pastes the whole canvas selection
+    Given the clipboard toolbar with both concepts selected
+    Then Paste is unavailable until a concept has been copied
+    When I click Copy and then Paste on the toolbar
+    Then selected copies of both concepts and their relation exist
+
+  Scenario: The toolbar cuts the focused concept and restores it from memory
+    Given the clipboard toolbar with only "Luna Rivers" focused
+    When I click Cut on the toolbar
+    Then the focused concept is gone and Cut and Copy are unavailable
+    When I click Paste on the toolbar
+    Then "Luna Rivers" is restored with its original identity and relation
+
+  Scenario: The clipboard toolbar respects paused editing without losing keyboard focus
+    Given the clipboard toolbar while editing is paused with "The Neon Collective" selected
+    When I click Copy on the toolbar
+    Then Copy is available but Cut and Paste are unavailable and remain focusable
+    When I activate unavailable Cut and Paste
+    Then the graph and its clipboard are unchanged
+
+  Scenario: Help-only chrome does not invent clipboard controls
+    Given floating editor chrome without a clipboard
+    Then the help button is visible but no clipboard toolbar is shown
+
   Scenario: Copy and paste creates selected copies with new identities
     Given a canvas where "Luna Rivers" and "The Neon Collective" are selected
     When I copy and paste with the keyboard over empty canvas

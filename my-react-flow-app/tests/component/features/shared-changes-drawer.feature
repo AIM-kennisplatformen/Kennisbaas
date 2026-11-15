@@ -287,3 +287,15 @@ Feature: One shared Todo and Changes drawer
     When I clear both shared activity filters
     Then the shared wiki returns without changing selection graph or wiki content
 
+
+  Scenario Outline: Large grouped movements show names instead of coordinates in their details
+    Given Bob has a retained "<action>" moving three concepts together
+    When I open Changes
+    Then the collapsed entry shows the affected count without any concept names
+    When I expand the three-concept movement
+    Then all three historical names appear without before after or net coordinates
+
+    Examples:
+      | action   |
+      | movement |
+      | layout   |

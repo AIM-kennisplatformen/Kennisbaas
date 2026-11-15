@@ -88,6 +88,7 @@ without restarting the stack. Focused serial/isolation commands must pass
 | `@serial` | Uses shared registry, Hocuspocus, or TypeDB state and must use the serial project. |
 | `@knowledgebase-isolation` | Routes only to the dedicated isolation project. |
 | `@dev-server` | Needs `import.meta.env.DEV`; runs only with `--dev-server`, skipped otherwise. |
+| `@skip` | Retains a disabled scenario without running it. Add a comment explaining when to re-enable it. |
 | `@multi-user` | Opens two or more browser contexts. Informational; it does not control routing. |
 | `@smoke` | Representative critical-path scenario. Smoke scenarios may belong to any project. |
 | `@critical` | Protects a core user or persistence guarantee. |

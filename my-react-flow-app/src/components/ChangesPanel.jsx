@@ -134,11 +134,14 @@ const GraphEntry = memo(function GraphEntry({ entry, names, schema, expanded, on
   const isLifecycle = entry.category === 'creation' || entry.category === 'deletion';
   const isProperty = entry.category === 'property' || entry.category === 'type-change' || entry.category === 'direction';
   const isWiki = entry.category === 'wiki';
-  const description = describeChange(entry);
-  const primary = entry.targets.find((target) => description.includes(quoteChangeLabel(target.label)));
+  const isBulkMovement = (entry.category === 'movement' || entry.category === 'layout') && entry.targets.length > 2;
+  const description = isBulkMovement
+    ? `${entry.category === 'layout' ? 'laid out' : 'moved'} ${entry.targets.length} concepts`
+    : describeChange(entry);
+  const primary = isBulkMovement ? null : entry.targets.find((target) => description.includes(quoteChangeLabel(target.label)));
   const marker = primary ? quoteChangeLabel(primary.label) : null;
   const markerIndex = marker ? description.indexOf(marker) : -1;
-  const additionalTargets = entry.targets.filter((target) => target !== primary
+  const additionalTargets = isBulkMovement ? [] : entry.targets.filter((target) => target !== primary
     && !(target.object_kind === 'wiki' && entry.targets.some((item) => item.object_kind === 'concept' && item.object_id === target.object_id)));
   const label = (target) => target.object_kind === 'arrow'
     ? <ChangeObjectLabel entry={entry} target={target} navigationTargets={navigationTargets} onGoToObject={onGoToObject} />
@@ -176,7 +179,13 @@ const GraphEntry = memo(function GraphEntry({ entry, names, schema, expanded, on
       </div>
       {expanded && !isWiki && (
         <div id={detailsId} className="space-y-3 px-4 pb-3 text-sm text-gray-200">
-          {isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
+          {isBulkMovement ? <div className="space-y-1">
+            {entry.targets.map((target) => (
+              <p key={`${target.object_kind}:${target.object_id}`} data-change-target-id={target.object_id} className="break-words">
+                {label(target)}
+              </p>
+            ))}
+          </div> : isLifecycle ? <LifecycleDetails entry={entry} names={names} /> : isProperty ? <PropertyDetails entry={entry} names={names} /> : entry.details.changes.map((change) => (
             <section key={`${change.object_kind}:${change.object_id}:${change.property}`} data-change-target-id={change.object_id}>
               {isRename && (entry.details.changes.length > 1 || change.object_kind === 'arrow') && <p className="mb-1 font-medium">{propertyName(change.property, names)}</p>}
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">

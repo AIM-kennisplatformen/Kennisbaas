@@ -297,6 +297,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         // is the element tests grab to move a node. Purely an attribute — no
         // visual or behavioural effect.
         data-testid="node-drag-handle"
+        data-graph-card=""
         className={`
           relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
@@ -359,6 +360,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
               <TooltipTrigger asChild>
                 <p
                   data-testid="node-title"
+                  data-graph-title=""
                   ref={titleRef}
                   className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
                   style={fontStyle}
@@ -373,6 +375,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           ) : (
             <p
               data-testid="node-title"
+              data-graph-title=""
               ref={titleRef}
               className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
               style={fontStyle}
