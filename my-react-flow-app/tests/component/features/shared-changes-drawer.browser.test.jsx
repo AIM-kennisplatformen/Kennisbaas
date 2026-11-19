@@ -161,6 +161,34 @@ function lifecycleFeed(deleted = false, unavailable = deleted) {
   }] };
 }
 
+function largeEditFeed(category, conceptCount, arrowCount) {
+  const targets = [
+    ...Array.from({ length: conceptCount }, (_, index) => ({
+      object_id: `01960000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+      object_kind: 'concept', label: `Historical concept ${index + 1}`,
+    })),
+    ...Array.from({ length: arrowCount }, (_, index) => ({
+      object_id: `01960000-0000-7000-9000-${String(index + 1).padStart(12, '0')}`,
+      object_kind: 'arrow', label: `Historical arrow ${index + 1}`,
+    })),
+  ];
+  const changes = targets.map((target) => {
+    if (category === 'creation' || category === 'deletion') {
+      const record = { label: target.label, description: 'Retained record details.' };
+      return { ...target, property: 'record', before: category === 'deletion' ? record : null,
+        after: category === 'creation' ? record : null };
+    }
+    if (category === 'rename') return { ...target, property: 'label_forward', before: target.label, after: `${target.label} renamed` };
+    if (category === 'direction') return { ...target, property: 'flipped_direction', before: false, after: true };
+    if (category === 'type-change') return { ...target, property: 'typed', before: { type_name: 'musician' }, after: { type_name: 'band' } };
+    return { ...target, property: 'description', before: 'Earlier description', after: 'Updated description' };
+  });
+  const verbs = { creation: 'Created', deletion: 'Deleted', property: 'Updated',
+    'type-change': 'Changed type of', direction: 'Changed direction of', rename: 'Renamed' };
+  return { ...retainedFeed, items: [{ ...retainedFeed.items[0], category,
+    summary: `${verbs[category]} several objects`, targets, details: { changes } }] };
+}
+
 function wikiFeed(shared = true) {
   const original = retainedFeed.items[0];
   return { ...retainedFeed, revision: shared ? 9 : 8, items: [{
@@ -248,7 +276,7 @@ async function readableArrowRename(direction) {
   await row.getByRole('button', { expanded: false }).click();
   await expect.element(row).toHaveTextContent(new RegExp(direction, 'i'));
   await expect.element(row).toHaveTextContent('works with');
-  await expect.element(row.getByText('collaborates with', { exact: false })).toBeVisible();
+  await expect.element(row.getByText('collaborates with', { exact: true })).toBeVisible();
 }
 let screen;
 let onSelectNode;
@@ -1234,6 +1262,77 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', NINA_ID);
       await unchangedContent();
       expect(navigationFixture.filterUpdates).toEqual([]);
+    });
+  });
+
+  ScenarioOutline('Large edits count affected graph objects instead of listing their names', ({ Given, When, Then }, { category, concepts, arrows, count }) => {
+    let feed;
+    Given('Bob has a retained "<category>" affecting "<concepts>" concepts and "<arrows>" arrows', async () => {
+      feed = largeEditFeed(category, Number(concepts), Number(arrows));
+      await openWorkspace(false, feed);
+    });
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed title reports "<count>" without any affected names', async () => {
+      await expect.element(lifecycleRow()).toHaveTextContent(count);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/Historical concept|Historical arrow/);
+    });
+    When('I expand the large edit', () => lifecycleRow().getByRole('button', { expanded: false }).click());
+    Then('every affected historical name is available in its details', async () => {
+      const toggle = lifecycleRow().getByRole('button', { expanded: true }).element();
+      const details = document.getElementById(toggle.getAttribute('aria-controls'));
+      for (const target of feed.items[0].targets) {
+        await expect.element(details).toHaveTextContent(target.label);
+      }
+    });
+  });
+
+  ScenarioOutline('Rename titles show the old and new saved label without expansion', ({ Given, When, Then }, { field, before, after }) => {
+    Given('Bob has a retained "<field>" rename from "<before>" to "<after>"', () => {
+      const oldValue = before === '(empty)' ? '' : before;
+      const newValue = after === '(empty)' ? '' : after;
+      return openWorkspace(false, field === 'label' ? conceptRenameFeed(oldValue, newValue) : arrowRenameFeed(field, oldValue, newValue));
+    });
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed rename title shows "<before>" followed by "<after>"', async () => {
+      const toggle = lifecycleRow().getByRole('button', { expanded: false });
+      await expect.element(toggle).toHaveAccessibleName(expect.stringContaining(`« ${before} »`));
+      await expect.element(toggle).toHaveAccessibleName(expect.stringContaining(`to « ${after} »`));
+      await expect.element(lifecycleRow()).toHaveTextContent(`« ${before} »`);
+      await expect.element(lifecycleRow()).toHaveTextContent(`to « ${after} »`);
+      if (field !== 'label') await expect.element(toggle).toHaveAccessibleName(expect.stringContaining(field === 'label_forward' ? 'forward label' : 'backward label'));
+      expect(document.getElementById(toggle.element().getAttribute('aria-controls'))).toBeNull();
+    });
+  });
+
+  ScenarioOutline('Movement titles use directions with a twenty-degree cardinal tolerance', ({ Given, When, Then }, { x, y, direction }) => {
+    Given('Bob has a retained move by "<x>" horizontally and "<y>" vertically', () => openWorkspace(false, groupedMovement({
+      before: { x: 0, y: 0 }, after: { x: Number(x), y: Number(y) }, displacement: { x: Number(x), y: Number(y) },
+    })));
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed movement title says "<direction>" without numerical movement details', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false }))
+        .toHaveAccessibleName(`Alice Vermeer moved « Miles Davis » ${direction}`);
+      await expect.element(lifecycleRow()).toHaveTextContent(`» ${direction}`);
+      await expect.element(lifecycleRow()).not.toHaveTextContent(/Before|After|Net movement|\([+-]?\d+,\s*[+-]?\d+\)/);
+    });
+  });
+
+  ScenarioOutline('Grouped movement titles distinguish shared and differing directions', ({ Given, When, Then }, { count, pattern, direction }) => {
+    Given('Bob has a retained movement of "<count>" concepts with "<pattern>" directions', () => {
+      const feed = selectedMovementFeed('movement', false, Number(count));
+      if (pattern === 'differing') {
+        feed.items[0].details.changes[0] = { ...feed.items[0].details.changes[0],
+          before: { x: 0, y: 0 }, after: { x: 0, y: -25 }, displacement: { x: 0, y: -25 } };
+        feed.items[0].details.changes[1] = { ...feed.items[0].details.changes[1],
+          before: { x: 0, y: 0 }, after: { x: 0, y: 25 }, displacement: { x: 0, y: 25 } };
+      }
+      return openWorkspace(false, feed);
+    });
+    When('I open Changes', () => changesHandle().click());
+    Then('the collapsed grouped movement says "<direction>"', async () => {
+      await expect.element(lifecycleRow().getByRole('button', { expanded: false }))
+        .toHaveAccessibleName(`Alice Vermeer moved ${count} concepts ${direction}`);
+      await expect.element(lifecycleRow()).toHaveTextContent(`moved ${count} concepts ${direction}`);
     });
   });
 });

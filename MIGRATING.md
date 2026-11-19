@@ -189,6 +189,6 @@ All current manifests use `destructive: require-approval`. The backend helper do
 not pass `--approve`, so it cannot apply a migration that requires destructive
 approval. Use a reviewed temporary environment manifest and the CLI, approving the
 exact compound identity printed by the plan, for example
-`--approve music/0003_remove-old-field`. Approval authorizes the operation; it does
-not replace a backfill or a backup. See the upstream
+`--approve music/0003_remove-old-field`. Approval authorizes the operation; it does  
+not replace a backfill or a backup. See the upstream  
 [apply, verify, and rollback instructions](https://ds1sqe.github.io/type-bridge/guide/migrations/).

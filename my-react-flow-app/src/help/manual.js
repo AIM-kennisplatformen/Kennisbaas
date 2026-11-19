@@ -414,7 +414,7 @@ export const MANUAL_TABS = [
           {
             id: 'changes',
             term: 'Changes tab',
-            body: 'Open **Changes** on the left edge to read saved activity from the last 90 days, newest first. It includes concept and relation creation and deletion, labels, properties, type changes, arrow direction, movements, layouts and wiki editing activity. Entries show the contributors and when they changed something.',
+            body: 'Open **Changes** on the left edge to read saved activity from the last 90 days, newest first. It includes concept and relation creation and deletion, labels, properties, type changes, arrow direction, movements, layouts and wiki editing activity. Entries show the contributors and when they changed something. Edits affecting more than two concepts and relations combined show counts in the title; expand them for all affected names. Rename titles show both the old and new label.',
           },
           {
             id: 'changes-details',
@@ -424,7 +424,7 @@ export const MANUAL_TABS = [
           {
             id: 'changes-movements',
             term: 'Grouped movements',
-            body: 'When more than two concepts move together, including a layout, the entry shows only how many moved. Expand it to see all of their names, without coordinates. Movements of one or two concepts keep their names in the description and their before, after and net coordinates in the details.',
+            body: 'Movement titles describe the net direction: left, right, up, down, or a combination. A drift of up to 20 degrees from an axis still counts as straight; groups without a shared direction say they moved in different directions. When more than two concepts move together, including a layout, expand the count to see all their names without coordinates. Movements of one or two concepts keep their names in the description and their before, after and net coordinates in the details.',
           },
           {
             id: 'changes-filter',

@@ -299,3 +299,68 @@ Feature: One shared Todo and Changes drawer
       | action   |
       | movement |
       | layout   |
+
+  Scenario Outline: Large edits count affected graph objects instead of listing their names
+    Given Bob has a retained "<category>" affecting "<concepts>" concepts and "<arrows>" arrows
+    When I open Changes
+    Then the collapsed title reports "<count>" without any affected names
+    When I expand the large edit
+    Then every affected historical name is available in its details
+
+    Examples:
+      | category    | concepts | arrows | count                  |
+      | creation    | 2        | 1      | 2 concepts and 1 arrow |
+      | deletion    | 35       | 0      | 35 concepts            |
+      | property    | 3        | 0      | 3 concepts             |
+      | type-change | 3        | 0      | 3 concepts             |
+      | direction   | 0        | 3      | 3 arrows               |
+      | rename      | 0        | 3      | 3 arrows               |
+
+  Scenario Outline: Rename titles show the old and new saved label without expansion
+    Given Bob has a retained "<field>" rename from "<before>" to "<after>"
+    When I open Changes
+    Then the collapsed rename title shows "<before>" followed by "<after>"
+
+    Examples:
+      | field          | before      | after             |
+      | label          | Miles Davis | Miles Dewey Davis |
+      | label_forward  | works with  | collaborates with |
+      | label_backward | works with  | collaborates with |
+      | label_backward | works with  | (empty)           |
+      | label_forward  | (empty)     | works with        |
+
+  Scenario Outline: Movement titles use directions with a twenty-degree cardinal tolerance
+    Given Bob has a retained move by "<x>" horizontally and "<y>" vertically
+    When I open Changes
+    Then the collapsed movement title says "<direction>" without numerical movement details
+
+    Examples:
+      | x                   | y                   | direction      |
+      | 1000                | 0                   | right          |
+      | -1000               | 0                   | left           |
+      | 0                   | -1000               | up             |
+      | 0                   | 1000                | down           |
+      | 1000                | 363.97023426620234  | right          |
+      | 1000                | -363.97023426620234 | right          |
+      | -1000               | 363.97023426620234  | left           |
+      | -1000               | -363.97023426620234 | left           |
+      | 363.97023426620234   | -1000               | up             |
+      | -363.97023426620234  | -1000               | up             |
+      | 363.97023426620234   | 1000                | down           |
+      | -363.97023426620234  | 1000                | down           |
+      | 1000                | -364                | up and right   |
+      | -364                | 1000                | down and left  |
+      | 1000                | -1000               | up and right   |
+      | -1000               | -1000               | up and left    |
+      | 1000                | 1000                | down and right |
+      | -1000               | 1000                | down and left  |
+
+  Scenario Outline: Grouped movement titles distinguish shared and differing directions
+    Given Bob has a retained movement of "<count>" concepts with "<pattern>" directions
+    When I open Changes
+    Then the collapsed grouped movement says "<direction>"
+
+    Examples:
+      | count | pattern   | direction               |
+      | 3     | shared    | right                   |
+      | 2     | differing | in different directions |
