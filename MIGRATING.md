@@ -132,6 +132,134 @@ The implementation is in
 [`knowledgebase.py`](backend/app/services/knowledgebase.py), and
 [`graph_v2.py`](backend/app/routers/graph_v2.py).
 
+### Manual release from a workstation
+
+Use [`scripts/deploy-with-migrations.mjs`](scripts/deploy-with-migrations.mjs)
+for the existing, single-host Dokploy Compose deployment. It keeps Dokploy in
+charge of routing and deployment history; SSH runs the maintenance, backup and
+database operations. **Merge the reviewed change into `development`, but do not
+push `main` yourself.** After confirmation, the script disables auto-deploy and
+later fast-forwards `origin/main` without force, so the push cannot start an
+ungated deployment. The selected commit must be the current pushed
+`development` or `main` commit and must already contain this tooling.
+
+Prerequisites:
+
+- Run the owning release lanes and rehearse the populated-database upgrade and
+  paired restore on an isolated deployment first. The script's focused safety
+  tests are not proof that an arbitrary migration preserves production data.
+- Node 22+, Git push access for release tags and `main`, and SSH key access from
+  the workstation. The VPS needs Python 3.12+, Docker Compose and passwordless
+  `sudo -n` for the reviewed Python worker and Docker operations.
+- Dokploy must use GitHub, track `main`, deploy on the SSH host, use its default
+  Docker Compose command and generate `.env` beside the base `docker-compose.yml`.
+  Stack mode, custom commands, extra file mounts, isolated projects and remote
+  build/deploy servers are rejected. The API key needs configuration and
+  deployment permissions, including reading the deployment queue.
+- All published app/database ports must bind to loopback. All public frontend,
+  API and collaboration routes must be explicit Traefik `Host` rules with a
+  watched, bind-mounted file-provider directory. The script refuses a direct
+  public port that could bypass maintenance.
+- Existing TypeDB 3.12.3 and collaboration journal volumes must be named volumes
+  mounted at `/var/lib/typedb/data` and `/app/data`. Infrastructure, server-version,
+  port and volume changes need a separate reviewed procedure. Deploy environment
+  changes separately; do not edit Dokploy settings during a migration release.
+- Announce the window and have users finish and confirm edits. Unaccepted
+  offline-tab edits cannot be recovered by a server-side release script.
+
+First inspect without an API token or any writes:
+
+```bash
+node scripts/deploy-with-migrations.mjs \
+  --host operator@vps.example \
+  --app-name your-dokploy-compose-project \
+  --inspect
+```
+
+Set the Dokploy URL and a private API key locally, then request a read-only plan:
+
+```bash
+export DOKPLOY_URL=https://dokploy.example.nl
+printf 'Dokploy API key: '
+read -r -s DOKPLOY_API_KEY
+printf '\n'
+export DOKPLOY_API_KEY
+
+node scripts/deploy-with-migrations.mjs \
+  --host operator@vps.example \
+  --dokploy-url "$DOKPLOY_URL" \
+  --compose-id YOUR_COMPOSE_ID \
+  --ref development
+```
+
+Repeat that command with `--execute` when ready. It requires an interactive
+terminal and the exact `project@full-commit` confirmation. The API key never
+appears in arguments, archives or SSH/Git subprocess environments. Do not put it
+in a tracked file or paste it into chat.
+
+The release builds matching images before downtime, publishes a unique
+`kennisbaas-release-*` tag, fences all public hosts, and verifies the maintenance
+marker externally before draining anything. It acquires and records exact per-KB
+maintenance ownership, drains unloaded streams too, and stops writers cleanly.
+It copies the entire stopped TypeDB store and collaboration directory, including
+SQLite WAL state, into paired cold backups with checksums. A deployment that was
+already stopped gets an additional cold backup before its old services start
+privately for drain/recovery.
+
+A one-off new backend container applies and verifies the registry and every
+knowledgebase workspace without serving requests. Missing databases or migration
+journals are errors, not permission to create replacements. Registry records,
+graph/wiki values, immutable IDs and checkpoints are fingerprinted against the
+old-runtime baseline. Empty newly introduced registry types are ignored, but
+changed existing data fails preservation checks. There is no automatic backfill
+or destructive approval.
+
+Only then does Dokploy deploy the pinned tag. The script checks the checkout SHA,
+prepared/running image IDs, health, volume identity, migration state and preserved
+data; releases only its recorded maintenance owners; and checks authorized
+knowledgebase startup reads before removing the gate. The previous branch and
+auto-deploy setting are restored on success. An uncertain deployment submission
+is never resubmitted automatically.
+
+#### Interrupted release and recovery
+
+After fencing, a failure reasserts maintenance and attempts to keep auto-deploy
+disabled. If SSH or the API is unreachable, that state is explicitly uncertain:
+check it yourself before any other push or deploy. The script does not retry a
+failed release, automatically restart the previous application, or restore data.
+
+Each release retains root-private files outside Dokploy's replaceable checkout:
+
+- `/var/lib/kennisbaas-releases/<project>/<release>/state.json`: phase, commit,
+  previous settings, exact ownership tuples, image IDs and preservation baseline.
+- The same directory holds original container/Compose configuration, environment
+  snapshots and build logs. **These files contain credentials.**
+- `/var/backups/kennisbaas/<project>/<release>/drained/`: `typedb.tar`,
+  `hocuspocus.tar`, checksums and configuration snapshots. `before-recovery/`
+  additionally exists when the app was initially stopped.
+- The project's `active.json` blocks another scripted release until recovery is
+  explicitly reconciled. Old and candidate images retain release-specific tags.
+
+Keep the gate and auto-deploy disabled while inspecting the queue, logs, migration
+journals and recorded phase. Resolve a failure with a reviewed forward operation
+or an explicitly authorized paired restore, never by deleting a journal or volume.
+Follow [maintenance ownership recovery](hocuspocus-server/README.md#recovering-interrupted-maintenance)
+for exact lease reconciliation. Only after database/application verification,
+ownership release and safe reopening should the operator clear the active marker
+and restore Dokploy's original settings. Do not simply remove the marker to retry.
+
+Backups stay on the VPS, are not pruned automatically, and are not an off-host
+disaster-recovery copy. Store a protected off-host copy under your backup policy.
+Rehearse using an isolated Dokploy deployment and a separate test repository:
+the release command intentionally promotes that repository's `main`, so a clone
+pointing at the production origin is not an isolated release rehearsal.
+
+The focused local safety check is:
+
+```bash
+node --test scripts/deploy-with-migrations.test.mjs
+```
+
 ### Upgrade existing databases explicitly
 
 1. Inventory every affected knowledgebase, its workspace, and its backing database.
@@ -160,6 +288,7 @@ The implementation is in
    include `-f docker-compose.yml` before `exec`. The example assumes a running
    backend container with the new code and writers already quiesced. It does not
    drain collaboration, run a backfill, or approve destructive operations.
+
 5. Run `migration verify --environment <name>` with a temporary environment manifest
    for every target, then check the changed behavior and preserved application data.
 6. Restart backend and collaboration services with matching code, reconnect clients,

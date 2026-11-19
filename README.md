@@ -182,6 +182,19 @@ The local override selects the `development` target, supplies runtime Vite
 environment values, and keeps source bind mounts, dependency volume, and HMR.
 `vite preview` remains a local preview command, not a production server.
 
+### Releases with database migrations
+
+Use the workstation-invoked
+[`deploy-with-migrations.mjs`](scripts/deploy-with-migrations.mjs) release command
+for coordinated SSH maintenance and Dokploy deployment. Merge reviewed, tested
+changes into `development`; the command disables auto-deploy before promoting
+`main`. Do not manually push `main` first for a migration release.
+
+See [the release procedure and recovery instructions](MIGRATING.md#manual-release-from-a-workstation)
+for credentials, a read-only plan, explicit execution confirmation, paired
+backups and failure handling. Creating or testing this script does not deploy
+the application.
+
 ### Help pages and PDF
 
 The public manual starts at `/help/basics`. Sections and individual topics have
