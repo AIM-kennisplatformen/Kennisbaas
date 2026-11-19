@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import logging
 import secrets
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
+from app.services.collaboration_presence import PresenceUnavailableError, collaboration_presence
 from app.services.email import EmailDeliveryError, email_service
 from app.services.credential_tokens import issue_credential_token
+from app.services.knowledgebase import knowledgebase_service
 from app.services.user_registry import (
     DuplicateEmailError,
     LastAdminError,
@@ -203,3 +206,66 @@ async def delete_user(
             ) from exc
 
     await run_in_threadpool(_delete)
+
+
+# ── Who is online ────────────────────────────────────────────────────────────
+
+
+class OnlineEditorResponse(BaseModel):
+    name: str
+    connected_at: datetime
+    last_change_at: datetime | None
+
+
+class OnlineKnowledgebaseResponse(BaseModel):
+    kb_slug: str
+    # The registry name; None when the room's knowledgebase is no longer registered.
+    name: str | None
+    last_change_at: datetime | None
+    editors: list[OnlineEditorResponse]
+
+
+class OnlineResponse(BaseModel):
+    checked_at: datetime
+    knowledgebases: list[OnlineKnowledgebaseResponse]
+
+
+@router.get("/online", response_model=OnlineResponse)
+async def who_is_online(_: UserRecord = Depends(require_admin)) -> OnlineResponse:
+    """Who has a knowledgebase open in the editor right now.
+
+    A deploy restarts the collaboration server and disconnects these people.
+    An unanswered collaboration server is a 503, never an empty list.
+    """
+
+    def _online() -> OnlineResponse:
+        try:
+            snapshot = collaboration_presence.fetch()
+        except PresenceUnavailableError as exc:
+            logger.warning("Online overview unavailable: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The collaboration server did not answer, so it is unknown who is online.",
+            ) from exc
+        names = {kb.slug: kb.name for kb in knowledgebase_service.list_kbs()}
+        return OnlineResponse(
+            checked_at=snapshot["generatedAt"],
+            knowledgebases=[
+                OnlineKnowledgebaseResponse(
+                    kb_slug=room["kbSlug"],
+                    name=names.get(room["kbSlug"]),
+                    last_change_at=room.get("lastChangeAt"),
+                    editors=[
+                        OnlineEditorResponse(
+                            name=editor["name"],
+                            connected_at=editor["connectedAt"],
+                            last_change_at=editor.get("lastChangeAt"),
+                        )
+                        for editor in room["editors"]
+                    ],
+                )
+                for room in snapshot["rooms"]
+            ],
+        )
+
+    return await run_in_threadpool(_online)

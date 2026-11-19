@@ -697,6 +697,42 @@ test('runtime uses v4 connection and document lifecycle hooks', async () => {
   }
 });
 
+test('runtime presence follows connect, edit and disconnect for the admin overview', async () => {
+  const fakes = createFakes();
+  const previousLog = console.log;
+  console.log = () => {};
+  try {
+    const runtime = createRuntime({
+      roomIdleMaxWarmDocuments: 2,
+      backendClient: { async inspectStartup() { return {}; } },
+      verifyToken: async () => ({}),
+      serverFactory: fakes.serverFactory,
+      httpServerFactory: fakes.httpServerFactory,
+      serviceToken: 'service-token',
+    });
+    const presence = () => invokeHandler(fakes.captured.handler, '/presence', 'GET', { authorization: 'Bearer service-token' });
+
+    await fakes.captured.options.connected({
+      context: { user: { name: 'alice' } }, documentName: 'kb-music', socketId: 'socket-1', instance: fakes.server.hocuspocus,
+    });
+    let snapshot = await presence();
+    assert.equal(snapshot.status, 200);
+    assert.deepEqual(snapshot.body.rooms.map((room) => [room.kbSlug, room.editors[0].name, room.editors[0].lastChangeAt]), [
+      ['music', 'alice', null],
+    ]);
+
+    await fakes.captured.options.onChange({ documentName: 'kb-music', socketId: 'socket-1' });
+    snapshot = await presence();
+    assert.notEqual(snapshot.body.rooms[0].editors[0].lastChangeAt, null);
+
+    await fakes.captured.options.onDisconnect({ context: { user: { name: 'alice' } }, documentName: 'kb-music', socketId: 'socket-1' });
+    assert.deepEqual((await presence()).body.rooms, []);
+    await runtime.close();
+  } finally {
+    console.log = previousLog;
+  }
+});
+
 test('real v4 core dispatches connected with its registered Document and Connection', async () => {
   const fakes = createFakes();
   const logs = [];

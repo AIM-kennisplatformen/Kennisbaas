@@ -148,6 +148,20 @@ room loads are included in shutdown. These bounds cover lifecycle waits, not
 arbitrary event-loop stalls, graph-loading I/O or worker failure; maintenance
 remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
+### Control route for presence
+
+Service-authenticated `GET /presence` lists who has a room open on this
+process. The response is `{ "generatedAt", "rooms": [{ "documentName",
+"kbSlug", "lastChangeAt", "editors": [{ "name", "connectedAt",
+"lastChangeAt" }] }] }`. Each editor is one WebSocket on one room, so one
+person with two tabs appears twice. `lastChangeAt` is the last document update
+received from that socket. Awareness traffic such as cursors does not count,
+and server-side changes count for nobody. The list is process-local and starts
+empty after a restart, like the sockets themselves. The backend's admin-only
+`GET /admin/online` reads it for the editor's **Online** tab, so an admin can
+see who a deploy would disconnect. An unanswered route is reported as
+unknown, never as "nobody online".
+
 ## Persistence ownership
 
 `typedb-sync.js` hydrates stable nested records and delegates logical field tracking to `graph-change-tracker.js`. A document-local semantic cache retains prior field presence and typed-scope values. Deep observers coalesce touched records per transaction; ordinary captures contain identities plus pending fields, positions contain both coordinates, and optional removals become explicit nulls. Derived `has_wiki` and hydration do not dirty persisted graph content.
