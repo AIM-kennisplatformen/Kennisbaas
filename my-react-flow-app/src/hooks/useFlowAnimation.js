@@ -3,6 +3,7 @@ import { useReactFlow } from '@xyflow/react';
 import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from '../utils/cytoscapeLayout';
 import { useYjs } from '../contexts/YjsContext';
 import { createFcoseAnimation } from '../utils/fcoseAnimation';
+import { snapPositionToGrid } from '../utils/graphLayoutGeometry';
 
 const DEBUG_LAYOUT = import.meta.env.DEV && import.meta.env.VITE_DEBUG_GRAPH_PROJECTION === 'true';
 
@@ -436,6 +437,9 @@ export function useFlowAnimation(nodes, edges, setNodes) {
       tilingPaddingVertical: 20,
       tilingPaddingHorizontal: 20
     });
+    if (options.snapToGrid) {
+      for (const id of Object.keys(newPositions)) newPositions[id] = snapPositionToGrid(newPositions[id]);
+    }
     
     const targetPositions = nodes.map(node => newPositions[node.id] || node.position);
     

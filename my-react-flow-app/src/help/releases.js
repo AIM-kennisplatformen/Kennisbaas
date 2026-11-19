@@ -34,6 +34,9 @@ export const RELEASES = [
       '`Mod+D` duplicates the selection and `Mod+A` selects every card on the map. A pasted concept gets “(copy)” only when its title is already taken, and pasting into another knowledge base says what it had to leave out.',
       '`Delete` now also removes the selected concepts, after the same question as `Backspace`.',
       'Keys you press in a dialog, such as this manual, no longer act on the map behind it.',
+      'The bottom toolbar now has a **Snap grid** toggle. Cards have normal sizes in multiples of 12, and dragging a selection onto the grid keeps its relative spacing.',
+      '**Layout** snaps selected cards to the grid or arranges them into a row, column or a grid with your choice of columns. **Apply layout** offers three automatic arrangements for the selection; unselected cards stay put and each arrangement can be undone at once.',
+      'Snap lines help align card borders while dragging. They also work on a whole selection, take priority over the grid and release when you move the pointer farther.',
     ],
   },
   {

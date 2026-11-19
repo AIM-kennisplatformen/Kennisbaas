@@ -10,6 +10,9 @@ import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
 import { useFcoseLayout } from './hooks/useFcoseLayout';
 import { useGraphBounds } from './hooks/useGraphBounds';
+import { useGraphLayoutTools } from './hooks/useGraphLayoutTools';
+import { GraphLayoutOverlay } from './components/GraphLayoutOverlay';
+import { LAYOUT_BUSY_MESSAGE } from './utils/graphHistoryText';
 import { useCanvasClipboard } from './hooks/useCanvasClipboard';
 import { useCanvasEscapeKey } from './hooks/useCanvasEscapeKey';
 import { graphClipboardStore } from './clipboard/graphClipboardStore';
@@ -619,6 +622,25 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
   const layoutContextRef = useRef(null);
   layoutContextRef.current = { ydoc, roomGeneration, teamSlug, teamId: entryContext?.teamId, schemaReady };
+  // Track measured extrema incrementally. Pointer movement does not rescan
+  // every footprint, and selection count is independent of geometry changes.
+  const { bounds: graphBounds, selectedCount } = useGraphBounds(nodes);
+  // The deferred CCN timer must not select a node that is being deleted or cut.
+  const cancelPendingSelection = useCallback(() => {
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+  }, []);
+  const layoutNotifyRef = useRef(null);
+  const notifyLayoutBusy = useCallback(() => layoutNotifyRef.current?.(LAYOUT_BUSY_MESSAGE), []);
+  const layoutTools = useGraphLayoutTools({
+    ydoc, selectedCount, canUserMutate, isAnimating, isDragging: draggingNodeId !== null,
+    containerRef: reactFlowContainerRef, syncAllPositions, onBusy: notifyLayoutBusy, onMenuOpen: cancelPendingSelection,
+  });
+  const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
+    [applyFcosePositions, layoutTools.gridEnabled]);
 
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
@@ -722,6 +744,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
   const onNodesChange = useCallback(
     (changes) => {
+      changes = layoutTools.adjustChanges(changes);
       if (changes.some((change) => change.type === 'select' && change.selected)) setSelectedArrow(null);
       setNodes((nodesSnapshot) => {
         let filteredChanges = changes;
@@ -836,7 +859,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         return updatedNodes;
       });
     },
-    [draggingNodeId, scheduleConceptActivation, subtitleMeasurementKeysById, subtitleSchemaKey],
+    [draggingNodeId, layoutTools.adjustChanges, scheduleConceptActivation, subtitleMeasurementKeysById, subtitleSchemaKey],
   );
 
   // A plain click on the only selected concept that is not the open one opens it
@@ -1413,13 +1436,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     const dragged = liveNodes.find((current) => current.id === node.id) ?? node;
     const targets = dragged.selected ? liveNodes.filter((current) => current.selected) : [dragged];
     dragTargetsRef.current = { document: ydoc, ids: targets.map((current) => String(current.id)) };
+    cancelPendingSelection();
+    layoutTools.beginDrag(node.id);
     setDraggingNodeId(node.id);
-  }, [getNodes, stopAnimation, ydoc]);
+  }, [cancelPendingSelection, getNodes, layoutTools.beginDrag, stopAnimation, ydoc]);
 
 
   // Track when dragging stops - sync position to Y.js
   const onNodeDragStop = useCallback((_event, node) => {
     setDraggingNodeId(null);
+    const snappedPositions = layoutTools.endDrag();
 
     const drag = dragTargetsRef.current;
     dragTargetsRef.current = null;
@@ -1432,7 +1458,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     const ids = drag?.ids ?? (draggedLive?.selected
       ? liveNodes.filter((current) => current.selected).map((current) => String(current.id))
       : [String(node.id)]);
-    const positions = ids.map((id) => ({ id, position: (byId.get(id) ?? (id === String(node.id) ? node : null))?.position }));
+    const positions = snappedPositions ?? ids.map((id) => ({ id, position: (byId.get(id) ?? (id === String(node.id) ? node : null))?.position }));
     if (syncAllPositions(positions) === false) {
       const rejectedIds = new Set(positions.map(({ id }) => String(id)));
       setNodes((current) => layoutContextRef.current.ydoc === ydoc
@@ -1448,11 +1474,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         at: Date.now(),
       };
     }
-  }, [entitiesMap, getNodes, setNodes, syncAllPositions, ydoc]);
+  }, [entitiesMap, getNodes, layoutTools.endDrag, setNodes, syncAllPositions, ydoc]);
 
-  // Track measured extrema incrementally. Pointer movement does not rescan
-  // every footprint, and selection count is independent of geometry changes.
-  const { bounds: graphBounds, selectedCount } = useGraphBounds(nodes);
   const dynamicMinZoom = useMemo(() => {
     const bounds = graphBounds;
     return getDynamicMinZoom({
@@ -1516,7 +1539,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     draggingNodeId,
     graphSubset,
     canUserMutate,
-    applyFcosePositions,
+    applyFcosePositions: applyFcoseWithGrid,
     isAnimating,
     stopAnimation,
     layoutContextRef,
@@ -1678,6 +1701,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     sharedDrawerOpen,
     layoutRun,
   });
+  layoutNotifyRef.current = notifyHistory;
 
   // --- Graph clipboard (copy, cut, paste, duplicate, select all) ---
   // The wiring lives in useCanvasClipboard, shared with the component-test
@@ -1686,16 +1710,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const detailPanelWidthRef = useRef(detailPanelWidth);
   detailPanelWidthRef.current = detailPanelWidth;
   const deleteFromContextMenuRef = useRef(null);
-
-  // The deferred CCN timer must not select a node that is being deleted or cut.
-  const cancelPendingSelection = useCallback(() => {
-    if (pendingSelectionTimerRef.current) {
-      clearTimeout(pendingSelectionTimerRef.current);
-      pendingSelectionTimerRef.current = null;
-      pendingSelectionRef.current = null;
-    }
-  }, []);
-
   const canvasClipboard = useCanvasClipboard({
     ydoc,
     schema,
@@ -2391,6 +2405,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         <MemoFloatingButtonBar
           dispatch={dispatch}
           clipboard={canvasClipboard.toolbar}
+          layoutTools={layoutTools}
           identityPanel={identityPanel}
           isAnimating={isAnimating}
           history={history}
@@ -2448,7 +2463,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onMove={handleViewportMove}
           attributionPosition="bottom-left"
           proOptions={FLOW_PRO_OPTIONS}
-        />
+        >
+          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} />
+        </ReactFlow>
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}
         <InlineEdgeLabelInput

@@ -1,4 +1,4 @@
-import { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
@@ -67,6 +67,8 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const editValueRef = useRef('');
   const inputRef = useRef(null);
   const titleRef = useRef(null);
+  const cardRef = useRef(null);
+  const cardContentRef = useRef(null);
   // Store the title value at the moment editing started, for Escape revert
   const originalTitleRef = useRef('');
   const labelInputRef = useRef(null);
@@ -100,12 +102,37 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const subtitleSignature = JSON.stringify(subtitleLines);
   const subtitleMeasurementRequestKey = data.subtitleMeasurementRequestKey ?? subtitleSignature;
 
-  // Subtitle values and schema metadata arrive outside React Flow's node
-  // measurement cycle. Refresh after the DOM changes so both dimensions and
-  // the four handle positions reflect the current rendered content.
-  useEffect(() => requestMeasurement(String(id), () => {
-    data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
-  }), [data.onSubtitleMeasured, id, requestMeasurement, subtitleMeasurementRequestKey]);
+  // Measure natural content, not the rounded card: the content can shrink again
+  // and observing it cannot feed the card's rounding back into its own size.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const content = cardContentRef.current;
+    let cancelMeasurement;
+    let previousWidth;
+    let previousHeight;
+    const measure = (entries) => {
+      const box = entries?.[0]?.borderBoxSize?.[0];
+      const naturalSize = box ?? getComputedStyle(content);
+      const width = Math.ceil((box ? box.inlineSize : parseFloat(naturalSize.width)) / 12) * 12;
+      const height = Math.ceil((box ? box.blockSize : parseFloat(naturalSize.height)) / 12) * 12;
+      if (width === previousWidth && height === previousHeight) return;
+      previousWidth = width;
+      previousHeight = height;
+      card.style.width = `${width}px`;
+      card.style.height = `${height}px`;
+      cancelMeasurement?.();
+      cancelMeasurement = requestMeasurement(String(id), () => {
+        data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      cancelMeasurement?.();
+    };
+  }, [data.onSubtitleMeasured, entityType, id, isEditing, requestMeasurement, subtitleMeasurementRequestKey, title, unfinished]);
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)
@@ -298,8 +325,9 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         // visual or behavioural effect.
         data-testid="node-drag-handle"
         data-graph-card=""
+        ref={cardRef}
         className={`
-          relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
+          relative min-w-[144px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
           ${isCCN
             ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-[1.2]'
@@ -313,6 +341,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           }
         `}
         style={{
+          transitionProperty: 'background-color, box-shadow, transform, translate, scale, opacity',
           ...(isCCN ? {
             boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
           } : isFlowSelected ? {
@@ -329,6 +358,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           style={{ backgroundColor: entityColor }}
         />
 
+        <div ref={cardContentRef} className="mx-auto w-max min-w-[140px] max-w-[220px]">
         <div className="flex">
           <span
             className="inline-flex items-center rounded-br-md px-2.5 pb-0.75 pt-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.16em] text-white/95"
@@ -397,6 +427,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
               ))}
             </div>
           )}
+        </div>
         </div>
       </div>
 

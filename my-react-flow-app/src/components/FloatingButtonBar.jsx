@@ -1,6 +1,7 @@
 import { Button } from './ui/button';
 import { UndoToolbar } from './UndoToolbar';
 import { ClipboardToolbar } from './ClipboardToolbar';
+import { SelectionLayoutToolbar } from './SelectionLayoutToolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { LAYOUT_BUSY_MESSAGE, LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
 import { HelpButton } from '../help/HelpButton';
@@ -37,6 +38,7 @@ export function FloatingButtonBar({
   isAnimating = false,
   history = null,
   clipboard = null,
+  layoutTools = null,
   historyFeedback = null,
   onNotify = null,
 }) {
@@ -109,6 +111,7 @@ export function FloatingButtonBar({
       >
         {clipboard && <ClipboardToolbar clipboard={clipboard} />}
         {history && <UndoToolbar history={history} feedback={historyFeedback} dispatch={dispatch} />}
+        {layoutTools && <SelectionLayoutToolbar layoutTools={layoutTools} />}
         <div data-action-section="" role="group" aria-label="View controls" className="graph-action-section">
           {/* Fit Map Button */}
           <Hint label="Show the whole map" detail="Also closes the open concept and clears the selection" describes>

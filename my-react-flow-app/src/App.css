@@ -36,11 +36,6 @@
   color: #888;
 }
 
-/* React Flow background dot pattern */
-.react-flow__renderer {
-  background-image: radial-gradient(circle, #f3f3f3 0.8px, transparent 0.8px);
-  background-size: 8px 8px;
-}
 
 /* React Flow specific styles */
 .react-flow__node.selected {

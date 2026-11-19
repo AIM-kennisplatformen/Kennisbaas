@@ -37,6 +37,9 @@ import { isPlainNodeClick } from '@/utils/conceptClick';
 import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
 import { useFcoseLayout } from '@/hooks/useFcoseLayout';
+import { useGraphLayoutTools } from '@/hooks/useGraphLayoutTools';
+import { GraphLayoutOverlay } from '@/components/GraphLayoutOverlay';
+import { applyFlowNodeChanges, restoreNodePositions } from '@/utils/flowNodeChanges';
 import { useYjs } from '@/contexts/YjsContext';
 import schema from '../../fixtures/musicSchema.json';
 import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
@@ -126,7 +129,7 @@ registerBuiltinCommands();
 // The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
 function UndoLayer({
   nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
-  selectedId, clearCcn, clipboard,
+  selectedId, clearCcn, clipboard, layoutTools, onAnimatingChange,
 }) {
   const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
@@ -134,11 +137,14 @@ function UndoLayer({
   const { fitView } = useReactFlow();
   const { ydoc, canUserMutate } = useYjs();
   const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, edges, setNodes);
+  useEffect(() => onAnimatingChange(isAnimating), [isAnimating, onAnimatingChange]);
+  const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
+    [applyFcosePositions, layoutTools.gridEnabled]);
   const layoutContextRef = useRef(null);
   layoutContextRef.current = { ydoc, roomGeneration: 0, teamSlug: 'music', teamId: null, schemaReady: true };
   const autoSeededRunRef = useRef(false);
   const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
-    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, canUserMutate, applyFcosePositions, isAnimating, stopAnimation, layoutContextRef,
+    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, canUserMutate, applyFcosePositions: applyFcoseWithGrid, isAnimating, stopAnimation, layoutContextRef,
     autoSeededRunRef, updateLayoutMetrics: NOOP,
   });
   useEffect(() => { onLayoutReady({ handleFcoseLayout }); }, [handleFcoseLayout, onLayoutReady]);
@@ -165,6 +171,7 @@ function UndoLayer({
       dispatch={dispatch}
       history={history}
       clipboard={clipboard}
+      layoutTools={layoutTools}
       historyFeedback={feedback}
       onNotify={notify}
       isAnimating={isAnimating}
@@ -618,6 +625,27 @@ function GraphWorkspaceBody({
     clearTimeout(pendingNavigationRef.current);
     pendingNavigationRef.current = null;
   }, []);
+  const layoutContainerRef = useRef(null);
+  const [layoutAnimating, setLayoutAnimating] = useState(false);
+  const [layoutDragging, setLayoutDragging] = useState(false);
+  const layoutTools = useGraphLayoutTools({
+    ydoc, selectedCount: selectedIds.size, canUserMutate, isAnimating: layoutAnimating, isDragging: layoutDragging,
+    containerRef: layoutContainerRef, syncAllPositions, onMenuOpen: cancelPendingSelection,
+  });
+  const onLayoutNodesChange = (changes) => {
+    const adjusted = layoutTools.adjustChanges(changes);
+    onNodesChange(adjusted);
+    const positions = adjusted.filter((change) => change.type === 'position');
+    if (positions.length > 0) setFlowNodes((current) => applyFlowNodeChanges(positions, current));
+  };
+  const onLayoutDragStop = () => {
+    setLayoutDragging(false);
+    const positions = layoutTools.endDrag();
+    if (positions && syncAllPositions(positions) === false) {
+      const ids = new Set(positions.map(({ id }) => id));
+      setFlowNodes((current) => restoreNodePositions(current, ids, ydoc.getMap('entities')));
+    }
+  };
   const closeContextMenu = useCallback(() => setMenuState(null), []);
   const { dispatch } = useCommandDispatch({
     selectedNode: selectedNodeRef.current,
@@ -647,6 +675,7 @@ function GraphWorkspaceBody({
     <JotaiProvider store={store}>
       <YjsProvider value={yjs}>
         <div
+          ref={layoutContainerRef}
           data-testid="graph-workspace"
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650, ...(undoToolbar ? { position: 'relative' } : {}) }}
           onKeyDown={(event) => {
@@ -703,7 +732,10 @@ function GraphWorkspaceBody({
               onNodesDelete={onNodesDelete}
               deleteKeyCode={DELETE_KEY_CODE}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
-              onNodesChange={undoToolbar ? onNodesChange : undefined}
+              onNodesChange={undoToolbar ? onLayoutNodesChange : undefined}
+              onNodeDragStart={undoToolbar ? (_event, node) => { cancelPendingSelection(); setLayoutDragging(true); layoutTools.beginDrag(node.id); } : undefined}
+              onNodeDragStop={undoToolbar ? onLayoutDragStop : undefined}
+              selectNodesOnDrag={false}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
               onEdgeContextMenu={(event, edge) => {
                 event.preventDefault();
@@ -733,7 +765,7 @@ function GraphWorkspaceBody({
               }}
               fitView
             >
-              <Background />
+              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
             </ReactFlow>
             {appKeyboard && (
               <AppKeyboardBridge
@@ -777,6 +809,8 @@ function GraphWorkspaceBody({
                 selectedId={selectedId}
                 clearCcn={clearCcn}
                 clipboard={clipboardToolbar ? clipboardBridge?.canvas.toolbar : null}
+                layoutTools={layoutTools}
+                onAnimatingChange={setLayoutAnimating}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (

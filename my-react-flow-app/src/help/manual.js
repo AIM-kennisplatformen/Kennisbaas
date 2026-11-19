@@ -299,6 +299,37 @@ export const MANUAL_TABS = [
         ],
       },
       {
+        id: 'layout-tools',
+        title: 'Arrange the map',
+        rows: [
+          {
+            id: 'snap-grid',
+            term: 'Show the grid',
+            body: '**Snap grid** in the bottom toolbar shows or hides a 12-unit grid. While it is on, moving cards snaps them to it. Turning it on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
+          },
+          {
+            id: 'selection-layout',
+            term: 'Arrange a selection',
+            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make column**, **Make grid** and **Apply layout** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
+          },
+          {
+            id: 'layout-rows-columns',
+            term: 'Rows, columns and grids',
+            body: 'A row follows the cards’ current left-to-right order; a column follows their top-to-bottom order. A grid follows their current reading order, with a choice of 2, 3, 4, 5, 10, 15 or 20 columns. Arrangements start at the selection’s top-left and leave 24 units between normal card borders. With the grid on, their final positions also snap to it.',
+          },
+          {
+            id: 'selected-layout-algorithms',
+            term: 'Automatic arrangements',
+            body: '**Apply layout** offers **fCoSE**, **Cola** and **AVSDF**. The calculation uses only the selected concepts and the relations between them. Unselected concepts stay where they are.',
+          },
+          {
+            id: 'border-snap-lines',
+            term: 'Align while dragging',
+            body: 'Near another visible card’s border, a horizontal or vertical snap line appears within 6 screen pixels and attracts the dragged card within 3. Move the pointer farther to release it. A dragged selection aligns by its outer bounding box without changing its internal spacing. Snap lines take priority over the grid. Offscreen cards and cards more than half a canvas away along the line do not supply guides; nearly coincident guides keep the nearer source.',
+          },
+        ],
+      },
+      {
         id: 'copy-paste',
         title: 'Copy and paste',
         rows: [
