@@ -272,7 +272,7 @@ export const MANUAL_TABS = [
           {
             id: 'select',
             term: 'Select',
-            body: 'Drag on empty canvas to draw a box; every card it touches is selected. `Shift`-click adds a card or takes it out again. The open concept stays open.',
+            body: 'Drag on empty canvas to draw a box; every card it touches is selected. As you shrink the box, cards outside it are deselected. `Shift`-click adds a card or takes it out again. The open concept stays open.',
             figure: 'selection',
           },
           {

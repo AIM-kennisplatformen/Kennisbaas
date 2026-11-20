@@ -38,6 +38,7 @@ export const RELEASES = [
       'The bottom toolbar has a **Snap grid** toggle with a dotted icon. Darker grid dots hide when zooming out brings them closer than 3 screen pixels, without turning snapping off. Dragging a selection onto the grid keeps its relative spacing.',
       '**Layout** smoothly arranges selected cards into a row or a chosen number of columns, with 36-unit gaps. **Make columns** includes **1 column** instead of a separate column command. **Make circle** and **Make network** follow it directly. Unselected cards stay put, and each finished arrangement is one undo step; **Undo** during a transition cancels it without undoing earlier work.',
       'More prominent dashed snap lines align card borders and centers, with longer 6-pixel dashes and 3-pixel gaps. They appear and snap at the same 6-pixel distance, in the grid-dot color. Visible cards can supply guides up to 67% of the canvas size away along the guide. Guides also work on a whole selection, override the grid and release when you move the pointer farther.',
+      'Shrinking the selection box now deselects cards as soon as they are outside it.',
     ],
   },
   {

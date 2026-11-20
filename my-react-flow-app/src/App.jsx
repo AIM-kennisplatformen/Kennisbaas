@@ -746,6 +746,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     (changes) => {
       changes = layoutTools.adjustChanges(changes);
       if (changes.some((change) => change.type === 'select' && change.selected)) setSelectedArrow(null);
+      // Capture the gesture with the batch; the updater can run after pointer-up.
+      const isBoxSelecting = boxSelectingRef.current;
       setNodes((nodesSnapshot) => {
         let filteredChanges = changes;
         
@@ -758,7 +760,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         // Multi-select detection: shift key held OR selection-box selecting
         // multiple nodes in one batch. In either case CCN must NOT activate
         // and we must NOT force single-selection.
-        const isMultiSelect = shiftKeyRef.current || boxSelectingRef.current || newSelections.length > 1;
+        const isMultiSelect = shiftKeyRef.current || isBoxSelecting || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
@@ -796,7 +798,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         // 1. draggingNodeId is already set, OR
         // 2. We have position + select changes together, OR
         // 3. We detect drag starting heuristic
-        const isDragOperation = draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting;
+        // A shrinking marquee can deselect many nodes without moving any of them.
+        const isDragOperation = !isBoxSelecting
+          && (draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting);
         
         if (isDragOperation) {
           // Filter out all selection changes during drag to preserve selection state
