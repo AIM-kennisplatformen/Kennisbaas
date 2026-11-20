@@ -1,6 +1,8 @@
 # Flow Project
 
 PoC door Robert H. voor React, Vite, Tailwind, Shadcn/ui, React Flow en TypeDB
+For a tour of the system, see the [architecture guide](ARCHITECTURE.md).
+
 
 Three branches can be of interest:
 * **main** - PoC for DEMAND Kennisbaas
