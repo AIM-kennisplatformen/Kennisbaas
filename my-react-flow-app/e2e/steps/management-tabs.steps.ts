@@ -184,7 +184,6 @@ Then(
 Then('the management tabs should not contain avatar-menu actions', async ({ page }) => {
   const tabList = page.getByRole('tablist', { name: 'Management sections' });
   await expect(tabList.getByRole('tab', { name: 'Log out' })).toHaveCount(0);
-  await expect(tabList.getByRole('tab', { name: 'Re-enable delete confirmation' })).toHaveCount(0);
 });
 
 When('they note the management drawer and collaboration document', async ({ page }) => {

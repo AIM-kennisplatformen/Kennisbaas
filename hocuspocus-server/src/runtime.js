@@ -1,5 +1,6 @@
 import http from 'http';
 import { Server } from '@hocuspocus/server';
+import * as Y from 'yjs';
 import { createControlRequestHandler } from './control-server.js';
 import { createMemoryDiagnostics } from './memory-diagnostics.js';
 import {
@@ -9,10 +10,70 @@ import {
   getKnowledgebaseSlug,
   populateYDocFromGraph,
 } from './extensions/typedb-sync.js';
-import { createRoomRegistry, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { createRoomRegistry, GRAPH_RECORD_FORMAT, ACTIVITY_CAPTURE_FORMAT, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { createJournalCoordinator } from './journal-coordinator.js';
-import { createGraphCapacityGuard } from './graph-capacity.js';
+import { createGraphCapacityGuard, MAX_GRAPH_RECORDS } from './graph-capacity.js';
+import { createPresenceTracker } from './presence.js';
+
+const CONTROL_FRAME_BYTES = 16_384;
+const GRAPH_COMMAND_FRAME_BYTES = 64 * 1024 * 1024;
+const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update', 'label_input_id']);
+const GRAPH_COMMAND_KINDS = new Set(['move', 'layout', 'set-field', 'create', 'delete']);
+const COMMAND_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LABEL_INPUT_FIELDS = new Set(['type', 'operation', 'request_id', 'room_generation', 'label_input_id', 'object_kind', 'object_id', 'property', 'command_id', 'update']);
+
+function graphCommandDescriptor(request) {
+  if (Object.keys(request).some((field) => !COMMAND_FIELDS.has(field))
+    || typeof request.request_id !== 'string' || request.request_id.length === 0 || request.request_id.length > 128
+    || typeof request.room_generation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(request.room_generation)
+    || typeof request.command_id !== 'string' || !COMMAND_UUID.test(request.command_id)
+    || !GRAPH_COMMAND_KINDS.has(request.command_kind)
+    || !Array.isArray(request.target_ids) || request.target_ids.length === 0 || request.target_ids.length > MAX_GRAPH_RECORDS
+    || request.target_ids.some((id) => typeof id !== 'string' || !id.trim())
+    || typeof request.update !== 'string' || request.update.length === 0
+    || (Object.hasOwn(request, 'label_input_id') && (typeof request.label_input_id !== 'string' || !COMMAND_UUID.test(request.label_input_id)))) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  const targets = new Set(request.target_ids);
+  if (targets.size !== request.target_ids.length) throw acceptanceError('INVALID_REQUEST');
+  return Object.freeze({ command_id: request.command_id, command_kind: request.command_kind,
+    target_ids: Object.freeze([...targets].sort()),
+    ...(request.label_input_id === undefined ? {} : { label_input_id: request.label_input_id.toLowerCase() }) });
+}
+
+function labelInputDescriptor(request) {
+  if (Object.keys(request).some((field) => !LABEL_INPUT_FIELDS.has(field))
+    || !['start', 'commit', 'cancel'].includes(request.operation)
+    || typeof request.request_id !== 'string' || request.request_id.length === 0 || request.request_id.length > 128
+    || typeof request.room_generation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(request.room_generation)
+    || typeof request.label_input_id !== 'string' || !COMMAND_UUID.test(request.label_input_id)
+    || typeof request.object_id !== 'string' || !request.object_id.trim()
+    || !((request.object_kind === 'concept' && request.property === 'label')
+      || (request.object_kind === 'arrow' && ['label_forward', 'label_backward'].includes(request.property)))) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  const hasUpdate = Object.hasOwn(request, 'update');
+  const hasCommand = Object.hasOwn(request, 'command_id');
+  if (request.operation === 'cancel') {
+    if (hasUpdate !== hasCommand || (hasUpdate && (typeof request.update !== 'string' || request.update.length === 0
+      || typeof request.command_id !== 'string' || !COMMAND_UUID.test(request.command_id)))) throw acceptanceError('INVALID_REQUEST');
+  } else if (hasUpdate || hasCommand) throw acceptanceError('INVALID_REQUEST');
+  return Object.freeze({
+    operation: request.operation, label_input_id: request.label_input_id.toLowerCase(),
+    room_generation: request.room_generation, object_kind: request.object_kind,
+    object_id: request.object_id, property: request.property,
+    ...(hasCommand ? { command_id: request.command_id } : {}),
+  });
+}
+
+function decodeCommandUpdate(encoded) {
+  const update = Buffer.from(encoded, 'base64');
+  if (update.length === 0 || update.length > GRAPH_COMMAND_FRAME_BYTES || update.toString('base64') !== encoded) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  return update;
+}
 
 const ALLOWED_DEBUG_HEADERS = new Set([
   'host',
@@ -101,14 +162,65 @@ export function createRuntime({
     }
   };
 
+  function assertGraphWriter(payload) {
+    assertWritable(payload.documentName);
+    roomRegistry.beforeSync(payload);
+    if (payload.type === 1 || payload.type === 2) {
+      payload.document.__actionCapture?.assertWritable(payload.context);
+    }
+  }
+
+  function graphWriterContext(document, documentName, connection, context, generation) {
+    const current = connection?.context;
+    if (!context?.auth || context.auth.user_id !== current?.auth?.user_id
+      || context.auth.kb_id !== current?.auth?.kb_id
+      || current?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
+    if (connection.readOnly) throw acceptanceError('READ_ONLY');
+    if (generation !== current.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
+    if (!document.__actionCapture) throw acceptanceError('GRAPH_LOAD_FAILED');
+    const sync = { document, documentName, connection, context: current, type: 2 };
+    assertGraphWriter(sync);
+    return sync;
+  }
+
   function onStateless({ document, documentName, connection, context = connection?.context, payload }) {
     let request;
     let record;
     let reserved = false;
     const respond = (message) => connection.sendStateless(JSON.stringify(message));
     try {
-      if (typeof payload !== 'string' || payload.length > 16_384) throw acceptanceError('INVALID_REQUEST');
+      if (typeof payload !== 'string' || payload.length > GRAPH_COMMAND_FRAME_BYTES
+        || Buffer.byteLength(payload, 'utf8') > GRAPH_COMMAND_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
       request = JSON.parse(payload);
+      if (request?.type === 'changes-label-input') {
+        if ((request.operation !== 'cancel' || !Object.hasOwn(request, 'update'))
+          && Buffer.byteLength(payload, 'utf8') > CONTROL_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
+        const descriptor = labelInputDescriptor(request);
+        const sync = graphWriterContext(document, documentName, connection, context, request.room_generation);
+        if (descriptor.operation === 'start') document.__actionCapture.startLabelInput(connection, descriptor);
+        else if (descriptor.operation === 'commit') document.__actionCapture.commitLabelInput(connection, descriptor);
+        else if (Object.hasOwn(request, 'update')) {
+          const update = decodeCommandUpdate(request.update);
+          const decoded = graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
+          document.__actionCapture.cancelLabelInput(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin), decoded);
+        } else document.__actionCapture.cancelLabelInput(connection, descriptor);
+        respond({ type: 'changes-label-input-result', request_id: request.request_id,
+          room_generation: request.room_generation, label_input_id: descriptor.label_input_id, status: 'ok' });
+        return Promise.resolve();
+      }
+      if (request?.type === 'changes-command') {
+        const descriptor = graphCommandDescriptor(request);
+        const sync = graphWriterContext(document, documentName, connection, context, request.room_generation);
+        const update = decodeCommandUpdate(request.update);
+        const decoded = graphCapacity.beforeSync({ ...sync, payload: update, requireCausalDependencies: true });
+        // This branch stays synchronous inside the existing Connection frame
+        // critical section. Processed means applied to Yjs, never durable save.
+        document.__actionCapture.applyCommand(connection, descriptor, (origin) => Y.applyUpdate(document, update, origin), decoded);
+        respond({ type: 'changes-command-result', request_id: request.request_id,
+          room_generation: request.room_generation, command_id: request.command_id, status: 'ok' });
+        return Promise.resolve();
+      }
+      if (Buffer.byteLength(payload, 'utf8') > CONTROL_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
       if (!['accept', 'projection-status'].includes(request.type)
         || typeof request.request_id !== 'string' || request.request_id.length === 0
         || request.request_id.length > 128) throw acceptanceError('INVALID_REQUEST');
@@ -145,6 +257,23 @@ export function createRuntime({
         record.statelessPending -= 1;
         record.protectedOperations -= 1;
       }
+      if (request?.type === 'changes-label-input') {
+        respond({ type: 'changes-label-input-result',
+          request_id: typeof request.request_id === 'string' && request.request_id.length <= 128 ? request.request_id : undefined,
+          room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
+          label_input_id: typeof request.label_input_id === 'string' && COMMAND_UUID.test(request.label_input_id)
+            ? request.label_input_id.toLowerCase() : undefined,
+          status: 'error', errorCode: error?.reason ?? error?.code ?? 'INVALID_REQUEST' });
+        return Promise.resolve();
+      }
+      if (request?.type === 'changes-command') {
+        respond({ type: 'changes-command-result',
+          request_id: typeof request.request_id === 'string' && request.request_id.length <= 128 ? request.request_id : undefined,
+          room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
+          command_id: typeof request.command_id === 'string' && COMMAND_UUID.test(request.command_id) ? request.command_id : undefined,
+          status: 'error', errorCode: error?.reason ?? error?.code ?? 'INVALID_REQUEST' });
+        return Promise.resolve();
+      }
       respond({ type: request?.type === 'projection-status' ? 'projection-status' : 'acceptance',
         request_id: request?.request_id, room_generation: request?.room_generation,
         status: 'error', errorCode: error?.code ?? 'INVALID_REQUEST' });
@@ -163,6 +292,7 @@ export function createRuntime({
     deadlineMs: storeSettleTimeoutMs,
   });
   const graphCapacity = createGraphCapacityGuard();
+  const presence = createPresenceTracker();
   const server = serverFactory({
     name: 'hocuspocus-collab-server',
     port: Number.parseInt(process.env.PORT || '1234', 10),
@@ -188,25 +318,29 @@ export function createRuntime({
       assertWritable(documentName);
       try {
         auth = await verifyToken(token, documentName);
-      } catch {
-        const error = new Error('Authentication failed');
-        error.code = 'AUTHENTICATION_FAILED';
-        error.reason = 'AUTHENTICATION_FAILED';
+      } catch (verificationError) {
+        const unavailable = verificationError?.code === 'AUTHENTICATION_SERVICE_UNAVAILABLE';
+        const error = new Error(unavailable ? 'Authentication service unavailable' : 'Authentication failed');
+        error.code = unavailable ? 'AUTHENTICATION_SERVICE_UNAVAILABLE' : 'AUTHENTICATION_FAILED';
+        error.reason = error.code;
         throw error;
       }
       const generation = requestParameters?.get('roomGeneration');
-      roomRegistry.authenticate(documentName, generation, socketId);
+      const graphRecordFormat = requestParameters?.get('graphRecordFormat');
+      const activityCaptureFormat = requestParameters?.get('activityCaptureFormat');
+      roomRegistry.authenticate(documentName, generation, socketId, graphRecordFormat, activityCaptureFormat);
       connectionConfig.readOnly = false;
       return {
         user: { name: auth.username, kbSlug: auth.kb_slug },
         auth,
         roomGeneration: generation,
+        graphRecordFormat: GRAPH_RECORD_FORMAT,
+        activityCaptureFormat: ACTIVITY_CAPTURE_FORMAT,
       };
     },
 
     beforeSync(payload) {
-      assertWritable(payload.documentName);
-      roomRegistry.beforeSync(payload);
+      assertGraphWriter(payload);
       graphCapacity.beforeSync(payload);
     },
 
@@ -232,6 +366,7 @@ export function createRuntime({
       // The library hook chain defers callbacks. Install the public callback
       // directly so the ordered stateless frame captures before later updates.
       connection?.onStatelessCallback?.(onStateless);
+      presence.connected(socketId, { documentName, name: context?.user?.name });
       const document = instance.documents.get(documentName);
       const clientsCount = document?.getConnectionsCount?.() ?? 0;
       console.log(
@@ -261,7 +396,7 @@ export function createRuntime({
         });
         return document;
       }
-      if (document.__loadState === 'loaded' || document.getArray('entityIds').length > 0 || seedDataBySchema.size === 0) {
+      if (document.__loadState === 'loaded' || document.getMap('entities').size > 0 || seedDataBySchema.size === 0) {
         memoryDiagnostics?.snapshot('seed-check:skipped', {
           documentName,
           document,
@@ -303,7 +438,12 @@ export function createRuntime({
       return document;
     },
 
+    async onChange({ documentName, socketId }) {
+      presence.changed(socketId, documentName);
+    },
+
     async onDisconnect({ context, documentName, document, clientsCount, socketId }) {
+      presence.disconnected(socketId, documentName);
       await roomRegistry.disconnected({ documentName, socketId });
       console.log(
         `[DISCONNECT] Client disconnected from: ${documentName}`
@@ -333,6 +473,19 @@ export function createRuntime({
       + 'hocuspocus.documents and hocuspocus.getConnectionsCount()',
     );
   }
+  const unsubscribeChanges = journal.onProjected?.(({ slug, kb_id: kbId, data_epoch: epoch, revision }) => {
+    const documentName = `kb-${slug}`;
+    const record = roomRegistry?.rooms.get(documentName);
+    if (!record || record.state === 'evicting' || record.document !== hocuspocus.documents.get(documentName)
+      || record.document.__journalCheckpoint?.kb_id !== kbId
+      || record.document.__journalCheckpoint?.data_epoch !== epoch) return;
+    const message = JSON.stringify({ type: 'changes-invalidated', kb_id: kbId, revision, room_generation: record.generation });
+    for (const connection of record.browserConnections.values()) {
+      if (connection.context?.auth?.kb_id !== kbId || connection.context.roomGeneration !== record.generation) continue;
+      try { connection.sendStateless(message); }
+      catch { /* This advisory header cannot change the committed projection. */ }
+    }
+  });
   // Number() rather than parseInt() on purpose: parseInt("30s") is 30, so a
   // plausible typo would poll every 30 milliseconds instead of every 30 seconds
   // and bury the very logs it was set to produce. Anything that is not a whole
@@ -445,6 +598,8 @@ export function createRuntime({
       drain: options.drain === true,
     }),
     roomRecords: roomRegistry.rooms,
+    isRoomLoading: roomRegistry.isLoading,
+    presence,
   });
   const healthServer = httpServerFactory(controlHandler);
 
@@ -462,6 +617,7 @@ export function createRuntime({
     },
     async close() {
       ready = false;
+      unsubscribeChanges?.();
       memoryDiagnostics.stop();
       memoryDiagnostics.snapshot('runtime:shutdown:start');
       await roomRegistry.shutdown();

@@ -268,7 +268,7 @@ async def test_kb_login_allows_admin_context_without_a_team(
 
 
 @pytest.mark.asyncio
-async def test_verify_accepts_a_matching_kb_room_and_returns_only_kb_slug(
+async def test_verify_accepts_a_matching_kb_room_and_returns_canonical_identity(
     client: AsyncClient, backend_state: Any
 ) -> None:
     response = await client.post(
@@ -278,6 +278,8 @@ async def test_verify_accepts_a_matching_kb_room_and_returns_only_kb_slug(
 
     assert response.status_code == 200
     assert response.json() == {
+        "user_id": "member",
+        "kb_id": "kb-music",
         "username": "Member",
         "schema_name": "music",
         "kb_slug": "music",

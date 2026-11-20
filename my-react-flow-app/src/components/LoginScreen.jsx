@@ -59,7 +59,7 @@ export function LoginScreen({
             data-testid="dev-login-panel"
           >
             <label
-              className="text-xs font-semibold uppercase tracking-wide text-amber-700"
+              className="text-xs font-semibold tracking-wide text-amber-700"
               htmlFor="dev-login-select"
             >
               Dev login — log in as

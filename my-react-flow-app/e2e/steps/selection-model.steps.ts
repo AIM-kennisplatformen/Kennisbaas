@@ -29,6 +29,7 @@ type SelectionModelState = {
   collaborationBaselines: Map<string, { x: number; y: number }>;
   groupDragBaselines: { id: string; x: number; y: number }[];
   marqueeIds?: string[];
+  marqueeRetraction?: { keptId: string; x: number; y: number };
 };
 
 const selectionModelStates = new WeakMap<object, SelectionModelState>();
@@ -180,6 +181,75 @@ When('I marquee-select across the canvas', async ({ graphPage, scenarioKey }) =>
   const { firstId, secondId } = await graphPage.spreadTwoNodesForDrag();
   getSelectionModelState(scenarioKey).marqueeIds = [firstId, secondId].sort();
   await graphPage.dragSelectionBox(0.15, 0.18, 0.85, 0.72);
+});
+
+When('I draw a selection box around one card and a nearby group', async ({ graphPage, page, scenarioKey }) => {
+  await graphPage.waitForViewportStable();
+  const { ids, start, end, retracted } = await graphPage.graphCanvas.evaluate((canvas) => {
+    // @ts-expect-error - window.ydoc is exposed by the app
+    const entities = window.ydoc.getMap('entities');
+    const ids: string[] = Array.from(entities.keys());
+    if (ids.length < 12) throw new Error('Need 12 cards to exercise a large marquee update');
+    const selectedIds = ids.slice(0, 12);
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    const viewport = canvas.querySelector('.react-flow__viewport');
+    if (!viewport) throw new Error('Missing graph viewport');
+    const matrix = new DOMMatrix(getComputedStyle(viewport).transform).inverse();
+    entities.doc.transact(() => {
+      for (const [index, id] of ids.entries()) {
+        const inside = index < selectedIds.length;
+        const localX = width * (index === 0 ? 0.28 : inside ? 0.68 : -1);
+        const localY = height * (inside ? 0.35 + index * 0.022 : 0.8);
+        const position = matrix.transformPoint({ x: localX, y: localY });
+        if (!window.graphRecords.setGraphPosition(entities.get(id), { x: position.x, y: position.y })) {
+          throw new Error(`Could not position graph entity ${id}`);
+        }
+      }
+    });
+    return {
+      ids: selectedIds,
+      start: { x: x + width * 0.15, y: y + height * 0.17 },
+      end: { x: x + width * 0.88, y: y + height * 0.73 },
+      retracted: { x: x + width * 0.52, y: y + height * 0.73 },
+    };
+  });
+  await expect.poll(() => page.locator('.react-flow__node').evaluateAll((nodes, { ids, start, end, retracted }) => {
+    const covered = nodes.filter((node) => {
+      const box = node.getBoundingClientRect();
+      return box.left < end.x && box.right > start.x && box.top < end.y && box.bottom > start.y;
+    });
+    return covered.length === ids.length && covered.every((node) => ids.includes(node.getAttribute('data-id') ?? ''))
+      && covered.filter((node) => node.getBoundingClientRect().left < retracted.x)
+        .map((node) => node.getAttribute('data-id')).join('') === ids[0];
+  }, { ids, start, end, retracted }), POLL).toBe(true);
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await expect(page.locator('.react-flow__node.selected')).toHaveCount(ids.length);
+  getSelectionModelState(scenarioKey).marqueeRetraction = { keptId: ids[0], ...retracted };
+});
+
+When('I shrink the box to leave only the first card inside', async ({ page, scenarioKey }) => {
+  const retraction = getSelectionModelState(scenarioKey).marqueeRetraction;
+  if (!retraction) throw new Error('The selection box has not been drawn');
+  // A single pointer move takes the whole group out of the box.
+  await page.mouse.move(retraction.x, retraction.y);
+});
+
+Then('only the card still inside the box is selected, before and after releasing the mouse', async ({ page, scenarioKey }) => {
+  const retraction = getSelectionModelState(scenarioKey).marqueeRetraction;
+  if (!retraction) throw new Error('The selection box has not been drawn');
+  const selectedIds = () => page.locator('.react-flow__node.selected').evaluateAll(
+    (nodes) => nodes.map((node) => node.getAttribute('data-id')),
+  );
+  try {
+    await expect(page.locator('.react-flow__selection')).toBeVisible();
+    await expect.poll(selectedIds).toEqual([retraction.keptId]);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect.poll(selectedIds).toEqual([retraction.keptId]);
 });
 
 When('I double-click the first selected node', async ({ page }) => {

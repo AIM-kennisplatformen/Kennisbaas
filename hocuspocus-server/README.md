@@ -148,9 +148,27 @@ room loads are included in shutdown. These bounds cover lifecycle waits, not
 arbitrary event-loop stalls, graph-loading I/O or worker failure; maintenance
 remains fenced and reports uncertain ownership when its HTTP deadline expires.
 
+### Control route for presence
+
+Service-authenticated `GET /presence` lists who has a room open on this
+process. The response is `{ "generatedAt", "rooms": [{ "documentName",
+"kbSlug", "lastChangeAt", "editors": [{ "name", "connectedAt",
+"lastChangeAt" }] }] }`. Each editor is one WebSocket on one room, so one
+person with two tabs appears twice. `lastChangeAt` is the last document update
+received from that socket. Awareness traffic such as cursors does not count,
+and server-side changes count for nobody. The list is process-local and starts
+empty after a restart, like the sockets themselves. The backend's admin-only
+`GET /admin/online` reads it for the editor's **Online** tab, so an admin can
+see who a deploy would disconnect. An unanswered route is reported as
+unknown, never as "nobody online".
+
 ## Persistence ownership
 
-`typedb-sync.js` captures touched concept/arrow map keys and changed wiki roots. It strips derived `has_wiki` metadata, retains explicit deletions and clears, and clears captured dirty versions only when they still match. Restoring a wiki registration with a surviving content root creates a new dirty version, even while its deletion is being accepted. The frontend also invalidates its saved checkpoint for that restoration. Seeds and final layout positions use the same coordinator as ordinary edits.
+`typedb-sync.js` hydrates stable nested records and delegates logical field tracking to `graph-change-tracker.js`. A document-local semantic cache retains prior field presence and typed-scope values. Deep observers coalesce touched records per transaction; ordinary captures contain identities plus pending fields, positions contain both coordinates, and optional removals become explicit nulls. Derived `has_wiki` and hydration do not dirty persisted graph content.
+
+Acceptance freezes values before its first wait and acknowledges only matching field/lifecycle/scope tokens. A not-yet-accepted creation carries its full initial value plus pending clears and type-replacement tombstones. Cumulative captures may repeat those values. Failed acceptance retains the pending work. Restoring a wiki registration with a surviving content root invalidates its saved checkpoint even while deletion is being accepted. Re-creating a concept whose wiki root and registry entry survive (an undone delete) marks that root dirty again and drops its pending registry clear, so the text is saved again. Seeds and final layout positions use the same coordinator as ordinary edits.
+
+The full generated catalogue is required before room recovery, including empty rooms. Arrow descriptors expose `multi_valued` and database `persisted_required` separately from UI `required`. Invalid metadata or malformed graph arrays fail startup rather than becoming seedable emptiness. Public graph snapshots and durable batches stay flat. Schema-known null tombstones may describe a previously traversed type, including repeated or A-to-B-to-A captures; unknown names and incompatible non-null values remain errors.
 
 `journal-coordinator.js` sends immutable batches to a worker-thread SQLite connection using WAL and `synchronous=FULL`. SQLite allocates stream sequences in the append transaction. The default bounds are 64 MiB of pending payload and 32 in-flight appends. Capacity or journal failures never return a successful durable receipt.
 
@@ -166,6 +184,156 @@ knowledgebase and data epoch when an older acceptance receipt arrives later.
 The protected `/flush/kb-{slug}` control accepts the captured revision. To await application, send `wait_for_applied: true` or an exact `checkpoint` containing `kb_id`, `data_epoch`, and `accepted_sequence`. It does not wait for later edits or room inactivity. Client acceptance uses the authenticated WebSocket, not HTTP state vectors.
 
 Reset, deletion and schema replacement acquire service-authenticated `/maintenance/kb-{slug}/acquire` ownership. Both acquire and release require `kb_id` and a caller-generated `ownership_id`; the backend generates the ID before making the request and cancels that exact operation even if the acquire response is lost. HP fences writes, accepts loaded changes, drains pending projection, and invalidates the room generation before granting ownership. The backend releases the exact lease through `/maintenance/kb-{slug}/release` when maintenance finishes. Failure to drain blocks maintenance rather than discarding accepted work.
+
+### Collaborative record format
+
+Startup advertises `graph_record_format: 3`; browsers send `graphRecordFormat=3`. Authentication and the connection context enforce that value before binary synchronization, independently of the room generation. Missing/mismatching clients receive `GRAPH_FORMAT_MISMATCH`. New clients block editing and explain refresh/update requirements without an offline-grace or retry loop. Existing unconfirmed edits are not silently declared saved or migrated.
+
+The format change requires a coordinated frontend/server/backend maintenance release. Follow the complete [cutover and abort procedure](../plans/field-grained-graph-sync.md#coordinated-maintenance-cutover). Inventory unloaded streams as well as active rooms, fence all public editing/mutations, acquire exact per-KB ownership, and drain every accepted tail before replacing matching images. Existing tabs/WebSockets survive stopping a frontend container. Keep IDs, epochs, journal versions/hashes and durable volumes unchanged. There is no mixed-format bridge or automatic migration of unaccepted offline edits.
+
+See [ADR-0003](../docs/adr/0003-field-grained-graph-collaboration.md) for conflict units and the [implementation record](../plans/field-grained-graph-sync-implementation.md) for exercised checks and pending release gates.
+
+### Retained Changes transport
+
+Activity capture capability `6` is separate from live graph format `3`. Startup
+advertises `activity_capture_format: 6`; browsers send `activityCaptureFormat=6`.
+Hocuspocus requests backend startup with `activity_capture_format=6` and requires
+that exact response capability plus durable semantic format `3` support. The
+backend rejects missing or mismatched request capabilities with HTTP 409 and
+`ACTIVITY_BACKEND_INCOMPATIBLE`; Hocuspocus keeps that a permanent mismatch, not
+a temporary unavailable retry. Missing or incompatible support blocks editing
+before synchronization. Semantic batches carry sparse graph/wiki content plus
+ordered attributed `inputs` with one monotonic `capture_ordinal`. Accepted
+format-1/2/3 payload bytes, hashes and replay remain unchanged. The SQLite journal
+schema remains version 2.
+
+Guarded graph commands use one authenticated `changes-command` socket frame with
+`request_id`, `room_generation`, `command_id`, `command_kind`, `target_ids` and a
+base64 Yjs `update`. Before mutation, the server checks admission, descriptor
+shape, causal dependencies and capacity. Observed effects determine projectable
+action kinds and target coverage; compatible original selections and the command
+UUID are preserved. Compound graph effects can produce several action inputs
+sharing that execution UUID. A processed response is not durable acceptance.
+Raw wiki updates retain their Lexical binding origins.
+
+Keep every Lexical package matched with the frontend at `0.46.0`. This is the
+minimal upstream release fixing false-positive update-cascade detection during
+bounded typing, not a new wiki serialization format. Direct Collab V2 sync
+callbacks, including the headless serializer, forward `dirtyLeaves` between
+`dirtyElements` and `normalizedNodes`. Existing saved Y.Doc and markdown
+compatibility remains a release check; binding origins and journal formats are
+unchanged. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).
+
+Final position batches use `move` or `layout` intent. The server preserves
+`layout` only when its observed effects are exclusively positions and the
+original target set is valid and compatible. Before applying the command it
+captures each selected concept's atomic position and label, including stationary
+members, proportional to the selection rather than the graph. These trusted
+baselines survive pending-field coalescing. Pure position effects without valid
+layout intent remain manual movement; unrelated effect claims are repaired from
+observed fields.
+
+Manual bulk grouping compares the original target set, independent of order and
+public zero-net suppression. Private aggregate details keep member baselines and
+historical labels; public targets/count/details contain only meaningful net
+changes. A final layout is completed per command, not merged into manual drags
+or another layout. No per-command history array, undo stack, new semantic
+envelope, TypeDB/SQLite schema migration or epoch reset is introduced.
+
+Creation/deletion uses these existing action inputs and semantic format 3.
+Historical graph snapshots are captured before nested parent removal; pending
+full-record recaptures and type-conversion persistence rebuilds are not new
+lifecycle commands. The retained completed group keeps its captured action ID,
+command UUID and original requested selection separately from its group ID and
+complete displayed cascade. Before durable concept deletion, the backend reads
+only captured targets' current wiki ownership in the same write transaction.
+Earlier ordered wiki inputs also establish ownership written and deleted within
+one pending prefix. Only wiki identities enter the deletion summary, not text or
+fingerprints. Feed reads batch current target availability for the returned IDs
+in their authorized KB transaction; availability does not rewrite content clocks.
+
+A mixed wiki-binding transaction can carry graph lifecycle or property effects
+under the raw `wiki-edit` command kind. Projection derives the displayed graph
+category from actual effects without rewriting that kind or its action/command
+IDs. Retained graph details contain only graph changes. Genuine wiki writing
+also projects its own shared generic wiki group; neither public entry exposes
+wiki text or fingerprints.
+
+Wiki groups use the existing authenticated saved-content SHA changes. Successive
+edits to the same KB/concept continue strictly before ten minutes since the last
+actual edit, across contributors and reload/replacement. Graph work does not
+split these groups. Writing interrupts only the actual writer's graph group;
+shared wiki participants are excluded from graph continuation/interruption
+queries. Opening, closing, focus, awareness, registration, hydration and derived
+`has_wiki` do not become writing or renew its window.
+
+Existing TypeDB group JSON holds only the starting/latest whole-content hashes
+needed for net-zero suppression and revival. Public wiki details are `{}`;
+targets retain the attached concept ID/title and contributors retain their own
+content markers. Definitive completion removes unnecessary hash support, and
+normal ninety-day cleanup physically removes expired groups/participants.
+There are no visit IDs, lifecycle frames, heartbeat leases, word baselines, text
+archives, new schemas or epoch resets. See [ADR-0006](../docs/adr/0006-ten-minute-wiki-activity-groups.md).
+
+Property, type-change and direction categories are completed per command, not
+merged through a new time window. One multi-field set-field input has one row;
+typed replacements take precedence over direction, then ordinary properties.
+Pure labels and positions keep their existing categories. Typed replacements
+retain supported before/after values, including arrow typed groups from the
+existing guarded binding API. Sparse tombstones and persistence reconstruction
+are not new user clears or lifecycle events. Routine property capture reads only
+changed ownerships; no full-record hydration or unchanged endpoint read is added.
+The frontend uses existing schema/display metadata for property/type labels.
+Capability 4 prevents older renderers from receiving these new categories and
+older backends from silently dropping them. Semantic format 3 and SQLite schema
+2 remain unchanged; accepted legacy payloads still replay with their original
+bytes and hashes. This adds no new editing or appearance controls. Client undo
+([ADR-0007](../docs/adr/0007-collaborative-undo.md)) sends its inverse as an
+ordinary command and changes nothing in this capture.
+
+Live label inputs add a field-bound `label_input_id` to ordinary guarded commands.
+Authenticated `changes-label-input` frames start or commit that lifetime, or
+cancel it with the existing setter's restoration update and command UUID. The
+server derives actor, baseline and restoration result; clients supply none of
+those historical facts. The first effective edit makes its start durable.
+Restoration and cancellation are captured atomically. An accepted same-value
+attempt carries an empty update and creates no content action; a refused setter
+carries no update or command UUID and cannot retract accepted work. A completion
+reply confirms processing, not save. Metadata-only closure must still cross a
+new journal-acceptance boundary.
+
+The browser keeps ordered raw predecessors, graph frames and label lifecycle frames in a
+bounded document-owned queue. Same-account, same-generation provider replacement
+replays predecessors before dependent commands. Processed replies prune only
+covered predecessors; successful durable acceptance acknowledges only its
+captured prefix, leaving newer input pending. Changing account or generation does
+not upload the outgoing document's queue as another account's work. This does
+not promise recovery of unaccepted offline history after generation replacement.
+
+Fence and drain already-admitted writers before deploying matched frontend,
+collaboration-server and backend images. Startup capability checks block new
+mixed-version admission; they do not replace this release procedure. This
+capability upgrade does not change the semantic input shape or require a schema
+migration or epoch reset.
+
+The service-only `POST /retention-barrier/kb-{slug}` drains a fixed accepted
+journal prefix and returns its identity, sequence and fixed cleanup cutoff.
+Loaded rooms freeze their pending input before waiting; unloaded rooms use only
+journal metadata, without hydrating graph content. The backend waits outside
+TypeDB locks, then verifies the same epoch and applied coverage before bounded
+input-support cleanup. An unavailable barrier defers that supporting-state
+expiry, not normal expired-feed hiding or recovery-payload retirement.
+
+Content, retained activity and the applied checkpoint commit together in TypeDB.
+Only successful projection publishes a content-free `changes-invalidated`
+signal; no retained rows are broadcast under cached socket authorization.
+Readers refetch through the currently authorized HTTP interface. Retained-feed
+expiry is backend-owned and independent of recovery-payload retirement. Follow
+[ADR-0004](../docs/adr/0004-retained-changes-projection.md) and
+[ADR-0005](../docs/adr/0005-track-live-label-input-cancellation.md) for the
+matched-image, schema-upgrade and human-review gates, including the separate
+pre-existing live-socket revocation release blocker.
+
 
 ### Recovering interrupted maintenance
 
@@ -248,6 +416,16 @@ Authentication failure returns to a usable knowledgebase chooser. It disables
 automatic single-choice re-entry until the user explicitly chooses a knowledgebase
 again. A pending IME composition cannot use offline grace after credential rejection.
 
+Verifier transport failures, backend HTTP 5xx responses, and unreadable successful
+verification responses are reported as `AUTHENTICATION_SERVICE_UNAVAILABLE`, not
+credential rejection. Startup answers HTTP 503 with that error code. WebSocket
+authentication denies admission with the same reason, without applying queued
+updates. The frontend keeps the knowledgebase entry and uses its existing bounded,
+generation-aware preflight recovery. Authentication must succeed before sync can
+resume. Genuine credential denials still return HTTP 401 or
+`AUTHENTICATION_FAILED` and block editing. Keep this reason identical in the
+server verifier, both admission routes, and the frontend recovery handlers.
+
 The installed server checks for inbound client messages every 30 seconds. It
 does not send a periodic heartbeat. In the local production-build capture, a
 visible tab had no idle socket losses while a genuinely hidden tab repeatedly
@@ -299,5 +477,7 @@ docker-compose up --build hocuspocus
 For a coordinated offline backup, fence acceptance and drain accepted projection, then stop HP and preserve both the matching TypeDB storage and the entire journal directory, including any WAL files. A live backup requires database-aware procedures; copying only the main SQLite file is not sufficient. A restored TypeDB checkpoint below the journal's retired watermark is rejected. Preserve ordering/deduplication metadata and every unapplied tail through container recreation.
 
 Before rollback or database maintenance, fence acceptance and drain accepted projection through the current implementation. Keep the journal volume and run the current replay code until TypeDB has committed the corresponding checkpoints. Never roll back to TypeDB-only room loading while accepted entries remain unapplied. Permanent volume deletion is outside the durability guarantee.
+
+For this cutover, version-1 envelopes alone do not prove rollback safety. New structural clears must be fully projected by the current implementation before returning to prior images. If drain fails, keep editing fenced and retain the runtime/journal for recovery. Restoring paired backups after editing reopens is separately approved data recovery, because it can discard later accepted work.
 
 Backend/data-model changes and the operational cutover require Robert Holwerda's human review.

@@ -1,11 +1,11 @@
-import { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { useAtomValue } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { formatTypeName } from '../utils/labelUtils';
-import { useEntityFieldMutation } from '../contexts/YjsContext';
+import { useEntityFieldMutation, useLabelInputMutations } from '../contexts/YjsContext';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { useNodeMeasurementRefresh } from '../contexts/NodeMeasurementContext';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
@@ -55,6 +55,7 @@ export function CustomNode({ id, data, selected }) {
 
 const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const updateEntityField = useEntityFieldMutation();
+  const { startLabelInput, commitLabelInput, cancelLabelInput } = useLabelInputMutations();
   const { schema, getSubtitleAttributes } = useSchemaDiscovery();
   const requestMeasurement = useNodeMeasurementRefresh();
   const entity = useAtomValue(entityAtomFamily(String(id)));
@@ -66,8 +67,19 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const editValueRef = useRef('');
   const inputRef = useRef(null);
   const titleRef = useRef(null);
+  const cardRef = useRef(null);
+  const cardContentRef = useRef(null);
   // Store the title value at the moment editing started, for Escape revert
   const originalTitleRef = useRef('');
+  const labelInputRef = useRef(null);
+  const commitInputRef = useRef(commitLabelInput);
+  commitInputRef.current = commitLabelInput;
+
+  useEffect(() => () => {
+    const handle = labelInputRef.current;
+    labelInputRef.current = null;
+    if (handle) commitInputRef.current(handle);
+  }, [id]);
   const [isTruncated, setIsTruncated] = useState(false);
 
   const distance = data.distance ?? null;
@@ -90,12 +102,37 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const subtitleSignature = JSON.stringify(subtitleLines);
   const subtitleMeasurementRequestKey = data.subtitleMeasurementRequestKey ?? subtitleSignature;
 
-  // Subtitle values and schema metadata arrive outside React Flow's node
-  // measurement cycle. Refresh after the DOM changes so both dimensions and
-  // the four handle positions reflect the current rendered content.
-  useEffect(() => requestMeasurement(String(id), () => {
-    data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
-  }), [data.onSubtitleMeasured, id, requestMeasurement, subtitleMeasurementRequestKey]);
+  // Measure natural content, not the rounded card: the content can shrink again
+  // and observing it cannot feed the card's rounding back into its own size.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const content = cardContentRef.current;
+    let cancelMeasurement;
+    let previousWidth;
+    let previousHeight;
+    const measure = (entries) => {
+      const box = entries?.[0]?.borderBoxSize?.[0];
+      const naturalSize = box ?? getComputedStyle(content);
+      const width = Math.ceil((box ? box.inlineSize : parseFloat(naturalSize.width)) / 12) * 12;
+      const height = Math.ceil((box ? box.blockSize : parseFloat(naturalSize.height)) / 12) * 12;
+      if (width === previousWidth && height === previousHeight) return;
+      previousWidth = width;
+      previousHeight = height;
+      card.style.width = `${width}px`;
+      card.style.height = `${height}px`;
+      cancelMeasurement?.();
+      cancelMeasurement = requestMeasurement(String(id), () => {
+        data.onSubtitleMeasured?.(String(id), subtitleMeasurementRequestKey);
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      cancelMeasurement?.();
+    };
+  }, [data.onSubtitleMeasured, entityType, id, isEditing, requestMeasurement, subtitleMeasurementRequestKey, title, unfinished]);
 
   // Sync remote Y.js changes into local edit value while editing
   // (so collaborator edits appear in the input)
@@ -124,12 +161,14 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   }, [entityTitle, isEditing]);
 
   const startEditing = useCallback(() => {
+    if (isEditing) return;
+    labelInputRef.current = startLabelInput({ objectKind: 'concept', objectId: String(id), property: 'label' });
     // Store current title for Escape revert
     originalTitleRef.current = entityTitle;
     setEditValue(entityTitle);
     editValueRef.current = entityTitle;
     setIsEditing(true);
-  }, [entityTitle]);
+  }, [entityTitle, id, isEditing, startLabelInput]);
 
   const exitEditMode = useCallback(() => {
     // If the user cleared the title, replace with placeholder
@@ -141,26 +180,31 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     }
     // Ensure the final value is persisted to Y.js before exiting.
     // This guards against the atom not having propagated the last keystroke yet.
-    updateEntityField(String(id), 'label', finalValue);
+    updateEntityField(String(id), 'label', finalValue, { labelInput: labelInputRef.current });
+    if (commitLabelInput(labelInputRef.current) === false) return false;
+    labelInputRef.current = null;
     setIsEditing(false);
-  }, [id, updateEntityField]);
+    return true;
+  }, [id, updateEntityField, commitLabelInput]);
 
   const revertEdit = useCallback(() => {
-    // Write the original value back to Y.js
-    updateEntityField(String(id), 'label', originalTitleRef.current);
+    const handle = labelInputRef.current;
+    if (cancelLabelInput(handle, () => (
+      updateEntityField(String(id), 'label', originalTitleRef.current, { labelInput: handle })
+    )) === false) return false;
+    labelInputRef.current = null;
     setEditValue(originalTitleRef.current);
     editValueRef.current = originalTitleRef.current;
     setIsEditing(false);
-  }, [id, updateEntityField]);
+    return true;
+  }, [id, updateEntityField, cancelLabelInput]);
 
   const handleChange = useCallback((e) => {
     const newValue = e.target.value;
+    if (updateEntityField(String(id), 'label', newValue, { labelInput: labelInputRef.current }) === false) return;
     // Update local state immediately for instant input feedback
     setEditValue(newValue);
     editValueRef.current = newValue;
-    // Write to Y.js for collaborative sync (async round-trip is fine since
-    // the input reads from local editValue, not from the entity atom)
-    updateEntityField(String(id), 'label', newValue);
     // Guard against focus theft: the Y.js write triggers entity atom updates
     // which re-render the DetailPanel + MarkdownEditor (Lexical), and Lexical
     // can steal focus during its re-render cycle. Re-focus the input on next frame.
@@ -208,7 +252,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     }
   }, [isEditing]);
 
-  // Click-outside detection via document mousedown (immune to React re-render blur)
+  // Click-outside detection via document pointerdown (mouse, touch and pen; immune to React re-render blur)
   useEffect(() => {
     if (!isEditing) return;
 
@@ -222,12 +266,12 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     // Use a microtask delay so the listener isn't triggered by the same
     // double-click that opened editing
     const rafId = requestAnimationFrame(() => {
-      document.addEventListener('mousedown', handleClickOutside, true);
+      document.addEventListener('pointerdown', handleClickOutside, true);
     });
 
     return () => {
       cancelAnimationFrame(rafId);
-      document.removeEventListener('mousedown', handleClickOutside, true);
+      document.removeEventListener('pointerdown', handleClickOutside, true);
     };
   }, [isEditing, exitEditMode]);
 
@@ -280,8 +324,10 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         // is the element tests grab to move a node. Purely an attribute — no
         // visual or behavioural effect.
         data-testid="node-drag-handle"
+        data-graph-card=""
+        ref={cardRef}
         className={`
-          relative min-w-[140px] max-w-[220px] overflow-hidden rounded-xl
+          relative min-w-[144px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
           ${isCCN
             ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-[1.2]'
@@ -295,6 +341,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           }
         `}
         style={{
+          transitionProperty: 'background-color, box-shadow, transform, translate, scale, opacity',
           ...(isCCN ? {
             boxShadow: `0 4px 20px ${entityColor}25, 0 1px 6px rgba(0,0,0,0.06)`,
           } : isFlowSelected ? {
@@ -311,6 +358,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           style={{ backgroundColor: entityColor }}
         />
 
+        <div ref={cardContentRef} className="mx-auto w-max min-w-[140px] max-w-[220px]">
         <div className="flex">
           <span
             className="inline-flex items-center rounded-br-md px-2.5 pb-0.75 pt-1.5 text-[9px] font-semibold uppercase leading-none tracking-[0.16em] text-white/95"
@@ -342,6 +390,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
               <TooltipTrigger asChild>
                 <p
                   data-testid="node-title"
+                  data-graph-title=""
                   ref={titleRef}
                   className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
                   style={fontStyle}
@@ -356,6 +405,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           ) : (
             <p
               data-testid="node-title"
+              data-graph-title=""
               ref={titleRef}
               className={`w-full text-center text-[13px] font-semibold leading-snug tracking-[-0.015em] line-clamp-2 ${isDistant ? 'text-muted-foreground' : 'text-foreground'}`}
               style={fontStyle}
@@ -377,6 +427,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
               ))}
             </div>
           )}
+        </div>
         </div>
       </div>
 

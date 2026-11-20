@@ -1,0 +1,302 @@
+define
+entity activity_contributor;
+
+define
+entity activity_group;
+
+define
+entity activity_stream;
+
+define
+attribute activity_avatar_color;
+
+define
+attribute activity_avatar_initials;
+
+define
+attribute activity_capture_id;
+
+define
+attribute activity_capture_ordinal;
+
+define
+attribute activity_category;
+
+define
+attribute activity_command_kind;
+
+define
+attribute activity_content_sequence;
+
+define
+attribute activity_contributor_id;
+
+define
+attribute activity_details_json;
+
+define
+attribute activity_expires_at;
+
+define
+attribute activity_first_content_at;
+
+define
+attribute activity_group_id;
+
+define
+attribute activity_kb_id;
+
+define
+attribute activity_latest_content_at;
+
+define
+attribute activity_name;
+
+define
+attribute activity_revision;
+
+define
+attribute activity_status;
+
+define
+attribute activity_summary;
+
+define
+attribute activity_target_id;
+
+define
+attribute activity_targets_json;
+
+define
+attribute activity_user_id;
+
+define
+activity_avatar_color value string;
+
+define
+activity_avatar_initials value string;
+
+define
+activity_capture_id value string;
+
+define
+activity_capture_ordinal value integer;
+
+define
+activity_category value string;
+
+define
+activity_command_kind value string;
+
+define
+activity_content_sequence value integer;
+
+define
+activity_contributor_id value string;
+
+define
+activity_details_json value string;
+
+define
+activity_expires_at value datetime;
+
+define
+activity_first_content_at value datetime;
+
+define
+activity_group_id value string;
+
+define
+activity_kb_id value string;
+
+define
+activity_latest_content_at value datetime;
+
+define
+activity_name value string;
+
+define
+activity_revision value integer;
+
+define
+activity_status value string;
+
+define
+activity_summary value string;
+
+define
+activity_target_id value string;
+
+define
+activity_targets_json value string;
+
+define
+activity_user_id value string;
+
+define
+activity_contributor owns activity_avatar_color;
+
+define
+activity_contributor owns activity_avatar_initials;
+
+define
+activity_contributor owns activity_content_sequence;
+
+define
+activity_contributor owns activity_contributor_id;
+
+define
+activity_contributor owns activity_first_content_at;
+
+define
+activity_contributor owns activity_group_id;
+
+define
+activity_contributor owns activity_latest_content_at;
+
+define
+activity_contributor owns activity_name;
+
+define
+activity_contributor owns activity_user_id;
+
+define
+activity_group owns activity_category;
+
+define
+activity_group owns activity_command_kind;
+
+define
+activity_group owns activity_content_sequence;
+
+define
+activity_group owns activity_details_json;
+
+define
+activity_group owns activity_expires_at;
+
+define
+activity_group owns activity_first_content_at;
+
+define
+activity_group owns activity_group_id;
+
+define
+activity_group owns activity_kb_id;
+
+define
+activity_group owns activity_latest_content_at;
+
+define
+activity_group owns activity_revision;
+
+define
+activity_group owns activity_status;
+
+define
+activity_group owns activity_summary;
+
+define
+activity_group owns activity_target_id;
+
+define
+activity_group owns activity_targets_json;
+
+define
+activity_stream owns activity_capture_id;
+
+define
+activity_stream owns activity_capture_ordinal;
+
+define
+activity_stream owns activity_content_sequence;
+
+define
+activity_stream owns activity_kb_id;
+
+define
+activity_stream owns activity_revision;
+
+define
+activity_contributor owns activity_avatar_color @card(1..1);
+
+define
+activity_contributor owns activity_avatar_initials @card(1..1);
+
+define
+activity_contributor owns activity_content_sequence @card(1..1);
+
+define
+activity_contributor owns activity_contributor_id @key;
+
+define
+activity_contributor owns activity_first_content_at @card(1..1);
+
+define
+activity_contributor owns activity_group_id @card(1..1);
+
+define
+activity_contributor owns activity_latest_content_at @card(1..1);
+
+define
+activity_contributor owns activity_name @card(1..1);
+
+define
+activity_contributor owns activity_user_id @card(1..1);
+
+define
+activity_group owns activity_category @card(1..1);
+
+define
+activity_group owns activity_command_kind @card(1..1);
+
+define
+activity_group owns activity_content_sequence @card(1..1);
+
+define
+activity_group owns activity_details_json @card(1..1);
+
+define
+activity_group owns activity_expires_at @card(1..1);
+
+define
+activity_group owns activity_first_content_at @card(1..1);
+
+define
+activity_group owns activity_group_id @key;
+
+define
+activity_group owns activity_kb_id @card(1..1);
+
+define
+activity_group owns activity_latest_content_at @card(1..1);
+
+define
+activity_group owns activity_revision @card(1..1);
+
+define
+activity_group owns activity_status @card(1..1);
+
+define
+activity_group owns activity_summary @card(1..1);
+
+define
+activity_group owns activity_target_id @card(1..);
+
+define
+activity_group owns activity_targets_json @card(1..1);
+
+define
+activity_stream owns activity_capture_id @card(0..1);
+
+define
+activity_stream owns activity_capture_ordinal @card(1..1);
+
+define
+activity_stream owns activity_content_sequence @card(1..1);
+
+define
+activity_stream owns activity_kb_id @key;
+
+define
+activity_stream owns activity_revision @card(1..1);

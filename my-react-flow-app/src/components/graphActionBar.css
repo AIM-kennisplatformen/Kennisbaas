@@ -1,0 +1,101 @@
+/* Keep editor chrome local: shared Button primitives also serve the wiki and management UI. */
+.graph-action-bar {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  padding: 0 3px;
+  border: 1px solid var(--color-slate-300);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  pointer-events: auto;
+  /* The book circle and focus indicators must remain visible outside the shell. */
+  overflow: visible;
+}
+
+.graph-action-section {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: 32px;
+}
+
+.graph-action-section + .graph-action-section {
+  margin-left: 4px;
+  padding-left: 4px;
+  border-left: 1px solid var(--color-slate-300);
+}
+
+/* Unlayered rules deliberately override Button's variant, ring and disabled utilities. */
+.graph-action-button {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-slate-700);
+  box-shadow: none;
+  outline: none;
+  opacity: 1;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.graph-action-button.graph-action-icon {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+}
+
+.graph-action-button:hover:not([aria-disabled="true"]):not(:disabled),
+.graph-action-button:focus {
+  background: var(--color-slate-200);
+  color: var(--color-slate-800);
+}
+
+.graph-action-button:focus {
+  outline: 2px solid var(--color-slate-500);
+  outline-offset: -2px;
+}
+
+.graph-action-button[aria-disabled="true"],
+.graph-action-button:disabled {
+  color: var(--color-slate-400);
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+
+.graph-action-button[aria-disabled="true"] > svg,
+.graph-action-button:disabled > svg {
+  opacity: 0.4;
+}
+
+.graph-action-button.graph-action-help {
+  position: relative;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  margin: -5px 4px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 0.35), 0 3px 6px rgb(15 23 42 / 0.25);
+}
+
+.graph-action-button.graph-action-help:hover,
+.graph-action-button.graph-action-help:focus {
+  background: var(--color-slate-200);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-action-button {
+    transition: none;
+  }
+}

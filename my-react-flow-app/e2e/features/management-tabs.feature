@@ -20,6 +20,7 @@ Feature: Management drawer tabs
       | Account         |
       | Knowledge bases |
       | Users           |
+      | Online          |
     When they select the "Account" management tab
     Then the management drawer should show the Account panel
     When they select the "Knowledge bases" management tab

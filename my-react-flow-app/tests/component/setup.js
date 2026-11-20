@@ -6,6 +6,10 @@ import '@/index.css';
 const unexpectedRequests = [];
 
 beforeAll(async () => {
+  // Browser storage survives test-file reloads. Preserve it between BDD steps,
+  // but never let a previous file's account or preferences enter this one.
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   await mswWorker.start({
     quiet: true,
     onUnhandledRequest(request) {
@@ -26,4 +30,6 @@ afterEach(() => {
 
 afterAll(() => {
   mswWorker.stop();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 });

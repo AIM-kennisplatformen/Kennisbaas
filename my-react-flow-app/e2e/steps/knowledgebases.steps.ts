@@ -630,7 +630,7 @@ Then(
     const token = await page.evaluate(() => window.localStorage.getItem('kg.auth.userToken'));
     const entityId = await page.evaluate(() => {
       // @ts-expect-error Y.Doc is exposed for E2E diagnostics.
-      return window.ydoc?.getArray('entityIds')?.get(0) ?? null;
+      return window.ydoc?.getMap('entities')?.keys().next().value ?? null;
     });
     expect(entityId).toBeTruthy();
     const response = await page.request.get(

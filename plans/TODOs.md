@@ -1,7 +1,6 @@
 - upgrade typedb
 - upgrade Lexical
 - formatting options in wiki editor
-- Undo/Redo
 - Copy Paste
 - Multiselect
 - Schema Stijn

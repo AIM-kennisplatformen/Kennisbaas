@@ -1,5 +1,7 @@
-import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
+import { createHash, randomUUID } from 'node:crypto';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, validateGraphSchema } from '../graph-records.js';
+import { observeGraphRecords, captureGraphRecords, acknowledgeGraphRecords } from '../graph-change-tracker.js';
+import { createGraphActionCapture } from '../graph-action-capture.js';
 import { markdownToYDoc, yDocToMarkdown } from '../lexical/wiki-serializer.js';
 import {
   markdownHasVisibleText,
@@ -21,6 +23,9 @@ function getTopLevelTypeName(document, changedType) {
 }
 
 const HYDRATE_ORIGIN = 'typedb:hydrate';
+const EMPTY_WIKI_FINGERPRINT = createHash('sha256').update('').digest('hex');
+const wikiFingerprint = (markdown) => markdown === ''
+  ? EMPTY_WIKI_FINGERPRINT : createHash('sha256').update(markdown).digest('hex');
 
 /**
  * WebSocket close event sent when the stored graph of a room could not be read.
@@ -50,15 +55,8 @@ function defaultCloseConnections(document, event) {
 }
 
 
-function canonicalRecord(value, key, idField) {
-  const record = structuredClone(toPlainObject(value));
-  record[idField] ??= String(key);
-  delete record.has_wiki;
-  delete record.wiki_content;
-  return record;
-}
 
-export function trackDocumentChanges(document) {
+export function trackDocumentChanges(document, templateFor = makeTemplateResolver(null)) {
   if (document.__dirtyConceptVersions) return;
   document.__contentRevision = 0;
   document.__acceptedRevision = 0;
@@ -66,35 +64,56 @@ export function trackDocumentChanges(document) {
   document.__dirtyArrowVersions = new Map();
   document.__dirtyWikiRootVersions = new Map();
   document.__wikiRegistryClears = new Map();
+  const activity = document.__actionCapture = createGraphActionCapture(document);
   const changedTransactions = new WeakSet();
-  const observeRecords = (name, versions, idField) => {
-    const map = document.getMap(name);
-    const observer = (event, transaction) => {
-      if (isIgnoredTransaction(transaction)) return;
-      for (const [key, change] of event.changes.keys) {
-        const current = map.get(key);
-        if (change.action === 'update' && isDeepStrictEqual(
-          canonicalRecord(current, key, idField), canonicalRecord(change.oldValue, key, idField),
-        )) continue;
-        versions.set(String(key), document.__contentRevision + 1);
-        changedTransactions.add(transaction);
-      }
-    };
-    map.observe(observer);
-    return () => map.unobserve(observer);
-  };
-  const detachConcepts = observeRecords('entities', document.__dirtyConceptVersions, 'concept_uuid');
-  const detachArrows = observeRecords('edges', document.__dirtyArrowVersions, 'arrow_uuid');
+  const observeRecords = (name, versions) => observeGraphRecords(
+    document, name, versions, (transaction) => changedTransactions.add(transaction), isIgnoredTransaction,
+    (transaction) => activity.begin(transaction),
+  );
+  const detachConcepts = observeRecords('entities', document.__dirtyConceptVersions);
+  const detachArrows = observeRecords('edges', document.__dirtyArrowVersions);
   const registry = document.getMap('wikis');
   const deletedWikiTransactions = new WeakMap();
+  const registryWikiTransactions = new WeakMap();
+  const wikiFingerprints = new Map();
+  // Index recovered roots once. Later reads/updates serialize only touched roots.
+  document.__sharedTypeNames = new WeakMap();
+  for (const [name, type] of document.share) {
+    document.__sharedTypeNames.set(type, name);
+    if (!name.startsWith(WIKI_ROOT_PREFIX)) continue;
+    const id = name.slice(WIKI_ROOT_PREFIX.length);
+    if (!document.getMap('entities').has(id)) continue;
+    const markdown = yDocToMarkdown(document, name);
+    wikiFingerprints.set(id, { sha256: wikiFingerprint(markdown), allowTemplateBootstrap: markdown === '' });
+  }
+  const refreshWikiFingerprint = (id, transaction, roots, deleted, ignored) => {
+    const entity = document.getMap('entities').get(id);
+    if (!entity) { wikiFingerprints.delete(id); return; }
+    const rootName = `${WIKI_ROOT_PREFIX}${id}`;
+    const previous = wikiFingerprints.get(id) ?? { sha256: EMPTY_WIKI_FINGERPRINT, allowTemplateBootstrap: true };
+    const markdown = deleted.has(id) || !document.share.has(rootName) ? '' : yDocToMarkdown(document, rootName);
+    const next = wikiFingerprint(markdown);
+    const bootstrap = previous.allowTemplateBootstrap && previous.sha256 === EMPTY_WIKI_FINGERPRINT
+      && markdownEqualsTemplate(markdown, templateFor(entity.get('typed')?.get('type_name')));
+    wikiFingerprints.set(id, { sha256: next, allowTemplateBootstrap: previous.allowTemplateBootstrap && markdown === '' });
+    if (ignored || previous.sha256 === next || (!roots.has(id) && !deleted.has(id)) || bootstrap) return;
+    const captureChange = activity.begin(transaction);
+    captureChange?.({
+      object_id: id, object_kind: 'wiki', label: String(entity.get('label') ?? ''), property: 'content',
+      before: { sha256: previous.sha256 }, after: { sha256: next },
+    });
+  };
   const registryObserver = (event, transaction) => {
-    if (isIgnoredTransaction(transaction)) return;
+    const ignored = isIgnoredTransaction(transaction);
     const deleted = new Set();
+    const affected = new Set();
     for (const [id, change] of event.changes.keys) {
       const rootName = `${WIKI_ROOT_PREFIX}${id}`;
       const root = document.share.get(rootName);
       if (root) document.__sharedTypeNames.set(root, rootName);
       if (!root) continue;
+      affected.add(String(id));
+      if (ignored) continue;
       const version = document.__contentRevision + 1;
       document.__dirtyWikiRootVersions.set(String(id), version);
       if (change.action === 'delete') {
@@ -106,28 +125,52 @@ export function trackDocumentChanges(document) {
       changedTransactions.add(transaction);
     }
     deletedWikiTransactions.set(transaction, deleted);
+    registryWikiTransactions.set(transaction, affected);
   };
   registry.observe(registryObserver);
-  const afterTransaction = (transaction) => {
+  // A delete removes the concept (and its wiki) from storage but leaves the wiki root and
+  // registry entry in the live document. Re-adding the key (e.g. undoing the delete) must
+  // send that surviving text again, or it is lost on the next room load.
+  const entities = document.getMap('entities');
+  const entitiesObserver = (event, transaction) => {
     if (isIgnoredTransaction(transaction)) return;
+    for (const [id, change] of event.changes.keys) {
+      if (change.action === 'delete') continue;
+      const key = String(id);
+      if (!registry.has(key) || !document.share.has(`${WIKI_ROOT_PREFIX}${key}`)) continue;
+      document.__dirtyWikiRootVersions.set(key, document.__contentRevision + 1);
+      document.__wikiRegistryClears.delete(key);
+      changedTransactions.add(transaction);
+    }
+  };
+  entities.observe(entitiesObserver);
+  const afterTransaction = (transaction) => {
+    const ignored = isIgnoredTransaction(transaction);
     const roots = new Set();
     for (const type of transaction.changedParentTypes.keys()) {
       const name = getTopLevelTypeName(document, type);
       if (name?.startsWith(WIKI_ROOT_PREFIX)) roots.add(name.slice(WIKI_ROOT_PREFIX.length));
     }
-    for (const id of roots) {
-      document.__dirtyWikiRootVersions.set(id, document.__contentRevision + 1);
-      if (!deletedWikiTransactions.get(transaction)?.has(id)) document.__wikiRegistryClears.delete(id);
+    const deleted = deletedWikiTransactions.get(transaction) ?? new Set();
+    if (!ignored) {
+      for (const id of roots) {
+        document.__dirtyWikiRootVersions.set(id, document.__contentRevision + 1);
+        if (!deleted.has(id)) document.__wikiRegistryClears.delete(id);
+      }
     }
+    for (const id of new Set([...roots, ...(registryWikiTransactions.get(transaction) ?? [])])) {
+      refreshWikiFingerprint(id, transaction, roots, deleted, ignored);
+    }
+    if (ignored) return;
+    activity.finish(transaction);
     if (roots.size || changedTransactions.has(transaction)) document.__contentRevision += 1;
   };
-  // Recovery may enumerate roots once. Ordinary touched-key saves never do.
-  document.__sharedTypeNames = new WeakMap([...document.share].map(([name, type]) => [type, name]));
   document.on('afterTransaction', afterTransaction);
   document.on('destroy', () => {
     detachConcepts();
     detachArrows();
     registry.unobserve(registryObserver);
+    entities.unobserve(entitiesObserver);
     document.off('afterTransaction', afterTransaction);
   });
 }
@@ -144,10 +187,10 @@ export function trackDocumentChanges(document) {
 // the internal KB schema endpoint. We fetch them once per knowledgebase and
 // cache the resulting Map<type_name, wiki_template>.
 
-/** @type {WeakMap<object, Map<string, Map<string, string>>>} */
+/** @type {WeakMap<object, Map<string, {schema: object, templates: Map<string, string>}>>} */
 const _templateCacheByKnowledgebase = new WeakMap();
 
-export async function fetchKnowledgebaseConceptTemplates(backendClient, kbSlug) {
+async function fetchKnowledgebaseCatalogue(backendClient, kbSlug) {
   let clientCache = _templateCacheByKnowledgebase.get(backendClient);
   if (!clientCache) {
     clientCache = new Map();
@@ -159,7 +202,8 @@ export async function fetchKnowledgebaseConceptTemplates(backendClient, kbSlug) 
 
   const templates = new Map();
   const payload = await backendClient.fetchConceptTemplates(kbSlug);
-  for (const conceptType of payload?.concept_types ?? []) {
+  validateGraphSchema(payload);
+  for (const conceptType of payload.concept_types) {
     if (
       conceptType
       && typeof conceptType.type_name === 'string'
@@ -169,8 +213,13 @@ export async function fetchKnowledgebaseConceptTemplates(backendClient, kbSlug) 
     }
   }
 
-  clientCache.set(kbSlug, templates);
-  return templates;
+  const catalogue = { schema: payload, templates };
+  clientCache.set(kbSlug, catalogue);
+  return catalogue;
+}
+
+export async function fetchKnowledgebaseConceptTemplates(backendClient, kbSlug) {
+  return (await fetchKnowledgebaseCatalogue(backendClient, kbSlug)).templates;
 }
 
 /**
@@ -208,21 +257,6 @@ function wikiCountsAsPresent(markdown, template) {
   return true;
 }
 
-function toPlainObject(value) {
-  if (value && typeof value.toJSON === 'function') {
-    return value.toJSON();
-  }
-
-  if (value instanceof Map) {
-    return Object.fromEntries(value.entries());
-  }
-
-  if (value && typeof value === 'object') {
-    return { ...value };
-  }
-
-  return {};
-}
 
 /**
  * Extract a knowledgebase slug from a Hocuspocus document name.
@@ -253,21 +287,18 @@ export function graphHasData(graph) {
  *   skipped so the stored projection can be diagnosed without duplicating state.
  */
 export function populateYDocFromGraph(document, concepts = [], arrows = [], templateFor = null, origin = HYDRATE_ORIGIN) {
+  if (!document.__graphSchema) throw new Error('Graph schema is required for hydration');
   assertGraphCapacity(
     new Set(concepts.map((concept) => String(concept.concept_uuid))).size
     + new Set(arrows.map((arrow) => String(arrow.arrow_uuid))).size,
   );
   const entitiesMap = document.getMap('entities');
-  const entityIdsArray = document.getArray('entityIds');
   const edgesMap = document.getMap('edges');
   const resolveTemplate = typeof templateFor === 'function' ? templateFor : () => '';
   let duplicateConcepts = 0;
 
   document.transact(() => {
     entitiesMap.forEach((_, key) => entitiesMap.delete(key));
-    while (entityIdsArray.length > 0) {
-      entityIdsArray.delete(0, 1);
-    }
     edgesMap.forEach((_, key) => edgesMap.delete(key));
 
     const indexedUuids = new Set();
@@ -295,16 +326,15 @@ export function populateYDocFromGraph(document, concepts = [], arrows = [], temp
         has_wiki: derivedHasWiki,
         is_unplaced: rest.is_unplaced ?? false,
       };
-      entitiesMap.set(uuid, cleaned);
-      entityIdsArray.push([uuid]);
+      entitiesMap.set(uuid, createEntityRecord(cleaned, document.__graphSchema));
     }
 
     for (const arrow of arrows) {
       const uuid = String(arrow.arrow_uuid);
-      edgesMap.set(uuid, {
+      edgesMap.set(uuid, createEdgeRecord({
         ...arrow,
         flipped_direction: arrow.flipped_direction ?? false,
-      });
+      }, document.__graphSchema));
     }
   }, origin);
 
@@ -372,29 +402,20 @@ export async function hydrateWikiRoots(document, kbSlug, concepts, origin = HYDR
   );
 }
 
+function freezePayload(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezePayload(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export function captureDocumentChanges(document) {
-  const versions = {
-    concepts: new Map(document.__dirtyConceptVersions),
-    arrows: new Map(document.__dirtyArrowVersions),
-    wikis: new Map(document.__dirtyWikiRootVersions),
-  };
-  const changes = { concepts: [], arrows: [], wikis: [], deleted_concepts: [], deleted_arrows: [] };
-  for (const [id] of versions.concepts) {
-    const value = document.getMap('entities').get(id);
-    if (value) changes.concepts.push(canonicalRecord(value, id, 'concept_uuid'));
-    else changes.deleted_concepts.push(id);
-  }
-  const deletedConcepts = new Set(changes.deleted_concepts);
-  for (const [id] of versions.arrows) {
-    const value = document.getMap('edges').get(id);
-    if (!value) changes.deleted_arrows.push(id);
-    else {
-      const arrow = canonicalRecord(value, id, 'arrow_uuid');
-      if (deletedConcepts.has(arrow.source_concept_uuid) || deletedConcepts.has(arrow.target_concept_uuid)) {
-        changes.deleted_arrows.push(id);
-      } else changes.arrows.push(arrow);
-    }
-  }
+  const concepts = captureGraphRecords(document, 'entities', document.__dirtyConceptVersions, 'concept_uuid');
+  const arrows = captureGraphRecords(document, 'edges', document.__dirtyArrowVersions, 'arrow_uuid', new Set(concepts.deleted));
+  const inputTokens = document.__actionCapture.capture();
+  const versions = { concepts: concepts.tokens, arrows: arrows.tokens, wikis: new Map(document.__dirtyWikiRootVersions), inputs: inputTokens };
+  const changes = { format_version: 3, concepts: concepts.values, arrows: arrows.values, wikis: [], deleted_concepts: concepts.deleted, deleted_arrows: arrows.deleted, inputs: inputTokens };
   const wikiStartedAt = performance.now();
   for (const [id] of versions.wikis) {
     // Only affected roots are serialized. Registry removal explicitly clears.
@@ -403,8 +424,8 @@ export function captureDocumentChanges(document) {
       changes.wikis.push({ concept_uuid: id, wiki_content: document.__wikiRegistryClears.has(id) ? '' : yDocToMarkdown(document, rootName) });
     }
   }
-  if (Object.values(changes).some((values) => values.length > 0)) changes.batch_id = randomUUID();
-  return { changes, versions, revision: document.__contentRevision, checkpoint: { ...document.__journalCheckpoint },
+  if (Object.values(changes).some((values) => Array.isArray(values) && values.length > 0)) changes.batch_id = randomUUID();
+  return { changes: freezePayload(changes), versions, revision: document.__contentRevision, checkpoint: Object.freeze({ ...document.__journalCheckpoint }),
     wiki_serialization_ms: performance.now() - wikiStartedAt };
 }
 
@@ -436,14 +457,11 @@ export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnaps
     const previous = document.__acceptPromise ?? Promise.resolve();
     const acceptance = previous.catch(() => undefined).then(async () => {
       const receipt = await journalCoordinator.accept(getKnowledgebaseSlug(documentName), captured.checkpoint, captured.changes);
-      for (const [kind, current] of [
-        ['concepts', document.__dirtyConceptVersions],
-        ['arrows', document.__dirtyArrowVersions],
-        ['wikis', document.__dirtyWikiRootVersions],
-      ]) {
-        for (const [id, version] of captured.versions[kind]) {
-          if (current.get(id) === version) current.delete(id);
-        }
+      acknowledgeGraphRecords(document.__dirtyConceptVersions, captured.versions.concepts);
+      acknowledgeGraphRecords(document.__dirtyArrowVersions, captured.versions.arrows);
+      document.__actionCapture.acknowledge(captured.versions.inputs);
+      for (const [id, version] of captured.versions.wikis) {
+        if (document.__dirtyWikiRootVersions.get(id) === version) document.__dirtyWikiRootVersions.delete(id);
       }
       for (const [id, version] of captured.versions.wikis) {
         if (document.__wikiRegistryClears.get(id) === version) document.__wikiRegistryClears.delete(id);
@@ -533,7 +551,7 @@ class WikiProjectionManager {
       const currentEntity = entitiesMap.get(entityId);
       if (!currentEntity) continue;
 
-      const currentValue = toPlainObject(currentEntity);
+      const currentValue = readGraphRecord(currentEntity);
       const root = document.share.get(rootName);
       const markdown = yDocToMarkdown(document, rootName);
       const template = this._templateFor(currentValue.type_name);
@@ -545,7 +563,7 @@ class WikiProjectionManager {
       }
 
       if (currentValue.has_wiki !== hasWiki) {
-        entitiesMap.set(entityId, { ...currentValue, has_wiki: hasWiki });
+        currentEntity.set('has_wiki', hasWiki);
       }
     }
   }
@@ -648,18 +666,11 @@ export function createTypeDBSyncExtension({
       onMemorySnapshot?.('load:start', { documentName, document });
       assertWritable(documentName);
       const kbSlug = getKnowledgebaseSlug(documentName);
-      let templates = new Map();
-
+      let templateFor = makeTemplateResolver(null);
       try {
-        templates = await fetchKnowledgebaseConceptTemplates(backendClient, kbSlug);
-      } catch (error) {
-        console.error(
-          `[TypeDB Sync] Failed to load templates for knowledgebase "${kbSlug}": ${error.message}`,
-        );
-      }
-
-      const templateFor = makeTemplateResolver(templates);
-      try {
+        const catalogue = await fetchKnowledgebaseCatalogue(backendClient, kbSlug);
+        document.__graphSchema = catalogue.schema;
+        templateFor = makeTemplateResolver(catalogue.templates);
         const graph = await journalCoordinator.recover(kbSlug);
         if (!graph || !Array.isArray(graph.concepts) || !Array.isArray(graph.arrows)) {
           document.__graphLoadInvalid = true;
@@ -711,7 +722,7 @@ export function createTypeDBSyncExtension({
         setImmediate(() => closeConnections(document, GRAPH_UNAVAILABLE_CLOSE_EVENT));
       }
 
-      trackDocumentChanges(document);
+      trackDocumentChanges(document, templateFor);
 
       if (!document.__wikiProjectionManager) {
         const manager = new WikiProjectionManager({ templateFor });

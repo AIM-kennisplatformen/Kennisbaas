@@ -3,6 +3,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Hint } from "@/components/Hint"
+import { SHORTCUTS } from "@/help/shortcuts"
 
 function Dialog({
   ...props
@@ -43,6 +45,40 @@ function DialogOverlay({
   );
 }
 
+// The corner close button names itself and its key; Escape still closes the
+// dialog while that tooltip shows (the tooltip hands Escape on). Handing on
+// asks the dialog's own onEscapeKeyDown first: a dialog that refuses Escape
+// stays open, and only the tooltip closes.
+function DialogCloseButton({ onEscapeKeyDown }) {
+  const closeRef = React.useRef(null);
+  const [tipOpen, setTipOpen] = React.useState(false);
+  const handOnEscape = (event) => {
+    onEscapeKeyDown?.(event);
+    if (event.defaultPrevented) {
+      setTipOpen(false);
+      return;
+    }
+    closeRef.current?.click();
+  };
+  return (
+    <Hint
+      label="Close"
+      combo={SHORTCUTS.close}
+      side="bottom"
+      onEscape={handOnEscape}
+      open={tipOpen}
+      onOpenChange={setTipOpen}>
+      <DialogPrimitive.Close
+        ref={closeRef}
+        data-slot="dialog-close"
+        className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
+        <XIcon />
+        <span className="sr-only">Close</span>
+      </DialogPrimitive.Close>
+    </Hint>
+  );
+}
+
 function DialogContent({
   className,
   children,
@@ -60,14 +96,7 @@ function DialogContent({
         )}
         {...props}>
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
-            <XIcon />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
-        )}
+        {showCloseButton && <DialogCloseButton onEscapeKeyDown={props.onEscapeKeyDown} />}
       </DialogPrimitive.Content>
     </DialogPortal>
   );

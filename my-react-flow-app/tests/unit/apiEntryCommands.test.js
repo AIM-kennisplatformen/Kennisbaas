@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const USER_ID = 'b737b10e-cb07-43ef-9a32-a644f1cb1272';
+const KB_IDS = { music: '08c99e60-4aa7-411a-b362-7e3fdfb71270', demand: 'f3e951c0-6798-4c16-aed6-38731a9d1270' };
+
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -59,9 +62,10 @@ describe('knowledgebase entry', () => {
     const session = {};
     vi.doMock('../../src/utils/apiClient', () => ({
       knowledgebaseLogin: vi.fn().mockReturnValueOnce(first)
-        .mockResolvedValueOnce({ token: 'team-b-token' }),
+        .mockResolvedValueOnce({ token: 'team-b-token', kb_id: KB_IDS[kbSlug], user_id: USER_ID, kb_slug: kbSlug }),
     }));
     vi.doMock('../../src/utils/authSession', () => ({
+      getStoredUserSession: () => ({ userId: USER_ID }),
       setCurrentEntry: (entry) => { session.entry = entry; },
       setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
       setStoredAuthToken: (token) => { session.token = token; },
@@ -70,11 +74,11 @@ describe('knowledgebase entry', () => {
     const older = enterKnowledgebase({ kbSlug: 'music', teamId: 'team-a' });
     const olderResult = expect(older).rejects.toMatchObject({ name: 'AbortError' });
     await enterKnowledgebase({ kbSlug, teamId: 'team-b' });
-    releaseFirst({ token: 'team-a-token' });
+    releaseFirst({ token: 'team-a-token', kb_id: KB_IDS.music, user_id: USER_ID, kb_slug: 'music' });
     await olderResult;
     expect(session).toEqual({
       slug: kbSlug, token: 'team-b-token',
-      entry: { kbSlug, kbName: kbSlug, teamId: 'team-b', teamName: '' },
+      entry: { kbSlug, kbId: KB_IDS[kbSlug], accountId: USER_ID, kbName: kbSlug, teamId: 'team-b', teamName: '' },
     });
   });
 
@@ -84,6 +88,7 @@ describe('knowledgebase entry', () => {
     const session = { token: 'previous-token' };
     vi.doMock('../../src/utils/apiClient', () => ({ knowledgebaseLogin: () => pending }));
     vi.doMock('../../src/utils/authSession', () => ({
+      getStoredUserSession: () => ({ userId: USER_ID }),
       setCurrentEntry: (entry) => { session.entry = entry; },
       setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
       setStoredAuthToken: (token) => { session.token = token; },
@@ -93,7 +98,7 @@ describe('knowledgebase entry', () => {
     const entry = enterKnowledgebase({ kbSlug: 'music', signal: controller.signal });
     const outcome = expect(entry).rejects.toMatchObject({ name: 'AbortError' });
     controller.abort();
-    release({ token: 'obsolete-token' });
+    release({ token: 'obsolete-token', kb_id: KB_IDS.music, user_id: USER_ID, kb_slug: 'music' });
     await outcome;
     expect(session).toEqual({ token: 'previous-token' });
   });
@@ -104,6 +109,7 @@ describe('knowledgebase entry', () => {
       knowledgebaseLogin: () => Promise.resolve({ token: 'incoming-token' }),
     }));
     vi.doMock('../../src/utils/authSession', () => ({
+      getStoredUserSession: () => ({ userId: USER_ID }),
       setCurrentEntry: (entry) => { session.entry = entry; },
       setLastKnowledgebaseSlug: (slug) => { session.slug = slug; },
       setStoredAuthToken: (token) => { session.token = token; },
@@ -124,8 +130,13 @@ describe('command registry', () => {
     const commands = ['node', 'edge', 'navigation', 'view']
       .flatMap((category) => commandRegistry.getByCategory(category));
     expect(commands.map((command) => command.id).sort()).toEqual([
+      'node.copy',
+      'node.cut',
       'node.delete',
+      'node.duplicate',
+      'node.paste',
       'node.startRename',
+      'navigation.selectAll',
       'edge.delete',
       'edge.flipDirection',
       'edge.startEditLabel',

@@ -17,3 +17,15 @@ Feature: Ordered graph projection
     Given an isolated knowledgebase projection
     When an unauthenticated caller projects a batch
     Then the projection response status is 401
+
+  Scenario: Change a concept type without losing its shared information
+    Given an isolated knowledgebase projection
+    And a musician with a wiki and an incident relationship
+    When the service changes the musician to a band and clears musician-only information
+    Then the band retains its identity, shared information, wiki and relationship
+
+  Scenario: Reject incompatible information during a type change
+    Given an isolated knowledgebase projection
+    And a musician with a wiki and an incident relationship
+    When the service changes the musician to a band with unknown information
+    Then the type change is rejected without changing the graph or checkpoint

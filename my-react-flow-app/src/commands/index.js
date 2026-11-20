@@ -10,6 +10,13 @@
 import { commandRegistry } from './registry';
 import { deleteNodeCommand, startRenameNodeCommand } from './nodeCommands';
 import {
+  copyNodesCommand,
+  cutNodesCommand,
+  duplicateNodesCommand,
+  pasteNodesCommand,
+  selectAllNodesCommand,
+} from './clipboardCommands';
+import {
   deleteEdgeCommand,
   flipEdgeDirectionCommand,
   startEditEdgeLabelCommand,
@@ -22,9 +29,19 @@ import {
   fitMapCommand,
   zoomTo100Command,
 } from './navigationCommands';
+import { redoCommand, undoCommand } from './historyCommands';
 
 // Re-export command ID constants for type-safe dispatch calls
+export { CMD_EDIT_REDO, CMD_EDIT_UNDO } from './historyCommands';
 export { CMD_NODE_DELETE, CMD_NODE_START_RENAME } from './nodeCommands';
+export {
+  CMD_NODE_COPY,
+  CMD_NODE_CUT,
+  CMD_NODE_DUPLICATE,
+  CMD_NODE_PASTE,
+  CMD_NAV_SELECT_ALL,
+} from './clipboardCommands';
+export { contextMenuTargetIds, resolveTargetNodeIds } from './targeting';
 export { CMD_EDGE_DELETE, CMD_EDGE_FLIP_DIRECTION, CMD_EDGE_START_EDIT_LABEL } from './edgeCommands';
 export {
   CMD_NAV_CLOSE_DETAIL_PANEL,
@@ -38,6 +55,11 @@ export {
 const builtinCommands = [
   deleteNodeCommand,
   startRenameNodeCommand,
+  copyNodesCommand,
+  cutNodesCommand,
+  duplicateNodesCommand,
+  pasteNodesCommand,
+  selectAllNodesCommand,
   deleteEdgeCommand,
   flipEdgeDirectionCommand,
   startEditEdgeLabelCommand,
@@ -47,6 +69,8 @@ const builtinCommands = [
   deselectAllCommand,
   fitMapCommand,
   zoomTo100Command,
+  undoCommand,
+  redoCommand,
 ];
 
 function assertUniqueBuiltinIds(commands) {

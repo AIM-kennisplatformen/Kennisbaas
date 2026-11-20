@@ -8,8 +8,8 @@ Feature: Concept title editing (canvas and detail panel)
     When I double-click UUID "entity-a"
     Then its exact rename input is visible with all title text selected
 
-  Scenario: Context-menu Edit Title opens the same canvas rename input
-    When I choose Edit Title for UUID "entity-a" from its visible context menu
+  Scenario: Context-menu Edit title opens the same canvas rename input
+    When I choose Edit title for UUID "entity-a" from its visible context menu
     Then its exact rename input is visible
 
   Scenario: Typing in the canvas rename input updates Y.js immediately

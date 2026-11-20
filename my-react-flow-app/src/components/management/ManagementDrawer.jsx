@@ -3,6 +3,8 @@ import { X } from 'lucide-react';
 
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Hint } from '../Hint';
+import { SHORTCUTS } from '../../help/shortcuts';
 
 const EXIT_DURATION_MS = 300;
 
@@ -75,16 +77,18 @@ export function ManagementDrawer({
       >
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-stone-300 px-5">
           <DialogTitle className="text-lg font-semibold text-stone-800">{title}</DialogTitle>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Close"
-            data-testid="management-drawer-close"
-            onClick={requestClose}
-          >
-            <X className="size-5" />
-          </Button>
+          <Hint label="Close" combo={SHORTCUTS.close} side="bottom" onEscape={requestClose}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close"
+              data-testid="management-drawer-close"
+              onClick={requestClose}
+            >
+              <X className="size-5" />
+            </Button>
+          </Hint>
         </header>
         <div
           role="tablist"

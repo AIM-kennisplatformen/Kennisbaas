@@ -1,45 +1,42 @@
 import { expect, type Page } from '@playwright/test';
 import { When, Then } from '../fixtures/test';
-import { getYjsEntityByLabel, waitForYjsEntityByLabel, waitForYjsReady } from '../support/yjs-helpers';
 import {
-  flushKnowledgebaseDocument,
-  resolveHocuspocusServiceToken,
-} from '../support/api-helpers';
+  filterExistingYjsArrowIds,
+  getYjsArrowIdsOfConcept,
+  getYjsEntity,
+  getYjsEntityByLabel,
+  waitForYjsEntityByLabel,
+  waitForYjsReady,
+} from '../support/yjs-helpers';
+import { readBackendGraph } from '../support/api-helpers';
 
 /**
- * Step definitions for node deletion (issues #32 and #35).
+ * Step definitions for node deletion (issues #32, #35 and #149).
  *
- * These drive React Flow's built-in Backspace/Delete via the confirmation
- * dialog (`onBeforeDelete`) and assert that the removal persists to Y.js
- * (`onNodesDelete`). Reusable focus/URL/CCN assertions live in
- * back-navigation.steps.ts; only deletion-specific steps are defined here.
+ * Deleting a concept never asks for confirmation: it is undone with the Undo
+ * button instead. These steps drive React Flow's built-in Backspace/Delete and
+ * the Undo button, and assert that removal, restoration and the connected
+ * arrows reach Y.js (and, after a reload, the persisted graph). Reusable
+ * focus/URL/CCN assertions live in back-navigation.steps.ts; only
+ * deletion-specific steps are defined here.
  */
 
 const POLL = { timeout: 15_000 } as const;
 
-async function deletionTargetIds(page: Page): Promise<string[]> {
-  const selectedIds = await page.locator('.react-flow__node.selected').evaluateAll((nodes) =>
-    nodes
-      .map((node) => node.getAttribute('data-id'))
-      .filter((id): id is string => Boolean(id)),
-  );
-  if (selectedIds.length > 0) return selectedIds;
+// A deleted concept is told apart from a look-alike by its UUID, so the notes keep the UUIDs, not just the titles.
+type NotedNode = { title: string; conceptId: string; arrowIds: string[] };
+const notedNodes = new WeakMap<Page, NotedNode[]>();
 
-  const focusedId = await page.getByTestId('detail-panel').getAttribute('data-node-id').catch(() => null);
-  if (focusedId) return [focusedId];
-  throw new Error('Backspace has no selected or focused concept to delete');
+function noted(page: Page): NotedNode[] {
+  const nodes = notedNodes.get(page);
+  if (!nodes?.length) throw new Error('No node was noted before checking it');
+  return nodes;
 }
 
-async function waitForDeletion(page: Page, ids: string[]): Promise<void> {
-  await page.waitForFunction(
-    (deletedIds) => {
-      // @ts-expect-error window.ydoc is exposed by the application.
-      const entities = window.ydoc?.getMap('entities');
-      return Boolean(entities) && deletedIds.every((id) => !entities.has(id));
-    },
-    ids,
-    POLL,
-  );
+function notedArrowIds(page: Page): string[] {
+  const ids = noted(page).flatMap((node) => node.arrowIds);
+  if (ids.length === 0) throw new Error('The noted nodes have no arrows, so this check would prove nothing about them');
+  return ids;
 }
 
 When('I select the node titled {string}', async ({ graphPage, page }, title: string) => {
@@ -56,99 +53,102 @@ When('I select the node titled {string}', async ({ graphPage, page }, title: str
     .toBe(true);
   await graphPage.waitForViewportStable();
 });
-When('I press Backspace and confirm the deletion', async ({ graphPage, page }) => {
-  const targetIds = await deletionTargetIds(page);
-  await page.keyboard.press('Backspace');
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  await expect(dialog).toBeVisible();
-  await page.getByTestId('delete-confirm-button').click();
-  await expect(dialog).toBeHidden();
-  await waitForDeletion(page, targetIds);
-  await flushKnowledgebaseDocument(
-    page,
-    process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235',
-    graphPage.kbSlug,
-    resolveHocuspocusServiceToken(),
-  );
+
+// A bare click, without waiting for a selection: the node may already be selected.
+When('I click the node titled {string}', async ({ graphPage, page }, title: string) => {
+  await waitForYjsEntityByLabel(page, title, 15_000);
+  await graphPage.clickNodeByLabel(title);
 });
 
-When('I press Backspace twice and confirm the deletion', async ({ page }) => {
-  const targetIds = await deletionTargetIds(page);
-  await page.keyboard.press('Backspace');
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  await expect(dialog).toBeVisible();
-  // The dialog button has focus now; React Flow still sees this key press. The
-  // re-entrancy guard must keep it a no-op: exactly one dialog, same target.
-  await page.keyboard.press('Backspace');
-  await expect(dialog).toHaveCount(1);
-  await page.getByTestId('delete-confirm-button').click();
-  await expect(dialog).toBeHidden();
-  await waitForDeletion(page, targetIds);
-});
-
-When('I press Backspace and cancel the deletion', async ({ page }) => {
-  await page.keyboard.press('Backspace');
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  await expect(dialog).toBeVisible();
-  await page.getByTestId('delete-cancel-button').click();
-  await expect(dialog).toBeHidden();
-});
-
-When('I press Backspace, enable "don\'t ask again", and confirm', async ({ page }) => {
-  const targetIds = await deletionTargetIds(page);
-  await page.keyboard.press('Backspace');
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  await expect(dialog).toBeVisible();
-  const checkbox = page.getByTestId('delete-dont-ask-checkbox');
-  await checkbox.click();
-  await expect(checkbox).toHaveAttribute('aria-checked', 'true');
-  await page.getByTestId('delete-confirm-button').click();
-  await expect(dialog).toBeHidden();
-  await waitForDeletion(page, targetIds);
-});
-
-// Bare Backspace with no dialog interaction — used after the user has opted out
-// of the confirmation, where the deletion should happen immediately.
 When('I press Backspace', async ({ page }) => {
   await page.keyboard.press('Backspace');
 });
 
-Then('no delete confirmation dialog appears', async ({ page }) => {
-  const dialog = page.getByTestId('delete-confirm-dialog');
-  // The dialog must never mount. Assert it stays absent across a short window so
-  // a late (incorrect) open would still be caught.
-  await expect(dialog).toHaveCount(0);
-  await page.waitForTimeout(400);
-  await expect(dialog).toHaveCount(0);
+When('I press the {string} key on the canvas', async ({ page }, key: string) => {
+  await page.keyboard.press(key);
 });
 
-Then('the delete confirmation dialog appears', async ({ page }) => {
-  await expect(page.getByTestId('delete-confirm-dialog')).toBeVisible();
+Then('no confirmation dialog is open', async ({ page }) => {
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 });
 
-When('I re-enable the delete confirmation from the menu', async ({ page }) => {
-  // The user menu now lives in the integrated identity panel: clicking the
-  // self avatar opens the logout popover, which hosts the re-enable item.
-  await page.getByTestId('identity-self').click();
-  const item = page.getByTestId('reenable-delete-confirm-button');
-  await expect(item).toBeVisible();
-  await item.click();
-  // The item only exists while the opt-out is active, so it disappears once the
-  // confirmation has been restored (and the menu closes).
-  await expect(item).toBeHidden();
+When('I click the Undo button', async ({ page }) => {
+  const undo = page.getByTestId('undo-button');
+  await expect(undo).toHaveAttribute('aria-disabled', 'false', POLL);
+  await undo.click();
+});
+
+When('I note the node titled {string} and its arrows', async ({ page }, title: string) => {
+  await waitForYjsEntityByLabel(page, title, 15_000);
+  const entity = await getYjsEntityByLabel(page, title);
+  if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${title}"`);
+  const nodes = notedNodes.get(page) ?? [];
+  nodes.push({ title, conceptId: entity.concept_uuid, arrowIds: await getYjsArrowIdsOfConcept(page, entity.concept_uuid) });
+  notedNodes.set(page, nodes);
+});
+
+Then('the noted nodes and their arrows are gone', async ({ graphPage, page }) => {
+  const arrowIds = notedArrowIds(page);
+  for (const { conceptId } of noted(page)) {
+    await expect.poll(() => getYjsEntity(page, conceptId), POLL).toBeNull();
+    await expect(graphPage.getNodeById(conceptId)).toHaveCount(0);
+  }
+  await expect.poll(() => filterExistingYjsArrowIds(page, arrowIds), POLL).toEqual([]);
+  for (const id of arrowIds) await expect(page.getByTestId(`rf__edge-${id}`)).toHaveCount(0);
+});
+
+Then('the noted nodes and their arrows are back', async ({ graphPage, page }) => {
+  const arrowIds = notedArrowIds(page);
+  for (const { title, conceptId } of noted(page)) {
+    await expect.poll(async () => (await getYjsEntity(page, conceptId))?.label, POLL).toBe(title);
+    const rendered = graphPage.getNodeById(conceptId);
+    await expect(rendered).toHaveCount(1, POLL);
+    await expect(rendered.getByTestId('node-title')).toHaveText(title);
+  }
+  await expect.poll(async () => (await filterExistingYjsArrowIds(page, arrowIds)).sort(), POLL).toEqual([...arrowIds].sort());
+  for (const id of arrowIds) await expect(page.getByTestId(`rf__edge-${id}`)).toHaveCount(1, POLL);
+});
+
+Then('the backend graph holds none of the noted nodes', async ({ graphPage, page }) => {
+  const conceptIds = noted(page).map((node) => node.conceptId);
+  await expect.poll(async () => {
+    const graph = await readBackendGraph(graphPage.kbSlug);
+    return graph.concepts.filter((concept) => conceptIds.includes(String(concept.concept_uuid))).length;
+  }, POLL).toBe(0);
+});
+
+Then('the backend graph holds the noted nodes and their arrows', async ({ graphPage, page }) => {
+  const nodes = noted(page);
+  const arrowIds = notedArrowIds(page);
+  await expect.poll(async () => {
+    const graph = await readBackendGraph(graphPage.kbSlug);
+    const conceptIds = new Set(graph.concepts.map((concept) => String(concept.concept_uuid)));
+    const stored = new Set(graph.arrows.map((arrow) => String(arrow.arrow_uuid)));
+    return {
+      concepts: nodes.filter((node) => !conceptIds.has(node.conceptId)).map((node) => node.title),
+      arrows: arrowIds.filter((id) => !stored.has(id)),
+    };
+  }, POLL).toEqual({ concepts: [], arrows: [] });
+});
+
+Then('the backend wiki of the node titled {string} contains {string}', async ({ graphPage, page }, title: string, text: string) => {
+  const node = noted(page).find((candidate) => candidate.title === title);
+  if (!node) throw new Error(`"${title}" was not noted`);
+  await expect.poll(async () => {
+    const graph = await readBackendGraph(graphPage.kbSlug);
+    const concept = graph.concepts.find((candidate) => String(candidate.concept_uuid) === node.conceptId);
+    return String(concept?.wiki_content ?? '');
+  }, POLL).toContain(text);
+});
+
+Then('the wiki editor should contain the text {string}', async ({ page }, text: string) => {
+  const editor = page.getByTestId('detail-panel').locator('[contenteditable="true"]').first();
+  await expect(editor).toContainText(text, POLL);
 });
 
 When('I reload the page', async ({ graphPage, page }) => {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await graphPage.waitForGraphLoaded();
   await waitForYjsReady(page, { timeout: 15_000, minEntities: 1 });
-});
-
-Then('the graph should contain node {string}', async ({ graphPage, page }, title: string) => {
-  await waitForYjsEntityByLabel(page, title, 15_000);
-  const entity = await getYjsEntityByLabel(page, title);
-  if (!entity?.concept_uuid) throw new Error(`No exact UUID found for "${title}"`);
-  const rendered = graphPage.getNodeById(entity.concept_uuid);
-  await expect(rendered).toHaveCount(1);
-  await expect(rendered.getByTestId('node-title')).toHaveText(title);
 });

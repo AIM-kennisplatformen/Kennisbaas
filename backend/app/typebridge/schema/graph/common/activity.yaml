@@ -1,0 +1,90 @@
+format: typebridge.schema/v2
+
+# Retained Changes are separate from graph records and recovery payloads.
+attributes:
+  activity_group_id: {value: string}
+  activity_kb_id: {value: string}
+  activity_category: {value: string}
+  activity_command_kind: {value: string}
+  activity_target_id: {value: string}
+  activity_targets_json: {value: string}
+  activity_details_json: {value: string}
+  activity_summary: {value: string}
+  activity_first_content_at: {value: datetime}
+  activity_latest_content_at: {value: datetime}
+  activity_content_sequence: {value: integer}
+  activity_revision: {value: integer}
+  activity_status: {value: string}
+  activity_visible: {value: boolean}
+  activity_expires_at: {value: datetime}
+  activity_contributor_id: {value: string}
+  activity_user_id: {value: string}
+  activity_name: {value: string}
+  activity_avatar_initials: {value: string}
+  activity_avatar_color: {value: string}
+  activity_capture_id: {value: string}
+  activity_capture_ordinal: {value: integer}
+  activity_label_input_id: {value: string}
+  activity_room_generation: {value: string}
+  activity_object_kind: {value: string}
+  activity_property: {value: string}
+  activity_label_input_state_json: {value: string}
+  activity_label_support_json: {value: string}
+
+entities:
+  activity_group:
+    owns:
+      activity_group_id: {key: true}
+      activity_kb_id: {card: 1}
+      activity_category: {card: 1}
+      activity_command_kind: {card: 1}
+      activity_target_id: {card: {min: 1}}
+      activity_targets_json: {card: 1}
+      activity_details_json: {card: 1}
+      activity_summary: {card: 1}
+      activity_first_content_at: {card: 1}
+      activity_latest_content_at: {card: 1}
+      activity_content_sequence: {card: 1}
+      activity_revision: {card: 1}
+      activity_status: {card: 1}
+      # Absent on pre-visibility retained groups means visible; no backfill.
+      activity_visible: {card: {min: 0, max: 1}}
+      activity_expires_at: {card: 1}
+      # Indexed open-input association and private aggregates; absent on old groups.
+      activity_label_input_id: {card: {min: 0}}
+      activity_label_support_json: {card: {min: 0, max: 1}}
+  # Snapshots do not depend on a live registry user or the current graph target.
+  activity_contributor:
+    owns:
+      activity_contributor_id: {key: true}
+      activity_group_id: {card: 1}
+      activity_user_id: {card: 1}
+      activity_name: {card: 1}
+      activity_avatar_initials: {card: 1}
+      activity_avatar_color: {card: 1}
+      activity_first_content_at: {card: 1}
+      activity_latest_content_at: {card: 1}
+      activity_content_sequence: {card: 1}
+  # Exists only for an input with accepted edits; its own edit time controls expiry.
+  activity_label_input:
+    owns:
+      activity_label_input_id: {key: true}
+      activity_kb_id: {card: 1}
+      activity_user_id: {card: 1}
+      activity_capture_id: {card: 1}
+      activity_room_generation: {card: 1}
+      activity_target_id: {card: 1}
+      activity_object_kind: {card: 1}
+      activity_property: {card: 1}
+      # Owned, validated baseline/interference data, never public graph details.
+      activity_label_input_state_json: {card: 1}
+      activity_latest_content_at: {card: 1}
+      activity_expires_at: {card: 1}
+  # Monotonic KB ordering and capture-prefix deduplication survive data epochs.
+  activity_stream:
+    owns:
+      activity_kb_id: {key: true}
+      activity_content_sequence: {card: 1}
+      activity_revision: {card: 1}
+      activity_capture_id: {card: {min: 0, max: 1}}
+      activity_capture_ordinal: {card: 1}

@@ -88,6 +88,7 @@ without restarting the stack. Focused serial/isolation commands must pass
 | `@serial` | Uses shared registry, Hocuspocus, or TypeDB state and must use the serial project. |
 | `@knowledgebase-isolation` | Routes only to the dedicated isolation project. |
 | `@dev-server` | Needs `import.meta.env.DEV`; runs only with `--dev-server`, skipped otherwise. |
+| `@skip` | Retains a disabled scenario without running it. Add a comment explaining when to re-enable it. |
 | `@multi-user` | Opens two or more browser contexts. Informational; it does not control routing. |
 | `@smoke` | Representative critical-path scenario. Smoke scenarios may belong to any project. |
 | `@critical` | Protects a core user or persistence guarantee. |
@@ -119,8 +120,11 @@ uniquely suffixed accounts, knowledgebases, and teams. Registry-reset scenarios
 use exact cached records. `createUserSession(alias, options)` records both the
 logical keys from Gherkin and the physical names and IDs returned by the backend.
 
-Before navigation, `installEntry` writes the account token and last KB slug to
-local storage, and the KB-entry token and current entry to session storage.
+Before application navigation, `installEntry` opens a temporary script-free
+same-origin document and writes the account token and last KB slug to local
+storage, and the KB-entry token and current entry to session storage. The route
+is then removed. No initialization script restores these values on reload;
+reload assertions observe only state retained by the application.
 `GraphPage.goto()` refuses to navigate without an installed workspace.
 
 The built-in browser context depends on `workspaceFactory`, so its teardown
@@ -229,6 +233,12 @@ images, lockfiles, and service source, starts one stack, waits for every health
 boundary, runs the selected lane, and tears down only its own stack. A live owner
 or mismatched existing stack is rejected rather than reused.
 
+The runner passes its resolved Compose project and published endpoints to E2E
+children. Default project names, `.env` prefixes, and explicit host-port overrides
+do not need to be repeated as shell exports. Changes container controls verify
+that context against the active runner lock and current Compose configuration;
+standalone Playwright invocation is not a replacement for the stack owner.
+
 A runner that is killed (a tool timeout, a double Ctrl-C, a closed terminal)
 never reaches teardown, so its stack keeps running and the next run fails with
 `Test stack lock is stale`. Run `docker compose down --remove-orphans` in the
@@ -245,6 +255,11 @@ start the production frontend yourself:
 docker compose -f docker-compose.yml -f docker-compose.override.yml \
   -f docker-compose.e2e-production.yml up --build -d
 ```
+
+For host-run backend integration checks on an offset stack, explicitly set
+`TYPEDB_HTTP_PORT` to the published TypeDB HTTP port. With `PORT_PREFIX=2`, use
+`TYPEDB_HTTP_PORT=21728`. The current runner resolves the native TypeDB port but
+does not supply this HTTP-port override.
 
 ## Repository-owned test commands
 
@@ -296,6 +311,14 @@ actual response; it never substitutes a service call and an assigned success cod
 
 Hocuspocus native tests use import-safe modules and only ephemeral HTTP ports.
 
+The production linked-concept creation contract belongs to
+`wiki-collaboration.feature`: real autocomplete and type selection must create
+the exact concept, connecting edge, unplaced coordinates, registered empty wiki
+root, and UUID-bound link without changing the current concept. Component
+autocomplete tests cover editor interactions, not application creation callbacks
+implemented by a test renderer. `node-deletion.feature` owns preference survival
+across an actual reload and restoring confirmation through the account menu.
+
 ## Assertion contracts
 
 These rules also apply to the native and component test owners above:
@@ -308,6 +331,8 @@ These rules also apply to the native and component test owners above:
   the complete expected identity set and the relevant values on every client.
 - Capture baselines before actions. A switch must produce a new schema response;
   reconnect and retry assertions must compare content, not reuse stale evidence.
+  Capture and compare browser text in the same representation: a baseline from
+  `innerText()` requires `useInnerText: true` in text assertions.
 - Require positive readiness and successful HTTP responses. An absent error or
   an error body without an excluded UUID does not establish successful loading.
 - Visibility assertions must account for rendered geometry and effective
@@ -333,6 +358,39 @@ These rules also apply to the native and component test owners above:
 - Stale-generation safety requires an actual authentication rejection before
   synchronization, retired stale transports, and accepted/applied processing
   barriers before comparing the authoritative graph with its pre-edit baseline.
+  Offline graph commands use semantic stateless frames, so the provider SDK's
+  raw-update dirty counter is not evidence that these edits are pending. Assert
+  unconfirmed persistence and the exact owned document, generation, and content.
+- Assert preconditions before preservation: seeded fields and relationships must
+  have their expected values before comparing them after a change.
+- Test independent dirty-field categories in separate accepted revisions. A
+  common-field edit must not mask a missing typed-field observer.
+- Rejected mutations preserve both record contents and identity without emitting
+  updates. List replacement cases remove existing members and concurrent list
+  edits converge to one complete submitted value, not a union.
+- An edit described as arriving during append waits for append entry before
+  mutating, while the append is still blocked. Capacity race helpers preserve the
+  consumer's awaited validation/apply boundary.
+- Count automatic layout completions from client-local evidence, independently
+  of the final shared claim owner. Two completions remain a failure even if both
+  clients eventually agree on one owner.
+- Bind retained details to the exact object kind, UUID, property, and Before/After
+  value. Finding all labels and values somewhere in a row does not establish
+  their association. Check each explicit clear and unavailable target separately.
+- Establish transitions before checking preservation: start active before
+  finalization, populate private history before denial, and verify a removed row
+  is absent or a longer detail is rendered before checking reading geometry.
+- A supplied Changes summary proves consumer behavior, not server recording,
+  hydration, or durable acceptance. Name mocked contracts at the boundary they
+  actually exercise; backend grouping and capture have their own owners.
+- Live Changes transport requires a current-KB/current-generation invalidation
+  followed by the matching feed update before periodic fallback can explain it.
+  Establish the completed pre-edit reader state, including a single-contributor
+  wiki entry before another contributor joins it.
+- Check intermediate saved values before a later action overwrites them. Reload
+  claims inspect reconstructed browser wiki text as well as backend markdown;
+  retention drains are verified before replay, and mismatched projection receipts
+  must preserve unretired journal payloads.
 
 ## Failure policy
 

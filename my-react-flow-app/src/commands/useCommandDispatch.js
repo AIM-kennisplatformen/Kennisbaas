@@ -26,6 +26,8 @@ export function useCommandDispatch({
   tsmOpen,
   detailPanelWidth,
   schema,
+  canMutate = false,
+  clipboard = null,
 
   // Y.js operations
   deleteEntity,
@@ -56,6 +58,9 @@ export function useCommandDispatch({
   setTsmOpen,
   clearCcn,
   handleFcoseLayout,
+
+  // Graph undo/redo (see GraphHistory in types.js)
+  history,
 }) {
   // Use a ref so the dispatch closure always reads the latest state
   // without needing to be recreated on every render.
@@ -69,6 +74,8 @@ export function useCommandDispatch({
     tsmOpen,
     detailPanelWidth,
     schema,
+    canMutate,
+    clipboard,
     deleteEntity,
     deleteEntities,
     deleteEdgeFn,
@@ -93,6 +100,7 @@ export function useCommandDispatch({
     setTsmOpen,
     clearCcn,
     handleFcoseLayout,
+    history,
   };
 
   /**
@@ -121,6 +129,10 @@ export function useCommandDispatch({
 
       // Schema
       schema: s.schema,
+
+      // Mutation permission and graph clipboard
+      canMutate: s.canMutate,
+      clipboard: s.clipboard,
 
       // Y.js operations (delegates)
       yjs: {
@@ -166,6 +178,8 @@ export function useCommandDispatch({
         },
         runCleanupLayout: s.handleFcoseLayout,
       },
+
+      history: s.history,
     };
   }, []);
 

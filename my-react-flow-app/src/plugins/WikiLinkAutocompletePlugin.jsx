@@ -9,6 +9,7 @@ import {
   $isTextNode,
   $setSelection,
   COMMAND_PRIORITY_BEFORE_NORMAL,
+  HISTORY_MERGE_TAG,
   KEY_DOWN_COMMAND,
   createCommand,
 } from 'lexical';
@@ -376,6 +377,9 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
    */
   const insertWikiLink = useCallback((targetId, targetTitle, displayText) => {
     if (!editor.isEditable()) return false;
+    // A link that replaces a typed `[[` completes that one gesture, however long
+    // the user took to choose: undo removes both, never just the link.
+    const completesTypedTrigger = Boolean(triggerTextRef.current);
     editor.update(() => {
       const selection = restoreSelection();
 
@@ -411,7 +415,7 @@ export function WikiLinkAutocompletePlugin({ entities = [], onCreateEntityFromWi
       if ($isTextNode(textChild)) {
         textChild.select(0, textChild.getTextContentSize());
       }
-    });
+    }, completesTypedTrigger ? { tag: HISTORY_MERGE_TAG } : undefined);
   }, [editor, restoreSelection]);
 
   const handleSelectEntity = useCallback((entity) => {

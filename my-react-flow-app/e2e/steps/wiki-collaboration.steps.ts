@@ -8,10 +8,19 @@ import {
   waitForYjsConnection,
   waitForYjsEntityByLabel,
 } from '../support/yjs-helpers';
+import { getWikiEditor, normalizeText } from '../support/wiki-helpers';
 
 const FORMAT_MODIFIER_KEY = process.platform === 'darwin' ? 'Meta' : 'Control';
 const DEFAULT_WIKI_TIMEOUT_MS = 15000;
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
+
+type WikiCreationBaseline = {
+  sourceId: string;
+  knownEntityIds: string[];
+  edgeIds: string[];
+  position: { x: number; y: number };
+};
+const wikiCreationBaselines = new WeakMap<Page, WikiCreationBaseline>();
 
 function getSession(userSessions: Map<string, UserSession>, userName: string): UserSession {
   const session = userSessions.get(userName);
@@ -26,16 +35,8 @@ function getDetailPanel(page: Page): Locator {
   return page.getByTestId('detail-panel');
 }
 
-function getWikiEditor(page: Page): Locator {
-  return getDetailPanel(page).locator('[contenteditable="true"]').first();
-}
-
 function getDetailPanelTitle(page: Page): Locator {
   return getDetailPanel(page).locator('h1').first();
-}
-
-function normalizeText(value: string | null | undefined): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
 async function waitForWikiEditor(page: Page, timeout = 15000): Promise<Locator> {
@@ -406,6 +407,37 @@ When('{string} types {string} in the wiki editor', async ({ userSessions }, user
   await appendToWikiEditor(session.page, text);
 });
 
+Given('{string} has room south-east of the current concept for wiki creation', async ({ userSessions }, userName: string) => {
+  const session = getSession(userSessions, userName);
+  await session.graphPage.zoomTo100();
+  const baseline = await session.page.evaluate(() => {
+    const sourceId = document.querySelector('[data-testid="detail-panel"]')?.getAttribute('data-node-id');
+    const ydoc = window.ydoc;
+    const source = sourceId && window.graphRecords.readGraphRecord(ydoc.getMap('entities').get(sourceId));
+    const canvas = document.querySelector('.react-flow');
+    const viewport = document.querySelector('.react-flow__viewport');
+    const panel = document.querySelector('[data-testid="detail-panel"]');
+    if (!sourceId || !source || !canvas || !viewport || !panel) throw new Error('Wiki creation has no current source or graph viewport');
+    const position = { x: source.position_x + 160, y: source.position_y + 160 };
+    const transform = new DOMMatrixReadOnly(getComputedStyle(viewport).transform);
+    const bounds = canvas.getBoundingClientRect();
+    const topLeft = transform.transformPoint(position);
+    const bottomRight = transform.transformPoint({ x: position.x + 160, y: position.y + 80 });
+    return {
+      sourceId,
+      knownEntityIds: [...ydoc.getMap('entities').keys()],
+      edgeIds: [...ydoc.getMap('edges').keys()],
+      position,
+      southEastIsVisible: topLeft.x + bounds.left >= panel.getBoundingClientRect().right
+        && topLeft.y + bounds.top >= 0
+        && bottomRight.x + bounds.left <= window.innerWidth
+        && bottomRight.y + bounds.top <= window.innerHeight,
+    };
+  });
+  expect(baseline.southEastIsVisible).toBe(true);
+  wikiCreationBaselines.set(session.page, baseline);
+});
+
 When(
   '{string} creates wiki concept {string} with type {string}',
   async ({ userSessions }, userName: string, label: string, typeName: string) => {
@@ -419,6 +451,58 @@ When(
     await page.getByTestId('wiki-link-autocomplete-create').click();
     await expect(page.getByTestId('type-selector-menu')).toBeVisible({ timeout: DEFAULT_WIKI_TIMEOUT_MS });
     await page.getByTestId(`tsm-type-${typeName}`).click();
+  },
+);
+
+Then(
+  '{string} should see the complete linked concept contract for {string} with type {string}',
+  async ({ userSessions }, userName: string, label: string, typeName: string) => {
+    const page = getSession(userSessions, userName).page;
+    const baseline = wikiCreationBaselines.get(page);
+    if (!baseline) throw new Error('No source and placement baseline was captured before wiki creation');
+    await expect.poll(() => page.evaluate(({ knownEntityIds, edgeIds }) => {
+      const ydoc = window.ydoc;
+      return {
+        entities: [...ydoc.getMap('entities')].filter(([id]) => !knownEntityIds.includes(String(id)))
+          .map(([id, record]) => ({ id: String(id), ...window.graphRecords.readGraphRecord(record) })),
+        edges: [...ydoc.getMap('edges')].filter(([id]) => !edgeIds.includes(String(id)))
+          .map(([id, record]) => ({ id: String(id), ...window.graphRecords.readGraphRecord(record) })),
+      };
+    }, baseline), { timeout: DEFAULT_WIKI_TIMEOUT_MS }).toMatchObject({
+      entities: [{ label, type_name: typeName, is_unplaced: true, position_x: baseline.position.x, position_y: baseline.position.y }],
+      edges: [{ source_concept_uuid: baseline.sourceId, label_forward: '????' }],
+    });
+    const created = await page.evaluate(({ knownEntityIds, edgeIds }) => {
+      const ydoc = window.ydoc;
+      const addedEntityIds = [...ydoc.getMap('entities').keys()].filter((id) => !knownEntityIds.includes(String(id)));
+      const edgeIdsAdded = [...ydoc.getMap('edges').keys()].filter((id) => !edgeIds.includes(String(id)));
+      const id = String(addedEntityIds[0]);
+      const edgeId = String(edgeIdsAdded[0]);
+      const entity = window.graphRecords.readGraphRecord(ydoc.getMap('entities').get(id));
+      const edge = window.graphRecords.readGraphRecord(ydoc.getMap('edges').get(edgeId));
+      const rootName = `wiki-root-${id}`;
+      return {
+        id, edgeId,
+        entityUuid: entity.concept_uuid,
+        arrowUuid: edge.arrow_uuid,
+        targetUuid: edge.target_concept_uuid,
+        wikiRegistration: ydoc.getMap('wikis').get(id),
+        rootExists: ydoc.share.has(rootName),
+        rootLength: ydoc.share.get(rootName)?.length,
+        activeConceptId: document.querySelector('[data-testid="detail-panel"]')?.getAttribute('data-node-id'),
+      };
+    }, baseline);
+    expect(created.entityUuid).toBe(created.id);
+    expect(created.arrowUuid).toBe(created.edgeId);
+    expect(created.targetUuid).toBe(created.id);
+    expect(created.wikiRegistration).toBe('registered');
+    expect(created.rootExists).toBe(true);
+    expect(created.rootLength).toBe(0);
+    expect(created.activeConceptId).toBe(baseline.sourceId);
+    await expect(getDetailPanel(page).getByRole('link', { name: label, exact: true }))
+      .toHaveAttribute('data-wiki-target-id', created.id);
+    await expect(page.locator(`.react-flow__node[data-id="${created.id}"] [data-unplaced="true"]`)).toBeVisible();
+    await expect(getWikiEditor(page)).toBeEditable();
   },
 );
 
@@ -543,7 +627,7 @@ Then(
         let targetEntity: Record<string, unknown> | null = null;
 
         for (const [entityId, value] of entities.entries()) {
-          const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+          const entity = window.graphRecords.readGraphRecord(value);
           if (entity?.label === 'Luna Rivers') sourceId = String(entityId);
           if (entity?.label === expectedLabel) {
             targetId = String(entityId);
@@ -553,7 +637,7 @@ Then(
 
         let matchingEdge: Record<string, unknown> | null = null;
         for (const value of edges.values()) {
-          const edge = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+          const edge = window.graphRecords.readGraphRecord(value);
           if (
             String(edge?.source_concept_uuid ?? '') === sourceId
             && String(edge?.target_concept_uuid ?? '') === targetId

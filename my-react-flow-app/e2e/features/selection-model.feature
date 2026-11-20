@@ -10,6 +10,11 @@ Feature: Physical marquee and batch-drag selection behavior
     When I marquee-select across the canvas
     Then at least 2 nodes should be selected
 
+  Scenario: Shrinking the selection box deselects cards as they leave it
+    When I draw a selection box around one card and a nearby group
+    And I shrink the box to leave only the first card inside
+    Then only the card still inside the box is selected, before and after releasing the mouse
+
   Scenario: No bounding box remains visible after the marquee selection is made
     When I marquee-select across the canvas
     Then at least 2 nodes should be selected

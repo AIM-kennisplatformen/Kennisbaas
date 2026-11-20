@@ -157,7 +157,7 @@ export function TypeSelectorMenu({
           className="rounded-lg border-none shadow-none"
         >
           {/* Title */}
-          <p className="px-3 pt-2 pb-0.5 text-[9px] font-medium uppercase tracking-wider text-muted-foreground/70">
+          <p className="px-3 pt-2 pb-0.5 text-[9px] font-medium tracking-wider text-muted-foreground/70">
             Choose a type for this concept
           </p>
 
@@ -183,7 +183,7 @@ export function TypeSelectorMenu({
                       style={{ backgroundColor: color }}
                       aria-hidden="true"
                     />
-                    <span className="text-xs truncate capitalize">
+                    <span className="text-xs truncate">
                       {formatTypeName(type.type_name)}
                     </span>
                   </CommandItem>
@@ -196,6 +196,7 @@ export function TypeSelectorMenu({
               but visually hidden when there are few types */}
           <div className={showFilter ? '' : 'sr-only'}>
             <CommandInput
+              aria-label="Filter types"
               placeholder="Filter types…"
               value={search}
               onValueChange={setSearch}
@@ -226,7 +227,7 @@ export function TypeSelectorMenu({
                         Keep it untyped for now
                       </span>
                       <span className="text-[10px] text-muted-foreground leading-tight">
-                        i.e. an Unidentified Flying Concept
+                        i.e. an unidentified flying concept
                       </span>
                     </span>
                   </CommandItem>

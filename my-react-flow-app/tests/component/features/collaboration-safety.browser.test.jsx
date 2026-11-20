@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-react';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import { CollaborationStatus } from '@/components/CollaborationStatus';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { readGraphRecord } from '@/yjs/graphRecords';
 import {
   CollaborationConnection,
   CollaborationEditing,
@@ -87,18 +88,16 @@ describeFeature(feature, ({ Scenario }) => {
           onDocumentReady={(document) => { ydoc = document; }}
         />,
       );
-      const originalTitle = ydoc.getMap('entities').get('entity-a').label;
+      const originalTitle = readGraphRecord(ydoc.getMap('entities').get('entity-a')).label;
       await screen.getByTestId('rf__node-entity-a').dblClick();
       const renameInput = screen.getByLabelText(`Rename ${originalTitle}`);
       await renameInput.fill('Blocked title');
-      expect(ydoc.getMap('entities').get('entity-a').label).toBe(originalTitle);
+      expect(readGraphRecord(ydoc.getMap('entities').get('entity-a')).label).toBe(originalTitle);
 
       await userEvent.keyboard('{Escape}');
-      await userEvent.keyboard('{Shift>}');
-      await screen.getByTestId('rf__node-entity-a').click();
-      await userEvent.keyboard('{/Shift}');
-      await expect.poll(() => screen.getByTestId('rf__node-entity-a').element().classList.contains('selected')).toBe(true);
+      await expect.element(screen.getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'entity-a');
       screen.getByTestId('rf__node-entity-a').element().focus();
+      expect(document.activeElement).toBe(screen.getByTestId('rf__node-entity-a').element());
       await userEvent.keyboard('{Backspace}');
       expect(ydoc.getMap('entities').has('entity-a')).toBe(true);
       expect(document.querySelector('[contenteditable="true"]')).toBeNull();

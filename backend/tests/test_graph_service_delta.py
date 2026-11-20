@@ -21,6 +21,17 @@ def delta_service() -> Iterator[GraphService]:
         typedb_service.drop_database(name)
 
 
+@pytest.fixture
+def music_delta_service() -> Iterator[GraphService]:
+    name = f"test_graph_delta_music_{uuid.uuid4().hex}"
+    apply_schema("music", name)
+    try:
+        with typedb_service.open_database(name) as db:
+            yield GraphService(db, "music", kb_id="immutable-kb")
+    finally:
+        typedb_service.drop_database(name)
+
+
 def batch(service: GraphService, sequence: int, **changes: object) -> dict[str, object]:
     checkpoint = service.get_snapshot()["checkpoint"]
     return {
@@ -64,6 +75,108 @@ def test_coordinate_delta_never_scans_or_hydrates_unrelated_graph(delta_service:
 
 
 @pytest.mark.integration
+def test_ordinary_field_deltas_do_not_hydrate_records_or_unchanged_endpoints(delta_service: GraphService, monkeypatch: pytest.MonkeyPatch) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    change = batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Renamed"}], arrows=[{"arrow_uuid": "edge", "description": "Changed description"}])
+
+    def forbid_hydration(*args: object) -> None:
+        pytest.fail("ordinary field deltas must not hydrate complete records or unchanged endpoints")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(delta_service, "_get_concept_entity", forbid_hydration)
+        patch.setattr(delta_service, "_get_arrow_entity", forbid_hydration)
+        delta_service.apply_delta(change)
+
+    after = delta_service.get_snapshot()
+    concept = delta_service.get_concept_by_uuid("one")
+    assert concept == {**before["concepts"][0], "label": "Renamed", "updated_at": concept["updated_at"]}
+    assert after["arrows"][0] == {**before["arrows"][0], "description": "Changed description", "updated_at": after["arrows"][0]["updated_at"]}
+    assert after["checkpoint"]["applied_sequence"] == 2
+
+@pytest.mark.integration
+def test_sparse_alias_update_preserves_other_values_and_noop_timestamp(music_delta_service: GraphService) -> None:
+    service = music_delta_service
+    service.apply_delta(batch(service, 1, concepts=[{"concept_uuid": "song", "type_name": "song", "label": "Original song", "duration": 120, "album": "Original album"}]))
+    before = service.get_concept_by_uuid("song")
+
+    service.apply_delta(batch(service, 2, concepts=[{"concept_uuid": "song", "duration": 180}]))
+    changed = service.get_concept_by_uuid("song")
+    assert changed == {**before, "duration": 180, "updated_at": changed["updated_at"]}
+    assert "duration_value" not in changed
+
+    service.apply_delta(batch(service, 3, concepts=[{"concept_uuid": "song", "duration": 180}]))
+    assert service.get_concept_by_uuid("song") == changed
+
+
+@pytest.mark.integration
+def test_cumulative_type_replacement_tombstones_remain_valid_after_conversion(music_delta_service: GraphService) -> None:
+    service = music_delta_service
+    service.apply_delta(batch(service, 1, concepts=[{"concept_uuid": "artist", "type_name": "musician", "label": "Artist", "birth_year": 1970}]))
+    replacement = {"concept_uuid": "artist", "type_name": "band", "birth_year": None, "formed_year": 2000}
+    service.apply_delta(batch(service, 2, concepts=[replacement]))
+    converted = service.get_concept_by_uuid("artist")
+    assert converted["type_name"] == "band"
+    assert converted["formed_year"] == 2000
+    assert "birth_year" not in converted
+
+    service.apply_delta(batch(service, 3, concepts=[replacement]))
+
+    assert service.get_concept_by_uuid("artist") == converted
+    assert service.get_snapshot()["checkpoint"]["applied_sequence"] == 3
+
+
+@pytest.mark.integration
+def test_coalesced_type_changes_accept_intermediate_only_tombstones(music_delta_service: GraphService) -> None:
+    service = music_delta_service
+    service.apply_delta(batch(service, 1, concepts=[{"concept_uuid": "artist", "type_name": "musician", "label": "Artist", "birth_year": 1970}], wikis=[{"concept_uuid": "artist", "wiki_content": "Original wiki"}]))
+
+    service.apply_delta(batch(service, 2, concepts=[{"concept_uuid": "artist", "type_name": "musician", "formed_year": None, "duration": None, "birth_year": 1971}]))
+
+    artist = service.get_concept_by_uuid("artist")
+    assert artist["type_name"] == "musician"
+    assert artist["birth_year"] == 1971
+    assert artist["wiki_content"] == "Original wiki"
+    assert "formed_year" not in artist
+    assert "duration" not in artist
+
+
+@pytest.mark.integration
+def test_missing_record_upsert_accepts_schema_known_type_tombstones(music_delta_service: GraphService) -> None:
+    service = music_delta_service
+
+    service.apply_delta(batch(service, 1, concepts=[{"concept_uuid": "artist", "type_name": "band", "label": "Artist", "birth_year": None, "formed_year": 2000}]))
+
+    artist = service.get_concept_by_uuid("artist")
+    assert artist["type_name"] == "band"
+    assert artist["formed_year"] == 2000
+    assert "birth_year" not in artist
+    assert service.get_snapshot()["checkpoint"]["applied_sequence"] == 1
+
+
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("invalid_fields", [{"unknown_attribute": None}, {"birth_year": 1980}, {"birth_year": []}, {"duration": 120}])
+def test_invalid_type_removal_rolls_back_prior_updates_and_checkpoint(music_delta_service: GraphService, invalid_fields: dict[str, object]) -> None:
+    service = music_delta_service
+    service.apply_delta(batch(service, 1, concepts=[
+        {"concept_uuid": "artist", "type_name": "musician", "label": "Artist", "birth_year": 1970},
+        {"concept_uuid": "song", "type_name": "song", "label": "Song"},
+    ], arrows=[{"arrow_uuid": "edge", "source_concept_uuid": "artist", "target_concept_uuid": "song"}], wikis=[{"concept_uuid": "artist", "wiki_content": "Original wiki"}]))
+    before = service.get_snapshot()
+
+    with pytest.raises(ValueError, match=next(iter(invalid_fields))):
+        service.apply_delta(batch(service, 2, concepts=[
+            {"concept_uuid": "song", "label": "Must roll back"},
+            {"concept_uuid": "artist", "type_name": "band", **invalid_fields},
+        ]))
+
+    assert service.get_snapshot() == before
+
+
+
+@pytest.mark.integration
 def test_noop_and_ambiguous_retries_preserve_values_and_timestamps(delta_service: GraphService) -> None:
     seed(delta_service)
     before = delta_service.get_snapshot()
@@ -80,22 +193,48 @@ def test_noop_and_ambiguous_retries_preserve_values_and_timestamps(delta_service
 
 
 @pytest.mark.integration
-def test_optional_multivalue_and_wiki_clears_are_atomic(delta_service: GraphService) -> None:
+def test_optional_multivalue_and_wiki_values_can_be_cleared(delta_service: GraphService) -> None:
     seed(delta_service)
+    before = delta_service.get_concept_by_uuid("one")
+    assert before["code"] == "P1"
+    assert before["domain"] == ["DataOps"]
+    assert before["wiki_content"] == "original"
     delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "code": None, "domain": []}], wikis=[{"concept_uuid": "one", "wiki_content": ""}]))
     concept = delta_service.get_concept_by_uuid("one")
     assert concept["code"] is None
     assert concept["domain"] == []
     assert concept["wiki_content"] == ""
     assert concept["label"] == "One"
+    assert delta_service.get_snapshot()["checkpoint"]["applied_sequence"] == 2
 
 
 @pytest.mark.integration
-def test_invalid_dependency_rolls_back_graph_wiki_and_checkpoint(delta_service: GraphService) -> None:
+@pytest.mark.parametrize("endpoints", [
+    pytest.param({}, id="both-missing"),
+    pytest.param({"source_concept_uuid": "one"}, id="target-missing"),
+    pytest.param({"target_concept_uuid": "two"}, id="source-missing"),
+])
+def test_new_arrow_requires_both_endpoints_and_rolls_back_batch(
+    delta_service: GraphService, endpoints: dict[str, str],
+) -> None:
+    seed(delta_service)
+    before = delta_service.get_snapshot()
+    invalid = batch(
+        delta_service, 2,
+        concepts=[{"concept_uuid": "one", "label": "Must roll back"}],
+        arrows=[{"arrow_uuid": "incomplete-edge", **endpoints}],
+    )
+    with pytest.raises(ValueError):
+        delta_service.apply_delta(invalid)
+    assert delta_service.get_snapshot() == before
+
+
+@pytest.mark.integration
+def test_invalid_dependency_rolls_back_preceding_graph_mutation_and_checkpoint(delta_service: GraphService) -> None:
     seed(delta_service)
     before = delta_service.get_snapshot()
     with pytest.raises(LookupError):
-        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed"}], wikis=[{"concept_uuid": "one", "wiki_content": "changed"}], arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "missing"}]))
+        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed"}], arrows=[{"arrow_uuid": "edge", "target_concept_uuid": "missing"}]))
     assert delta_service.get_snapshot() == before
 
 
@@ -182,6 +321,11 @@ def test_checkpoint_failure_rolls_back_already_changed_graph_and_wiki(delta_serv
     GraphStream = require_graph_schema("demand").package.GraphStream
     seed(delta_service)
     before = delta_service.get_snapshot()
+    populated = next(record for record in before["concepts"] if record["concept_uuid"] == "one")
+    assert populated["code"] == "P1"
+    assert populated["domain"] == ["DataOps"]
+    assert populated["wiki_content"] == "original"
+    assert before["checkpoint"]["applied_sequence"] == 1
     original = delta_service._replace_attributes
     def fail_checkpoint(instance: object, values: dict[str, object], *, touch: bool = False) -> bool:
         changed = original(instance, values, touch=touch)
@@ -190,7 +334,7 @@ def test_checkpoint_failure_rolls_back_already_changed_graph_and_wiki(delta_serv
         return changed
     monkeypatch.setattr(delta_service, "_replace_attributes", fail_checkpoint)
     with pytest.raises(RuntimeError, match="checkpoint commit interrupted"):
-        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed"}], wikis=[{"concept_uuid": "one", "wiki_content": "changed wiki"}]))
+        delta_service.apply_delta(batch(delta_service, 2, concepts=[{"concept_uuid": "one", "label": "Changed", "code": None, "domain": []}], wikis=[{"concept_uuid": "one", "wiki_content": ""}]))
     assert delta_service.get_snapshot() == before
 
 

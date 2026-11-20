@@ -2,12 +2,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from type_bridge import Database
 
+from app.models.changes import ActivityInput, CapturedAction, validate_activity_inputs
+from app.services.changes import ChangesService
 from app.models.schemas import require_graph_schema
 from app.services.graph_service import GraphCapacityExceeded, GraphService, GraphStreamConflict, MAX_GRAPH_RECORDS
 from app.services.knowledgebase import knowledgebase_service
@@ -18,6 +22,7 @@ from app.utils.deps import get_current_user, require_hocuspocus_service
 
 
 router = APIRouter()
+ACTIVITY_CAPTURE_FORMAT = 6
 
 
 @dataclass
@@ -35,7 +40,7 @@ class WikiDeltaEntry(BaseModel):
 
 
 class GraphDeltaRequest(BaseModel):
-    format_version: Literal[1]
+    format_version: Literal[1, 2, 3]
     kb_id: str
     data_epoch: str
     sequence: int = Field(ge=1)
@@ -45,6 +50,22 @@ class GraphDeltaRequest(BaseModel):
     wikis: list[WikiDeltaEntry] = Field(default_factory=list)
     deleted_concepts: list[str] = Field(default_factory=list)
     deleted_arrows: list[str] = Field(default_factory=list)
+    actions: list[CapturedAction] = Field(default_factory=list)
+    inputs: list[ActivityInput] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_activity_version(self) -> GraphDeltaRequest:
+        if self.format_version == 1 and "actions" in self.model_fields_set:
+            raise ValueError("Legacy deltas cannot contain activity actions")
+        if self.format_version == 2 and "actions" not in self.model_fields_set:
+            raise ValueError("Semantic deltas require an ordered actions array")
+        if self.format_version < 3 and "inputs" in self.model_fields_set:
+            raise ValueError("Ordered activity inputs require semantic format 3")
+        if self.format_version == 3:
+            if "actions" in self.model_fields_set or "inputs" not in self.model_fields_set:
+                raise ValueError("Semantic format 3 requires inputs instead of actions")
+            validate_activity_inputs(self.inputs)
+        return self
 
     @field_validator("concepts", "arrows")
     @classmethod
@@ -103,7 +124,7 @@ def get_kb_db(
                 schema_name=kb.schema_name,
                 db=db,
             )
-    except HTTPException:
+    except (HTTPException, RequestValidationError):
         raise
     except Exception as exc:
         raise HTTPException(
@@ -142,7 +163,7 @@ def get_internal_kb_db(
                 schema_name=kb.schema_name,
                 db=db,
             )
-    except HTTPException:
+    except (HTTPException, RequestValidationError):
         raise
     except Exception as exc:
         raise HTTPException(
@@ -155,6 +176,12 @@ def get_internal_kb_graph_service(
     context: KnowledgebaseDatabaseContext = Depends(get_internal_kb_db),
 ) -> GraphService:
     return GraphService(context.db, context.schema_name, kb_id=context.kb_id)
+
+
+def get_kb_changes_service(
+    context: KnowledgebaseDatabaseContext = Depends(get_kb_db),
+) -> ChangesService:
+    return ChangesService(context.db, context.schema_name, context.kb_id)
 
 
 def _validation_error(exc: Exception) -> HTTPException:
@@ -170,6 +197,69 @@ def _typedb_error(exc: Exception) -> HTTPException:
         detail=f"TypeDB operation failed: {exc}",
     )
 
+
+
+@router.get("/knowledgebases/{kb_slug}/changes")
+async def get_kb_changes(
+    kb_slug: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=2048),
+    contributor_id: UUID | None = Query(default=None),
+    category: str | None = Query(default=None, min_length=1, max_length=128),
+    service: ChangesService = Depends(get_kb_changes_service),
+    current_user: UserRecord = Depends(get_current_user),
+):
+    try:
+        return await run_in_threadpool(
+            service.read, account_id=current_user.user_id, limit=limit, cursor=cursor,
+            contributor_id=str(contributor_id) if contributor_id is not None else None, category=category,
+        )
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/changes/entries")
+async def get_kb_changes_entries(
+    kb_slug: str,
+    group_ids: list[UUID] = Query(min_length=1, max_length=100),
+    contributor_id: UUID | None = Query(default=None),
+    category: str | None = Query(default=None, min_length=1, max_length=128),
+    service: ChangesService = Depends(get_kb_changes_service),
+):
+    try:
+        return await run_in_threadpool(
+            service.read_entries, [str(identity) for identity in group_ids],
+            contributor_id=str(contributor_id) if contributor_id is not None else None, category=category,
+        )
+    except ValueError as exc:
+        raise _validation_error(exc) from exc
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/changes/filters")
+async def get_kb_changes_filters(
+    kb_slug: str,
+    service: ChangesService = Depends(get_kb_changes_service),
+):
+    try:
+        return await run_in_threadpool(service.read_filters)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
+
+
+@router.get("/knowledgebases/{kb_slug}/changes/summary")
+async def get_kb_changes_summary(
+    kb_slug: str,
+    service: ChangesService = Depends(get_kb_changes_service),
+    current_user: UserRecord = Depends(get_current_user),
+):
+    try:
+        return await run_in_threadpool(service.read_summary, current_user.user_id)
+    except Exception as exc:
+        raise _typedb_error(exc) from exc
 
 
 @router.get("/knowledgebases/{kb_slug}/graph")
@@ -225,6 +315,7 @@ async def get_internal_kb_full_graph(
 @router.get("/internal/knowledgebases/{kb_slug}/startup-status")
 async def get_internal_kb_startup_status(
     kb_slug: str,
+    activity_capture_format: str | None = Query(default=None),
     _service: None = Depends(require_hocuspocus_service),
 ):
     """Confirm that the KB registry and backing database are reachable, and
@@ -238,6 +329,12 @@ async def get_internal_kb_startup_status(
     regardless of graph size, and cheap even when the database does not exist
     yet (no database → treated as "no data" without opening one).
     """
+    if activity_capture_format != str(ACTIVITY_CAPTURE_FORMAT):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"errorCode": "ACTIVITY_BACKEND_INCOMPATIBLE"},
+        )
+
 
     kb = await run_in_threadpool(knowledgebase_service.get_kb_by_slug, kb_slug)
     if kb is None:
@@ -266,6 +363,8 @@ async def get_internal_kb_startup_status(
         "status": "ok",
         "has_graph_database": exists,
         "has_graph_data": has_data,
+        "supported_semantic_formats": [1, 2, 3],
+        "activity_capture_format": ACTIVITY_CAPTURE_FORMAT,
     }
 
 
@@ -276,7 +375,11 @@ async def apply_internal_kb_delta(
     service: GraphService = Depends(get_internal_kb_graph_service),
 ):
     try:
-        return await run_in_threadpool(service.apply_delta, body.model_dump())
+        excluded = {"actions", "inputs"} if body.format_version == 1 else {
+            "inputs" if body.format_version == 2 else "actions"
+        }
+        values = body.model_dump(mode="json", exclude=excluded)
+        return await run_in_threadpool(service.apply_delta, values)
     except GraphCapacityExceeded as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

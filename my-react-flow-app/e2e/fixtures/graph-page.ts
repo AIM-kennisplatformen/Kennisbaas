@@ -58,7 +58,7 @@ export class GraphPage {
 
   setWorkspace(entry: WorkspaceEntry): void {
     this.kbSlug = entry.knowledgebase.slug;
-    this.kbId = entry.knowledgebase.kbId;
+    this.kbId = entry.kbId;
     this.kbName = entry.knowledgebase.name;
     this.teamId = entry.team?.teamId || '';
     this.teamName = entry.team?.name || 'Administrator access';
@@ -118,10 +118,8 @@ export class GraphPage {
         const startup = window.yjsStartup ?? null;
         // @ts-expect-error - Y.Doc is intentionally exposed for E2E diagnostics.
         const ydoc = window.ydoc ?? null;
-        let entityIdsCount = 0;
         let entitiesMapSize = 0;
         if (ydoc) {
-          entityIdsCount = ydoc.getArray('entityIds').length;
           entitiesMapSize = ydoc.getMap('entities').size;
         }
         return {
@@ -153,7 +151,6 @@ export class GraphPage {
           },
           document: {
             present: ydoc !== null,
-            entityIdsCount,
             entitiesMapSize,
           },
         };
@@ -235,7 +232,7 @@ export class GraphPage {
       const entities = window.ydoc?.getMap('entities');
       if (!entities) return [];
       return [...entities.entries()].flatMap(([uuid, value]) => {
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        const entity = window.graphRecords.readGraphRecord(value);
         return entity?.label === expectedLabel ? [String(uuid)] : [];
       });
     }, label);
@@ -483,6 +480,16 @@ export class GraphPage {
   }
 
   /**
+   * Zoom to 100% from the pane's context menu. The view centres on the current
+   * central node when there is one, otherwise on its own centre.
+   */
+  async zoomTo100(): Promise<void> {
+    await this.contextClickEmptyCanvas();
+    await this.page.getByTestId('graph-context-menu').getByText('Zoom to 100%', { exact: true }).click();
+    await this.waitForViewportStable();
+  }
+
+  /**
    * Draw a rubber-band selection box on the pane between two fractional points
    * of the canvas (Miro-style marquee). Relies on `selectionOnDrag` so a plain
    * left-drag on the pane selects instead of panning. The start point must be on
@@ -601,8 +608,7 @@ export class GraphPage {
       }
       // @ts-expect-error - window.ydoc is exposed by the app
       const entity = window.ydoc.getMap('entities').get(String(id));
-      // Convert Y.js Map to plain object if needed
-      return entity && typeof entity.toJSON === 'function' ? entity.toJSON() : entity;
+      return window.graphRecords.readGraphRecord(entity);
     }, entityId);
   }
 
@@ -954,8 +960,9 @@ export class GraphPage {
 
         const setPos = (id: string, x: number, y: number) => {
           const existing = entitiesMap.get(id);
-          if (!existing) return;
-          entitiesMap.set(id, { ...existing, position_x: x, position_y: y });
+          if (!existing || !window.graphRecords.setGraphPosition(existing, { x, y })) {
+            throw new Error(`Could not position graph entity ${id}`);
+          }
         };
 
         // Stash other nodes just past the LEFT edge of the viewport, stacked in
@@ -1014,22 +1021,24 @@ export class GraphPage {
   }
 
   /**
-   * Drag from a source handle on one node to a target handle on another node.
+   * Press at the centre of source handle `fromHandleId` of `fromNode`, drag, and release at the centre of target
+   * handle `toHandleId` of `toNode`. A card paints each target handle over the source handle of the same side, so
+   * the press grabs the target handle there (see CustomNode.jsx); the arrow's direction follows from that.
    *
    * Uses a combination of hover (to trigger group-hover CSS) and
    * low-level mouse API to simulate the drag sequence React Flow expects.
    */
   async dragHandleToHandle(
-    sourceNode: Locator,
-    sourceHandleId: string,
-    targetNode: Locator,
-    targetHandleId: string
+    fromNode: Locator,
+    fromHandleId: string,
+    toNode: Locator,
+    toHandleId: string
   ): Promise<void> {
     // Step 1: Hover source node to make handles visible (group-hover CSS)
-    await this.hoverNode(sourceNode);
+    await this.hoverNode(fromNode);
 
     // Step 2: Get source handle center via evaluate (reliable for tiny elements)
-    const srcHandle = this.getSourceHandle(sourceNode, sourceHandleId);
+    const srcHandle = this.getSourceHandle(fromNode, fromHandleId);
     await srcHandle.waitFor({ state: 'attached' });
     const srcCenter = await this.getHandleCenter(srcHandle);
 
@@ -1040,7 +1049,7 @@ export class GraphPage {
     ;
 
     // Step 4: Drag towards target node center (intermediate movement)
-    const tgtNodeBox = await targetNode.boundingBox();
+    const tgtNodeBox = await toNode.boundingBox();
     if (!tgtNodeBox) throw new Error('Target node has no bounding box');
     const tgtNodeCenterX = tgtNodeBox.x + tgtNodeBox.width / 2;
     const tgtNodeCenterY = tgtNodeBox.y + tgtNodeBox.height / 2;
@@ -1048,7 +1057,7 @@ export class GraphPage {
     ;
 
     // Step 5: Get target handle center and move precisely to it
-    const tgtHandle = this.getTargetHandle(targetNode, targetHandleId);
+    const tgtHandle = this.getTargetHandle(toNode, toHandleId);
     const tgtCenter = await this.getHandleCenter(tgtHandle);
     await this.page.mouse.move(tgtCenter.x, tgtCenter.y, { steps: 5 });
     ;
@@ -1182,6 +1191,26 @@ export class GraphPage {
    */
   async getRenderedEdgeCount(): Promise<number> {
     return this.page.locator('.react-flow__edge').count();
+  }
+
+  async contextClickEdgeById(id: string): Promise<void> {
+    await this.waitForViewportStable();
+    const point = await this.page.getByTestId(`rf__edge-${id}`).evaluate((edge) => {
+      const path = edge.querySelector<SVGPathElement>('.react-flow__edge-interaction');
+      const matrix = path?.getScreenCTM();
+      if (!path || !matrix) return null;
+      for (const fraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        const position = path.getPointAtLength(path.getTotalLength() * fraction);
+        const screen = new DOMPoint(position.x, position.y).matrixTransform(matrix);
+        if (screen.x < 0 || screen.y < 0 || screen.x >= innerWidth || screen.y >= innerHeight) continue;
+        if (document.elementFromPoint(screen.x, screen.y)?.closest('.react-flow__edge') === edge) {
+          return { x: screen.x, y: screen.y };
+        }
+      }
+      return null;
+    });
+    if (!point) throw new Error(`No exposed path point for arrow ${id}`);
+    await this.page.mouse.click(point.x, point.y, { button: 'right' });
   }
 
   /**

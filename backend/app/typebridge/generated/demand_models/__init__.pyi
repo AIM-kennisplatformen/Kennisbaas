@@ -44,6 +44,14 @@ RUNTIME_PROJECTION_JSON: Final[str]
 PLAYING_FACTS: Final[Mapping[str, object]]
 
 def open_migration_catalog() -> MigrationCatalog: ...
+from ._models import ActivityContributor as ActivityContributor
+from ._models import ActivityContributorRef as ActivityContributorRef
+from ._models import ActivityGroup as ActivityGroup
+from ._models import ActivityGroupRef as ActivityGroupRef
+from ._models import ActivityLabelInput as ActivityLabelInput
+from ._models import ActivityLabelInputRef as ActivityLabelInputRef
+from ._models import ActivityStream as ActivityStream
+from ._models import ActivityStreamRef as ActivityStreamRef
 from ._models import Concept as Concept
 from ._models import ConceptRef as ConceptRef
 from ._models import GraphAppliedBatch as GraphAppliedBatch
@@ -52,6 +60,34 @@ from ._models import GraphStream as GraphStream
 from ._models import GraphStreamRef as GraphStreamRef
 from ._models import Arrow as Arrow
 from ._models import ArrowRef as ArrowRef
+from ._models import ActivityAvatarColor as ActivityAvatarColor
+from ._models import ActivityAvatarInitials as ActivityAvatarInitials
+from ._models import ActivityCaptureId as ActivityCaptureId
+from ._models import ActivityCaptureOrdinal as ActivityCaptureOrdinal
+from ._models import ActivityCategory as ActivityCategory
+from ._models import ActivityCommandKind as ActivityCommandKind
+from ._models import ActivityContentSequence as ActivityContentSequence
+from ._models import ActivityContributorId as ActivityContributorId
+from ._models import ActivityDetailsJson as ActivityDetailsJson
+from ._models import ActivityExpiresAt as ActivityExpiresAt
+from ._models import ActivityFirstContentAt as ActivityFirstContentAt
+from ._models import ActivityGroupId as ActivityGroupId
+from ._models import ActivityKbId as ActivityKbId
+from ._models import ActivityLabelInputId as ActivityLabelInputId
+from ._models import ActivityLabelInputStateJson as ActivityLabelInputStateJson
+from ._models import ActivityLabelSupportJson as ActivityLabelSupportJson
+from ._models import ActivityLatestContentAt as ActivityLatestContentAt
+from ._models import ActivityName as ActivityName
+from ._models import ActivityObjectKind as ActivityObjectKind
+from ._models import ActivityProperty as ActivityProperty
+from ._models import ActivityRevision as ActivityRevision
+from ._models import ActivityRoomGeneration as ActivityRoomGeneration
+from ._models import ActivityStatus as ActivityStatus
+from ._models import ActivitySummary as ActivitySummary
+from ._models import ActivityTargetId as ActivityTargetId
+from ._models import ActivityTargetsJson as ActivityTargetsJson
+from ._models import ActivityUserId as ActivityUserId
+from ._models import ActivityVisible as ActivityVisible
 from ._models import AppliedBatchId as AppliedBatchId
 from ._models import AppliedSequence as AppliedSequence
 from ._models import ArrowUuid as ArrowUuid
@@ -82,6 +118,42 @@ from ._models import DemandArrow as DemandArrow
 from ._models import DemandArrowRef as DemandArrowRef
 
 __all__ = (
+    "ActivityAvatarColor",
+    "ActivityAvatarInitials",
+    "ActivityCaptureId",
+    "ActivityCaptureOrdinal",
+    "ActivityCategory",
+    "ActivityCommandKind",
+    "ActivityContentSequence",
+    "ActivityContributor",
+    "ActivityContributorId",
+    "ActivityContributorRef",
+    "ActivityDetailsJson",
+    "ActivityExpiresAt",
+    "ActivityFirstContentAt",
+    "ActivityGroup",
+    "ActivityGroupId",
+    "ActivityGroupRef",
+    "ActivityKbId",
+    "ActivityLabelInput",
+    "ActivityLabelInputId",
+    "ActivityLabelInputRef",
+    "ActivityLabelInputStateJson",
+    "ActivityLabelSupportJson",
+    "ActivityLatestContentAt",
+    "ActivityName",
+    "ActivityObjectKind",
+    "ActivityProperty",
+    "ActivityRevision",
+    "ActivityRoomGeneration",
+    "ActivityStatus",
+    "ActivityStream",
+    "ActivityStreamRef",
+    "ActivitySummary",
+    "ActivityTargetId",
+    "ActivityTargetsJson",
+    "ActivityUserId",
+    "ActivityVisible",
     "Aggregate",
     "AppliedBatchId",
     "AppliedSequence",

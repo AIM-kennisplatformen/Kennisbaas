@@ -1,6 +1,14 @@
 import { Page, expect } from '@playwright/test';
+import type * as GraphRecords from '../../src/yjs/graphRecords.js';
 
 import { logInfo } from './logging';
+
+declare global {
+  interface Window {
+    graphRecords: typeof GraphRecords;
+    graphSchema: Parameters<typeof GraphRecords.createEntityRecord>[1];
+  }
+}
 
 /**
  * Y.js State Verification Helpers
@@ -14,7 +22,7 @@ import { logInfo } from './logging';
  */
 
 /**
- * Entity structure as stored in Y.js
+ * Flat entity snapshot read from a nested Y.js record.
  */
 export interface YjsEntity {
   concept_uuid: string;
@@ -51,7 +59,6 @@ export interface YjsConnectionState {
 
 export interface YjsReadinessSnapshot extends YjsConnectionState {
   hasEntitiesMap: boolean;
-  entityIdsCount: number;
   entitiesMapSize: number;
   sampleLabels: string[];
 }
@@ -64,14 +71,6 @@ export interface AwarenessUser {
 
 type YjsPosition = { x: number; y: number };
 
-
-function toPlainYjsValue<T>(value: T): T {
-  if (typeof (value as { toJSON?: () => T } | null | undefined)?.toJSON === 'function') {
-    return (value as { toJSON: () => T }).toJSON();
-  }
-
-  return value;
-}
 
 export function getEntityLabel(entity: Partial<YjsEntity>): string | null {
   if (typeof entity.label === 'string' && entity.label.length > 0) {
@@ -105,7 +104,7 @@ export async function getYjsEntity(page: Page, entityId: string | number): Promi
     // @ts-expect-error - accessing Y.js API
     const entity = window.ydoc.getMap('entities').get(String(id));
     if (!entity) return null;
-    return typeof entity.toJSON === 'function' ? entity.toJSON() : entity;
+    return window.graphRecords.readGraphRecord(entity);
   }, String(entityId));
 }
 
@@ -121,7 +120,7 @@ export async function getYjsEntityByLabel(page: Page, label: string): Promise<Yj
     // @ts-expect-error - accessing Y.js API
     const entitiesMap = window.ydoc.getMap('entities');
     for (const [, entity] of entitiesMap.entries()) {
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      const entityData = window.graphRecords.readGraphRecord(entity);
       if (entityData?.label === searchLabel) {
         return entityData;
       }
@@ -141,8 +140,40 @@ export async function getYjsEntityIds(page: Page): Promise<string[]> {
       return [];
     }
     // @ts-expect-error - accessing Y.js API
-    return window.ydoc.getArray('entityIds').toArray().map((id: unknown) => String(id));
+    return [...window.ydoc.getMap('entities').keys()].map((id: unknown) => String(id));
   });
+}
+
+/**
+ * Get all edge (arrow) IDs from Y.js.
+ */
+export async function getYjsEdgeIds(page: Page): Promise<string[]> {
+  return await page.evaluate(() => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    return [...(window.ydoc?.getMap('edges').keys() ?? [])].map((id: unknown) => String(id));
+  });
+}
+
+/** UUIDs of every arrow in the page's live Y.Doc that starts or ends at the concept. */
+export async function getYjsArrowIdsOfConcept(page: Page, conceptId: string): Promise<string[]> {
+  return await page.evaluate((id) => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    const edges = window.ydoc?.getMap('edges');
+    if (!edges) return [];
+    const arrows = Array.from(edges.values() as Iterable<unknown>, (record) => window.graphRecords.readGraphRecord(record));
+    return arrows
+      .filter((arrow) => arrow.source_concept_uuid === id || arrow.target_concept_uuid === id)
+      .map((arrow) => String(arrow.arrow_uuid));
+  }, conceptId);
+}
+
+/** The given arrow UUIDs that exist in the page's live Y.Doc. */
+export async function filterExistingYjsArrowIds(page: Page, ids: string[]): Promise<string[]> {
+  return await page.evaluate((arrowIds) => {
+    // @ts-expect-error - window.ydoc is exposed by src/yjs/ydoc.js
+    const edges = window.ydoc?.getMap('edges');
+    return edges ? arrowIds.filter((id) => edges.has(id)) : [];
+  }, ids);
 }
 
 /**
@@ -224,14 +255,11 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
         loadState: startup?.loadState ?? null,
         errorKind: startup?.errorKind ?? null,
         hasEntitiesMap: false,
-        entityIdsCount: 0,
         entitiesMapSize: 0,
         sampleLabels: [],
       };
     }
 
-    // @ts-expect-error - accessing Y.js API
-    const entityIds = window.ydoc.getArray('entityIds').toArray();
     // @ts-expect-error - accessing Y.js API
     const entitiesMap = window.ydoc.getMap('entities');
     const sampleLabels: string[] = [];
@@ -239,9 +267,7 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
     entitiesMap.forEach((entity: unknown) => {
       if (sampleLabels.length >= 5) return;
 
-      const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-        ? (entity as { toJSON: () => unknown }).toJSON()
-        : entity;
+      const entityData = window.graphRecords.readGraphRecord(entity);
 
       const label = typeof (entityData as { label?: unknown })?.label === 'string'
         ? (entityData as { label: string }).label
@@ -263,7 +289,6 @@ export async function getYjsReadinessSnapshot(page: Page): Promise<YjsReadinessS
       loadState: startup?.loadState ?? null,
       errorKind: startup?.errorKind ?? null,
       hasEntitiesMap: true,
-      entityIdsCount: entityIds.length,
       entitiesMapSize: entitiesMap.size,
       sampleLabels,
     };
@@ -375,7 +400,6 @@ export function formatYjsReadinessSnapshot(snapshot: YjsReadinessSnapshot): stri
     `loadState=${snapshot.loadState ?? '<null>'}`,
     `errorKind=${snapshot.errorKind ?? '<null>'}`,
     `hasEntitiesMap=${snapshot.hasEntitiesMap}`,
-    `entityIdsCount=${snapshot.entityIdsCount}`,
     `entitiesMapSize=${snapshot.entitiesMapSize}`,
     `sampleLabels=${sampleLabels}`,
   ].join(' | ');
@@ -403,7 +427,6 @@ export async function waitForYjsReady(
     expect(isYjsConnectionReady(snapshot), message).toBe(true);
 
     if (minEntities > 0) {
-      expect(snapshot.entityIdsCount, message).toBeGreaterThanOrEqual(minEntities);
       expect(snapshot.entitiesMapSize, message).toBeGreaterThanOrEqual(minEntities);
     }
   }).toPass({
@@ -453,7 +476,7 @@ export async function waitForYjs(page: Page, timeout = 10000): Promise<YjsReadin
 
 /**
  * Wait for Y.js to have entities loaded.
- * Checks that both the entityIds array AND entities MAP have data.
+ * Checks that the entities MAP has data.
  */
 export async function waitForYjsEntities(
   page: Page,
@@ -497,9 +520,7 @@ export async function waitForYjsEntityByLabel(page: Page, label: string, timeout
       let found = false;
       entitiesMap.forEach((entity: unknown) => {
         if (found) return;
-        const entityData = typeof (entity as { toJSON?: () => unknown })?.toJSON === 'function'
-          ? (entity as { toJSON: () => unknown }).toJSON()
-          : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         if ((entityData as { label?: string })?.label === searchLabel) {
           found = true;
         }
@@ -538,7 +559,7 @@ export async function expectPositionChanged(
       if (!window.ydoc) return false;
       // @ts-expect-error - accessing Y.js API
       const entity = window.ydoc.getMap('entities').get(String(id));
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      const entityData = window.graphRecords.readGraphRecord(entity);
       const posX = entityData?.position_x;
       const posY = entityData?.position_y;
       return typeof posX === 'number' && typeof posY === 'number';
@@ -553,7 +574,7 @@ export async function expectPositionChanged(
       if (!window.ydoc) return false;
       // @ts-expect-error - accessing Y.js API
       const entity = window.ydoc.getMap('entities').get(String(id));
-      const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+      const entityData = window.graphRecords.readGraphRecord(entity);
       const posX = entityData?.position_x;
       const posY = entityData?.position_y;
       if (typeof posX !== 'number' || typeof posY !== 'number') return false;
@@ -596,7 +617,7 @@ export async function expectPositionChangedByLabel(
       // @ts-expect-error - accessing Y.js API
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         if (entityData?.label !== searchLabel) continue;
 
         const posX = entityData?.position_x;
@@ -647,7 +668,7 @@ export async function expectPositionMatchesByLabel(
       // @ts-expect-error - accessing Y.js API
       const entitiesMap = window.ydoc.getMap('entities');
       for (const [, entity] of entitiesMap.entries()) {
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         if (entityData?.label !== searchLabel) continue;
 
         const posX = entityData?.position_x;

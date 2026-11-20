@@ -4,11 +4,11 @@ import { buildKnowledgebasePageTitle } from '../../src/utils/pageTitle';
 
 
 describe('knowledgebase page title', () => {
-  it.each([
-    ['demo', 'Jazz Archive | DEMO Kennisbaas'],
-    ['development', 'Jazz Archive | DEV Kennisbaas'],
-    ['production', 'Jazz Archive | Kennisbaas'],
-  ])('uses the %s environment label', (mode, expected) => {
-    expect(buildKnowledgebasePageTitle('Jazz Archive', mode)).toBe(expected);
+  it('shows the knowledgebase name with the exact product name', () => {
+    expect(buildKnowledgebasePageTitle('Jazz Archive')).toBe('Jazz Archive | Kennisbaas');
+  });
+
+  it.each([undefined, null, '', '  '])('uses only the product name when no knowledgebase is open (%s)', (name) => {
+    expect(buildKnowledgebasePageTitle(name)).toBe('Kennisbaas');
   });
 });

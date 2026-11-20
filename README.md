@@ -1,6 +1,8 @@
 # Flow Project
 
 PoC door Robert H. voor React, Vite, Tailwind, Shadcn/ui, React Flow en TypeDB
+For a tour of the system, see the [architecture guide](ARCHITECTURE.md).
+
 
 Three branches can be of interest:
 * **main** - PoC for DEMAND Kennisbaas
@@ -10,6 +12,32 @@ Three branches can be of interest:
 ## Main Application
 
 The primary application is located in the [`my-react-flow-app`](my-react-flow-app/) directory. This is an interactive knowledge graph visualization tool built with React Flow.
+
+### Changes
+
+Open **Changes** in the shared Todo/Changes drawer to catch up on concept and arrow creation/deletion, concept movements, label renames, saved properties, type replacements and arrow-direction flips. Entries show recorded contributors and actual supported graph values. Short values appear in the row; long values, multiple properties and lifecycle details expand inline. Ordinary renames by the same contributor on the same field group while successive edits are less than two minutes apart. Movement uses a thirty-second window.
+
+Labels still update live as you type. Enter, Tab or click-away keeps an input; Escape restores its starting value and retracts only that input's provisional rename activity, preserving earlier committed changes and other contributors' work. A restoration that overwrites somebody else's saved value remains a newly attributed edit.
+
+An intentional creation or deletion has one completed summary. Concept deletion includes its incident arrows and any owned wiki content, without separate housekeeping entries. Expanded details retain historical labels, stable identities and supported graph values after deletion. Unavailable targets are marked explicitly; Changes does not retain deleted wiki text or offer restoration.
+
+One saved property or type command has one completed entry, including its changed fields and removed subtype values. An omitted field is not a clear; permitted scalar nulls and empty collections show actual clearing. Flip Direction records the saved direction flag, not a fictional endpoint swap. Persisted unplaced state is included; schema-derived colors, unfinished styling and personal selection/highlights are not separate appearance edits. This feature adds no property controls or restoration commands.
+
+Completed selected-node drags use one atomic position batch and one expandable summary. Consecutive drags merge only for the same contributor and identical original concept set, strictly within thirty seconds. Expanded details show each meaningful net before/after movement; zero-net members do not inflate the count. Final saved layout operations have their own completed summaries and never merge with manual drags. Calculation/animation frames and hydration are not additional activity. Command identities remain separate from display groups; this adds no new layout controls; undo is separate (ADR-0007).
+
+Wiki writing has a generic summary attached to its concept, with every actual contributor listed once. Successive saved edits to the same wiki share a group strictly less than ten minutes apart, including edits by different people. Graph work and editor/connection lifecycle do not split that wiki group; actual writing still interrupts the writer's graph grouping. Formatting, links and clearing count as writing. Complete saved-content restoration hides the group, which can revive within the same window. Wiki entries show no session status, word counts, text comparison or historical text.
+
+Use **Contributor** and **Change type** to narrow all retained history, including your own activity and older pages. The two filters combine; **Clear filters** returns to the unfiltered newest page. Contributor choices come from recorded activity, including removed accounts, and identical names are distinguished by account ID. Filtering a shared wiki keeps the combined entry and every contributor. Filters and older reading survive closing the drawer or switching to Todo for the same knowledgebase/account; switching filters starts a fresh reading position. Choices and results follow current access, live updates and retention. Browsing or clearing filters changes no saved graph/wiki content and does not acknowledge hidden activity.
+
+Todo titles navigate directly to their concept without an expansion chevron; Changes chevrons expand inline details.
+
+In both Todo and Changes, an item partly covered by a tab makes room on that side when the mouse enters the nearest third of the item's width. The item stays revealed when the pointer moves onto the tab itself. The reveal and return are animated; the middle third leaves the item full width, and tabs remain opaque. The hover region stays fixed so the movement does not flicker or clip the opposite edge. Switching panels slides the outgoing panel closed beneath the incoming panel as it opens. Exiting content is inert; reduced-motion settings disable the spatial animations.
+
+A small dot on **Changes** signals retained content contributions by other accounts, even with the drawer closed or Todo empty. Reading the latest unfiltered feed clears it through that presented snapshot. Filters and restored older positions leave hidden newer activity unseen; use **New changes** and clear filters to return to the latest unfiltered feed. Fresh contributions can mark an existing group unseen again, and a later edit of your own cannot erase another person's unseen contribution. Technical synchronization and status changes do not set the dot.
+
+Acknowledgment stays in this browser's local storage, separated by immutable knowledgebase and signed-in account IDs. Reloading or replacing a collaboration document preserves it; another browser, another account or a new knowledgebase reusing the slug does not inherit it. No marker means retained other-account activity is unseen. Browser storage failure keeps acknowledgment only for the mounted drawer. There are no numeric unread counts, read receipts or account-wide synchronization.
+
+Entries expire ninety days after their latest retained content edit. Changes is a catch-up feed, not an immutable audit log, revision archive or undo stack. Undo and redo are a separate history, local to each browser tab (graph and wiki separately); see [ADR-0007](docs/adr/0007-collaborative-undo.md). An undo appears in Changes as a new change by the person who did it. Read access always follows current knowledgebase authorization.
 
 ### Getting Started
 
@@ -138,7 +166,7 @@ and refreshes fall back to `index.html`; missing `/assets/*` files return 404.
 HTML uses `Cache-Control: no-cache`; fingerprinted assets use a one-year
 immutable cache. Keep the reverse proxy's frontend upstream on port 5173.
 
-Compose passes `VITE_APP_MODE`, `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
+Compose passes `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
 `VITE_HOCUSPOCUS_STATUS_URL`, and `VITE_OFFLINE_EDIT_GRACE_MS` as **build args**.
 They are public configuration compiled into JavaScript, never secrets.
 Changing container environment variables does not rewrite a built bundle.
@@ -155,6 +183,21 @@ tab. Deployment no longer uses Vite's host allowlist or development server.
 The local override selects the `development` target, supplies runtime Vite
 environment values, and keeps source bind mounts, dependency volume, and HMR.
 `vite preview` remains a local preview command, not a production server.
+
+### Help pages and PDF
+
+The public manual starts at `/help/basics`. Sections and individual topics have
+stable addresses, for example `/help/advanced/copy-paste#copy-image`; no account
+or knowledgebase is required. The in-app manual opens its current topic or
+search in a separate tab.
+
+Both views download `/help/kennisbaas-manual.pdf`. The Vite plugin in
+`my-react-flow-app/build/help-pdf.mjs` generates it from the shared manual,
+keyboard shortcuts, release notes and SVG figures: on each download in
+development, and as a static asset during `npm run build`. No browser binary or
+backend service is needed to generate it. Rebuild the dev frontend container
+after changing the generator or its dependencies; manual and figure content
+remain under the existing source bind mount.
 
 ### After changing frontend dependencies, rebuild the frontend
 

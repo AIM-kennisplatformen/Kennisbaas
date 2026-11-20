@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from type_bridge_core import VersionError
@@ -14,6 +15,7 @@ from app.routers.auth import router as auth_router
 from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
+from app.services.changes import ChangesRetentionWorker
 from app.services.knowledgebase import knowledgebase_service
 from app.services.example_data import ensure_example_data
 from app.services.graph_subset import graph_subset_service
@@ -26,8 +28,7 @@ from app.services.user_registry import user_registry_service
 logger = logging.getLogger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
+def _bootstrap_registry() -> None:
     # First-admin bootstrap (AC-7): ensure the users-registry database/schema
     # exist and create the env-configured admin when the registry is empty.
     # TypeDB may not be reachable yet at startup, so failures are logged and the
@@ -59,8 +60,18 @@ async def lifespan(_: FastAPI):
             exc_info=True,
         )
 
-    yield
-    typedb_service.close()
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await run_in_threadpool(_bootstrap_registry)
+    retention = ChangesRetentionWorker(knowledgebases=knowledgebase_service, typedb=typedb_service)
+    retention.start()
+    try:
+        yield
+    finally:
+        # Joining before closing the driver prevents an in-flight bounded
+        # cleanup transaction from outliving its database ownership.
+        await run_in_threadpool(retention.stop)
+        await run_in_threadpool(typedb_service.close)
 
 
 settings = get_settings()

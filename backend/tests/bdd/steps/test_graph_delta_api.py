@@ -101,3 +101,77 @@ def unauthenticated_projection(projection_api: TestClient, projection_state: dic
 @then(parsers.parse("the projection response status is {status:d}"))
 def projection_status(projection_state: dict[str, object], status: int) -> None:
     assert projection_state["response"].status_code == status
+
+
+@given("a musician with a wiki and an incident relationship")
+def musician_with_relationship(projection_api: TestClient, projection_state: dict[str, object]) -> None:
+    payload = ordered_batch(projection_state)
+    payload["concepts"] = [
+        {"concept_uuid": "artist", "type_name": "musician", "label": "Shared name", "description": "Shared description", "position_x": 12.0, "position_y": 34.0, "birth_year": 1970, "image_url": "https://example.test/artist.png"},
+        {"concept_uuid": "song", "type_name": "song", "label": "A song"},
+    ]
+    payload["arrows"] = [{"arrow_uuid": "relationship", "source_concept_uuid": "artist", "target_concept_uuid": "song", "label_forward": "performs"}]
+    payload["wikis"] = [{"concept_uuid": "artist", "wiki_content": "Shared wiki"}]
+    response = projection_api.post("/internal/knowledgebases/bdd/delta", headers=headers(), json=payload)
+    assert response.status_code == 200
+    before = projection_api.get("/internal/knowledgebases/bdd/graph", headers=headers()).json()
+    artist = next(record for record in before["concepts"] if record["concept_uuid"] == "artist")
+    assert artist["type_name"] == "musician"
+    assert artist["birth_year"] == 1970
+    assert artist["label"] == "Shared name"
+    assert artist["description"] == "Shared description"
+    assert artist["position_x"] == 12.0
+    assert artist["position_y"] == 34.0
+    assert artist["wiki_content"] == "Shared wiki"
+    assert artist["image_url"] == "https://example.test/artist.png"
+    assert artist["created_at"]
+    assert len(before["arrows"]) == 1
+    relationship = before["arrows"][0]
+    assert relationship["arrow_uuid"] == "relationship"
+    assert relationship["source_concept_uuid"] == "artist"
+    assert relationship["target_concept_uuid"] == "song"
+    assert relationship["label_forward"] == "performs"
+    projection_state["before_conversion"] = before
+
+
+def conversion_batch(projection_state: dict[str, object], **values: object) -> dict[str, object]:
+    payload = ordered_batch(projection_state)
+    payload.update(sequence=2, batch_id="bdd-conversion", concepts=[{"concept_uuid": "artist", "type_name": "band", "birth_year": None, "formed_year": 2000, **values}])
+    return payload
+
+
+@when("the service changes the musician to a band and clears musician-only information")
+def convert_musician(projection_api: TestClient, projection_state: dict[str, object]) -> None:
+    projection_state["response"] = projection_api.post("/internal/knowledgebases/bdd/delta", headers=headers(), json=conversion_batch(projection_state))
+
+
+@then("the band retains its identity, shared information, wiki and relationship")
+def read_converted_band(projection_api: TestClient, projection_state: dict[str, object]) -> None:
+    response = projection_state["response"]
+    assert response.status_code == 200
+    graph = projection_api.get("/internal/knowledgebases/bdd/graph", headers=headers()).json()
+    artist = next(record for record in graph["concepts"] if record["concept_uuid"] == "artist")
+    original = next(record for record in projection_state["before_conversion"]["concepts"] if record["concept_uuid"] == "artist")
+    assert artist["type_name"] == "band"
+    assert artist["formed_year"] == 2000
+    assert "birth_year" not in artist
+    for field in ("concept_uuid", "label", "description", "position_x", "position_y", "created_at", "wiki_content", "image_url"):
+        assert artist[field] == original[field]
+    assert graph["arrows"] == projection_state["before_conversion"]["arrows"]
+    assert graph["checkpoint"] == response.json()["checkpoint"]
+    assert graph["checkpoint"]["applied_sequence"] == 2
+
+
+@when("the service changes the musician to a band with unknown information")
+def convert_unknown_information(projection_api: TestClient, projection_state: dict[str, object]) -> None:
+    payload = conversion_batch(projection_state, unknown_attribute="not in either schema")
+    payload["concepts"].insert(0, {"concept_uuid": "song", "label": "Must roll back"})
+    payload["wikis"] = [{"concept_uuid": "song", "wiki_content": "Must roll back"}]
+    projection_state["response"] = projection_api.post("/internal/knowledgebases/bdd/delta", headers=headers(), json=payload)
+
+
+@then("the type change is rejected without changing the graph or checkpoint")
+def reject_conversion(projection_api: TestClient, projection_state: dict[str, object]) -> None:
+    assert projection_state["response"].status_code == 422
+    assert "unknown_attribute" in projection_state["response"].json()["detail"]
+    assert projection_api.get("/internal/knowledgebases/bdd/graph", headers=headers()).json() == projection_state["before_conversion"]

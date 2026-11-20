@@ -49,6 +49,8 @@ export default mergeConfig(viteConfig, defineConfig({
             'cytoscape-fcose',
             'jotai/utils',
             'lexical',
+            'lib0/buffer',
+            'lib0/random',
             'lucide-react',
             'motion/react',
             'react',

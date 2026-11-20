@@ -277,7 +277,7 @@ export const test = base.extend<{
         page,
         graphPage,
         kbSlug: entry.knowledgebase.slug,
-        kbId: entry.knowledgebase.kbId,
+        kbId: entry.kbId,
         kbName: entry.knowledgebase.name,
         teamId: entry.team?.teamId || '',
         teamName: entry.team?.name || 'Administrator access',
@@ -324,11 +324,15 @@ export const test = base.extend<{
           const tokens = await page.evaluate(() => ({
             userToken: window.localStorage.getItem('kg.auth.userToken'),
             kbToken: window.sessionStorage.getItem('kg.auth.token'),
+            currentEntry: JSON.parse(window.sessionStorage.getItem('kg.kb.currentEntry') || 'null'),
           }));
           if (!tokens.userToken || !tokens.kbToken) {
             throw new Error('UI knowledgebase entry did not issue both account and knowledgebase tokens.');
           }
-          activeEntry = { ...entry, userToken: tokens.userToken, kbToken: tokens.kbToken };
+          if (tokens.currentEntry?.kbId !== entry.kbId || tokens.currentEntry?.accountId !== entry.accountId) {
+            throw new Error('UI knowledgebase entry did not retain the authoritative KB and account identities.');
+          }
+          activeEntry = { ...entry, kbId: tokens.currentEntry.kbId, accountId: tokens.currentEntry.accountId, userToken: tokens.userToken, kbToken: tokens.kbToken };
           graphPage.setWorkspace(activeEntry);
           session.userToken = activeEntry.userToken;
           session.kbToken = activeEntry.kbToken;

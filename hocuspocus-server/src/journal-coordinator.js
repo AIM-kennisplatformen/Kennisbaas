@@ -39,6 +39,7 @@ export function createJournalCoordinator({
   const maintenance = new Map();
   const accepting = new Map();
   const waiters = new Set();
+  const projectionListeners = new Set();
   let nextId = 0;
   let closed = false;
   let closing = false;
@@ -109,6 +110,16 @@ export function createJournalCoordinator({
           queue_ms: queueMs, duration_ms: performance.now() - started,
           applied_checkpoint_ack_ms: performance.now() - checkpointStarted, timings: response.timings });
         signalApplied(kbId, epoch, receipt.applied_sequence);
+        if (Number.isSafeInteger(response.activity_revision) && response.activity_revision >= 0) {
+          const event = Object.freeze({ slug: next.slug, kb_id: kbId, data_epoch: epoch, revision: response.activity_revision });
+          for (const listener of projectionListeners) {
+            try {
+              Promise.resolve(listener(event)).catch(() => console.warn('[CHANGES] Applied notification delivery failed'));
+            } catch {
+              console.warn('[CHANGES] Applied notification delivery failed');
+            }
+          }
+        }
       }
     })();
     pumps.set(key, pump);
@@ -127,8 +138,8 @@ export function createJournalCoordinator({
   });
   void startup.catch(() => {});
 
-  async function status(kbId, epoch) {
-    return await call('status', { kb_id: kbId, data_epoch: epoch });
+  async function status(kbId, epoch, { allowMissing = false, slug } = {}) {
+    return await call('status', { kb_id: kbId, data_epoch: epoch, allowMissing, slug });
   }
   async function waitForApplied(kbId, epoch, sequence, { timeoutMs = 30_000 } = {}) {
     await startup;
@@ -155,6 +166,10 @@ export function createJournalCoordinator({
   }
 
   return {
+    onProjected(listener) {
+      projectionListeners.add(listener);
+      return () => projectionListeners.delete(listener);
+    },
     async recover(slug) {
       assertWritable(slug);
       const started = performance.now();
@@ -241,6 +256,7 @@ export function createJournalCoordinator({
       closing = true;
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
+      projectionListeners.clear();
       for (const waiter of waiters) waiter.reject(new Error('Journal is closing'));
       waiters.clear();
       closePromise = (async () => {

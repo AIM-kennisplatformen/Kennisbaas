@@ -21,7 +21,11 @@ test('verifyTokenWithBackend rejects a missing token without fetching', async ()
         return jsonResponse({});
       },
     }),
-    /Authentication required/,
+    (error) => {
+      assert.match(error.message, /Authentication required/);
+      assert.notEqual(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      return true;
+    },
   );
   assert.equal(fetched, false);
 });
@@ -32,35 +36,103 @@ test('verifyTokenWithBackend reports network failures without exposing the token
     verifyTokenWithBackend(secret, 'kb-music', {
       backendUrl,
       fetchImpl: async () => {
-        throw new Error('connection refused');
+        throw new Error(`connection refused for ${secret}`);
       },
     }),
     (error) => {
       assert.match(error.message, /Authentication service unavailable/);
       assert.match(error.message, /connection refused/);
+      assert.equal(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
       assert.doesNotMatch(error.message, new RegExp(secret));
       return true;
     },
   );
 });
 
-test('verifyTokenWithBackend returns the backend authentication error for non-2xx responses', async () => {
+test('verifyTokenWithBackend classifies a backend 503 JSON response as unavailable without exposing the token', async () => {
+  const secret = 'kb-entry-secret';
   await assert.rejects(
-    verifyTokenWithBackend('bad-token', 'kb-music', {
+    verifyTokenWithBackend(secret, 'kb-music', {
       backendUrl,
-      fetchImpl: async () => jsonResponse({ detail: 'Room does not match token' }, 403),
+      fetchImpl: async () => jsonResponse({ detail: `Backend unavailable for ${secret}` }, 503),
     }),
-    /Room does not match token/,
+    (error) => {
+      assert.equal(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      assert.doesNotMatch(error.message, new RegExp(secret));
+      return true;
+    },
   );
 });
 
-test('verifyTokenWithBackend rejects malformed JSON', async () => {
+test('verifyTokenWithBackend classifies a backend 503 non-JSON response as unavailable without exposing the token', async () => {
+  const secret = 'kb-entry-secret';
+  await assert.rejects(
+    verifyTokenWithBackend(secret, 'kb-music', {
+      backendUrl,
+      fetchImpl: async () => new Response(`Backend unavailable for ${secret}`, { status: 503 }),
+    }),
+    (error) => {
+      assert.equal(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      assert.doesNotMatch(error.message, new RegExp(secret));
+      return true;
+    },
+  );
+});
+
+test('verifyTokenWithBackend preserves a genuine 403 denial without marking it unavailable', async () => {
+  const secret = 'bad-token';
+  await assert.rejects(
+    verifyTokenWithBackend(secret, 'kb-music', {
+      backendUrl,
+      fetchImpl: async () => jsonResponse({ detail: `Room does not match token ${secret}` }, 403),
+    }),
+    (error) => {
+      assert.match(error.message, /Room does not match token/);
+      assert.notEqual(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      assert.doesNotMatch(error.message, new RegExp(secret));
+      return true;
+    },
+  );
+});
+
+test('verifyTokenWithBackend keeps a non-JSON 403 response denied rather than unavailable', async () => {
+  await assert.rejects(
+    verifyTokenWithBackend('bad-token', 'kb-music', {
+      backendUrl,
+      fetchImpl: async () => new Response('Forbidden', { status: 403 }),
+    }),
+    (error) => {
+      assert.notEqual(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      return true;
+    },
+  );
+});
+
+test('verifyTokenWithBackend classifies malformed successful JSON as unavailable', async () => {
   await assert.rejects(
     verifyTokenWithBackend('valid-token', 'kb-music', {
       backendUrl,
       fetchImpl: async () => new Response('not-json', { status: 200 }),
     }),
-    /malformed JSON/,
+    (error) => {
+      assert.match(error.message, /malformed JSON/);
+      assert.equal(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      return true;
+    },
+  );
+});
+
+test('verifyTokenWithBackend classifies a successful null payload as unavailable', async () => {
+  await assert.rejects(
+    verifyTokenWithBackend('valid-token', 'kb-music', {
+      backendUrl,
+      fetchImpl: async () => jsonResponse(null),
+    }),
+    (error) => {
+      assert.match(error.message, /malformed JSON/);
+      assert.equal(error.code, 'AUTHENTICATION_SERVICE_UNAVAILABLE');
+      return true;
+    },
   );
 });
 

@@ -328,7 +328,7 @@ export function PublicGraphView({
           )}
           {neighbours.length > 0 && (
             <nav data-testid="public-neighbours" className="mt-6 border-t border-slate-200 pt-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <h2 className="text-xs font-semibold tracking-wide text-slate-500">
                 Connected concepts
               </h2>
               <ul className="mt-2 space-y-1">

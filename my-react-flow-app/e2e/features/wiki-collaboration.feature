@@ -115,5 +115,7 @@ Feature: Collaborative Wiki Editing
   @story-create-entity-from-wiki @multi-user
   Scenario: A wiki-created concept synchronizes as one graph change
     Given "Alice" and "Bob" have opened the wiki for node "Luna Rivers"
+    And "Alice" has room south-east of the current concept for wiki creation
     When "Alice" creates wiki concept "Collaborative Jazz" with type "genre"
-    Then "Bob" should see wiki-created concept "Collaborative Jazz" with its edge and wiki link within 2 seconds
+    Then "Alice" should see the complete linked concept contract for "Collaborative Jazz" with type "genre"
+    And "Bob" should see wiki-created concept "Collaborative Jazz" with its edge and wiki link within 2 seconds

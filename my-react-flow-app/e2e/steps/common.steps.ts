@@ -106,7 +106,6 @@ Then('Y.js should have at least {int} entities', async ({ page }, count: number)
   const state = await waitForYjsEntities(page, count, 15000);
   const message = formatYjsReadinessSnapshot(state);
 
-  expect(state.entityIdsCount, message).toBeGreaterThanOrEqual(count);
   expect(state.entitiesMapSize, message).toBeGreaterThanOrEqual(count);
 });
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyNodeChanges } from '@xyflow/react';
+import * as Y from 'yjs';
+import { createEntityRecord, readGraphRecord } from '../../src/yjs/graphRecords';
+import recordSchema from '../fixtures/musicSchema.json';
 import { getStyleFromSchema, getSubtitleAttributesFromSchema } from '../../src/store/schemaAtom';
 import { applyNodeDistances, createGraphProjection, getEdgeHandles } from '../../src/utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from '../../src/utils/flowNodeChanges';
@@ -11,6 +14,13 @@ const schema = {
     needed_attributes: ['summary'],
     attributes: [{ name: 'summary', label: 'Summary' }],
     subtitle_attributes: ['summary'],
+  }],
+};
+const authoritySchema = {
+  ...recordSchema,
+  concept_types: [{
+    type_name: 'concept',
+    attributes: [{ name: 'summary', value_type: 'string', required: false, multi_valued: false }],
   }],
 };
 const getEntityStyle = (type) => getStyleFromSchema(schema, type);
@@ -56,18 +66,29 @@ describe('canvas-scoped graph projection', () => {
     const first = render(cache, initial);
     const dragged = localDrag(localDrag(first.nodes, 'a', { x: 100, y: 100 }), 'b', { x: 400, y: 100 });
     const unrelatedDrag = localDrag(dragged, 'c', { x: 700, y: 100 });
-    const authority = new Map([['a', { ...a, position_x: 90, position_y: 90 }], ['b', b], ['c', c]]);
-    const restored = restoreNodePositions(unrelatedDrag, new Set(['a', 'b']), authority);
-    expect(restored[0]).toMatchObject({ position: { x: 90, y: 90 }, dragging: false, selected: true, measured: { width: 200, height: 95 } });
-    expect(restored[0].data).toBe(unrelatedDrag[0].data);
-    expect(restored[1].position).toEqual({ x: 300, y: 0 });
-    expect(restored[1].dragging).toBe(false);
-    expect(restored[2]).toBe(unrelatedDrag[2]);
-    const metadataEdit = sources(cache, [authority.get('a'), { ...b, label: 'Remote metadata' }, c], []);
-    const next = render(cache, metadataEdit, restored);
-    expect(next.nodes[1].position).toEqual({ x: 300, y: 0 });
-    expect(next.nodes[1].data.label).toBe('Remote metadata');
-    expect(next.nodes[2]).toBe(unrelatedDrag[2]);
+    const document = new Y.Doc();
+    try {
+      const authority = document.getMap('entities');
+      const currentA = { ...a, position_x: 90, position_y: 90 };
+      document.transact(() => {
+        for (const current of [currentA, b, c]) {
+          authority.set(current.concept_uuid, createEntityRecord(current, authoritySchema));
+        }
+      });
+      const restored = restoreNodePositions(unrelatedDrag, new Set(['a', 'b']), authority);
+      expect(restored[0]).toMatchObject({ position: { x: 90, y: 90 }, dragging: false, selected: true, measured: { width: 200, height: 95 } });
+      expect(restored[0].data).toBe(unrelatedDrag[0].data);
+      expect(restored[1].position).toEqual({ x: 300, y: 0 });
+      expect(restored[1].dragging).toBe(false);
+      expect(restored[2]).toBe(unrelatedDrag[2]);
+      const metadataEdit = sources(cache, [readGraphRecord(authority.get('a')), { ...b, label: 'Remote metadata' }, c], []);
+      const next = render(cache, metadataEdit, restored);
+      expect(next.nodes[1].position).toEqual({ x: 300, y: 0 });
+      expect(next.nodes[1].data.label).toBe('Remote metadata');
+      expect(next.nodes[2]).toBe(unrelatedDrag[2]);
+    } finally {
+      document.destroy();
+    }
   });
 
   it('preserves untouched local drag, selection, measurement and distance references on a remote field edit', () => {
@@ -304,6 +325,39 @@ describe('topology-only distances and rendered edge derivation', () => {
     expect(measuredEdges[1]).toBe(first.edges[1]);
     expect(cache.projectEdges(input, measuredNodes, null, null)).toBe(measuredEdges);
     expect(unrelatedEndpointReads).toBe(0);
+  });
+
+  it('retains view-only arrow selection through geometry and current-data updates and clears the old selection', () => {
+    const cache = createGraphProjection();
+    const entities = [entity('a', 0, 0), entity('b', 300, 0), entity('c', 600, 0), entity('d', 900, 0)];
+    const ab = arrow('ab', 'a', 'b'), bc = arrow('bc', 'b', 'c'), cd = arrow('cd', 'c', 'd');
+    const graphEdges = [ab, bc, cd];
+    const before = structuredClone({ entities, graphEdges });
+    const input = sources(cache, entities, graphEdges);
+    const first = render(cache, input);
+    const selected = cache.projectEdges(input, first.nodes, first.distances, null, null, 'ab');
+    expect(selected.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(selected[2]).toBe(first.edges[2]);
+    expect(first.edges.filter((edge) => edge.selected)).toEqual([]);
+
+    const movedNodes = applyNodeChanges([{ type: 'position', id: 'a', position: { x: 300, y: -200 }, dragging: true }], first.nodes);
+    const moved = cache.projectEdges(input, movedNodes, first.distances, null, null, 'ab');
+    expect(moved.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(moved[2]).toBe(selected[2]);
+
+    const currentInput = sources(cache, entities, [ab, { ...bc, label_forward: 'Current arrow label' }, cd]);
+    const currentNodes = cache.projectNodes(currentInput, movedNodes, onSubtitleMeasured);
+    const distances = cache.getDistances(currentInput, null);
+    const current = cache.projectEdges(currentInput, currentNodes, distances, null, null, 'ab');
+    expect(current.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['ab']);
+    expect(current[1].label).toBe('Current arrow label');
+    const next = cache.projectEdges(currentInput, currentNodes, distances, null, null, 'bc');
+    expect(next.filter((edge) => edge.selected).map((edge) => edge.id)).toEqual(['bc']);
+    expect(next[2]).toBe(current[2]);
+    const cleared = cache.projectEdges(currentInput, currentNodes, distances, null, null, null);
+    expect(cleared.filter((edge) => edge.selected)).toEqual([]);
+    expect(cache.projectEdges(currentInput, currentNodes, distances, null, null, null)).toBe(cleared);
+    expect({ entities, graphEdges }).toEqual(before);
   });
 
   it('uses measured card boundaries rather than fixed dimensions for closest handle choice', () => {

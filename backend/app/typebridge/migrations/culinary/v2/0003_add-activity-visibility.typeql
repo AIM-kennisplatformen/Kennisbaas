@@ -1,0 +1,11 @@
+define
+attribute activity_visible;
+
+define
+activity_visible value boolean;
+
+define
+activity_group owns activity_visible;
+
+define
+activity_group owns activity_visible @card(0..1);

@@ -70,7 +70,7 @@ async function capturePreservationSnapshot(page: Page): Promise<PreservationSnap
     const ydoc = window.ydoc;
     if (!ydoc) throw new Error('The collaboration document is unavailable');
     const entities = ydoc.getMap('entities');
-    const editedEntity = Array.from(entities.values()).find(
+    const editedEntity = Array.from(entities.values()).map((record) => window.graphRecords.readGraphRecord(record)).find(
       (entity) => entity?.label === 'Team A projection node',
     );
     const editedEntityId = String(editedEntity?.concept_uuid ?? '');
@@ -237,7 +237,7 @@ Given('the Demand graph is connected', async ({ graphPage, page }) => {
         providerSynced: window.yjsProvider?.synced === true,
         roomName: window.yjsProvider?.configuration?.name ?? null,
         hasDemandIdentity: Array.from(window.ydoc?.getMap('entities').values() ?? [])
-          .some((entity) => entity?.label === 'Responsible Data Framework'),
+          .some((record) => window.graphRecords.readGraphRecord(record)?.label === 'Responsible Data Framework'),
         hasDemandSeed: (window.ydoc?.getMap('entities').size ?? 0) > 400,
       };
     }), {
@@ -257,12 +257,16 @@ Then('the knowledgebase choices should load promptly', async ({ page }) => {
   await expect(page.getByTestId('identity-switch-loading')).toHaveCount(0);
 });
 
-Then('the switcher should group teams under knowledgebases', async ({ page }) => {
-  const group = page.locator('[data-testid^="identity-switch-kb-group-"]').filter({
-    has: page.getByTestId('identity-switch-option-kb').filter({ hasText: /^Demand Research$/ }),
-  });
-  await expect(group).toHaveCount(1);
-  await expect(group.getByTestId('identity-switch-option-team')).toHaveText('Administrator access');
+Then('the switcher should group teams under knowledgebases', async ({ page, scenarioKey }) => {
+  const entry = getState(scenarioKey).demandEntry;
+  if (!entry) throw new Error('The Demand workspace entry is unavailable');
+  const popover = page.getByTestId('identity-switch-popover');
+  await expect(popover).toBeVisible();
+  const group = popover.getByTestId(`identity-switch-kb-group-${entry.knowledgebase.slug}`);
+  await expect(group).toBeVisible();
+  const option = group.getByTestId(`identity-switch-option-__admin__-${entry.knowledgebase.slug}`);
+  await expect(option.getByTestId('identity-switch-option-kb')).toHaveText(entry.knowledgebase.name);
+  await expect(option.getByTestId('identity-switch-option-team')).toHaveText('Administrator access');
 });
 
 When('I reload the current knowledgebase', async ({ page }) => {
@@ -277,9 +281,6 @@ Given('the stored knowledgebase token is stale', async ({ page, scenarioKey }) =
     const [header, payload] = current.split('.');
     return `${header}.${payload}.invalid-signature`;
   });
-  await page.addInitScript((token) => {
-    window.sessionStorage.setItem('kg.auth.token', token);
-  }, state.staleKnowledgebaseToken);
   await page.evaluate(
     (token) => window.sessionStorage.setItem('kg.auth.token', token),
     state.staleKnowledgebaseToken,
@@ -297,7 +298,7 @@ Then('the Demand graph should load again', async ({ page }) => {
           providerSynced: window.yjsProvider?.synced === true,
           roomName: window.yjsProvider?.configuration?.name ?? null,
           hasDemandIdentity: Array.from(window.ydoc?.getMap('entities').values() ?? [])
-            .some((entity) => entity?.label === 'Responsible Data Framework'),
+            .some((record) => window.graphRecords.readGraphRecord(record)?.label === 'Responsible Data Framework'),
           hasDemandSeed: (window.ydoc?.getMap('entities').size ?? 0) > 400,
         };
       }),
@@ -375,11 +376,9 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
     .poll(
       async () => page.evaluate(() => {
         const entities = window.ydoc?.getMap('entities');
-        const entityIds = window.ydoc?.getArray('entityIds');
         const edges = window.ydoc?.getMap('edges');
         return {
           entities: entities?.size ?? 0,
-          entityIds: entityIds?.length ?? 0,
           edges: edges?.size ?? 0,
           renderedNodes: document.querySelectorAll('.react-flow__node').length,
         };
@@ -391,7 +390,6 @@ Then('only the World Cuisine graph data should be rendered', async ({ page }) =>
     )
     .toEqual({
       entities: 34,
-      entityIds: 34,
       edges: 52,
       renderedNodes: 34,
     });
@@ -408,7 +406,8 @@ Then('the World Cuisine graph should be laid out', async ({ page }) => {
   await expect
     .poll(
       async () => page.evaluate(() => {
-        const entities = Array.from(window.ydoc?.getMap('entities').values() ?? []);
+        const entities = Array.from(window.ydoc?.getMap('entities').values() ?? [])
+          .map((record) => window.graphRecords.readGraphRecord(record));
         return {
           entityCount: entities.length,
           allPositioned: entities.every((entity) => Number.isFinite(entity.position_x)
@@ -486,9 +485,8 @@ Given(
       const idA = crypto.randomUUID();
       const idB = crypto.randomUUID();
       const entities = ydoc.getMap('entities');
-      const entityIds = ydoc.getArray('entityIds');
       ydoc.transact(() => {
-        entities.set(idA, {
+        entities.set(idA, window.graphRecords.createEntityRecord({
           concept_uuid: idA,
           type_name: 'problem',
           label: 'Team A projection node',
@@ -498,8 +496,8 @@ Given(
           position_y: 160,
           has_wiki: true,
           is_unplaced: false,
-        });
-        entities.set(idB, {
+        }, window.graphSchema));
+        entities.set(idB, window.graphRecords.createEntityRecord({
           concept_uuid: idB,
           type_name: 'problem',
           label: 'Team B projection node',
@@ -509,8 +507,7 @@ Given(
           position_y: 160,
           has_wiki: true,
           is_unplaced: false,
-        });
-        entityIds.push([idA, idB]);
+        }, window.graphSchema));
         const wikiRoot = ydoc.getXmlElement(`wiki-root-${idA}`);
         wikiRoot.setAttribute('issue-106-draft', 'Wiki state survives team switching');
         ydoc.getMap('wikis').set(idA, 'registered');
@@ -531,7 +528,8 @@ Given(
     expect(preservationBeforeSwitch.wikiRootName).not.toBe('');
     expect(preservationBeforeSwitch.wikiState).not.toBe('null');
     const expectedVisibleIds = await page.evaluate((values) => {
-      const entities = Array.from(window.ydoc!.getMap('entities').values());
+      const entities = Array.from(window.ydoc!.getMap('entities').values())
+        .map((record) => window.graphRecords.readGraphRecord(record));
       const idsFor = (subset: string) => entities.filter((entity) => {
         const domains = Array.isArray(entity.domain) ? entity.domain : entity.domain ? [entity.domain] : [];
         return domains.length === 0 || domains.includes(subset);
@@ -597,13 +595,9 @@ When('team B\'s projection response arrives', async ({ scenarioKey }) => {
 
 When(
   'I switch to team B in the current knowledgebase',
-  async ({ page, scenarioKey, workspaceFactory }) => {
+  async ({ page, scenarioKey }) => {
     const state = requireSameKnowledgebaseState(scenarioKey);
     await switchToProjectionTeam(page, state, 'B');
-    // installEntry registered team A for future documents. Register the new
-    // current entry last so the test fixture does not undo the user's choice
-    // during the refresh assertion.
-    await workspaceFactory.installEntry(page, state.entries.B);
   },
 );
 

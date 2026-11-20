@@ -81,7 +81,6 @@ async function addSpreadNodes(
       const rect = paneEl.getBoundingClientRect();
 
       const entitiesMap = ydoc.getMap('entities');
-      const entityIds = ydoc.getArray('entityIds');
 
       const boundsWidth = rect.width * multiplier;
       const boundsHeight = rect.height * multiplier;
@@ -95,7 +94,7 @@ async function addSpreadNodes(
           const x = cols > 1 ? (col / (cols - 1)) * boundsWidth : 0;
           const y = rows > 1 ? (row / (rows - 1)) * boundsHeight : 0;
           const id = `zoom-test-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`;
-          entitiesMap.set(id, {
+          entitiesMap.set(id, window.graphRecords.createEntityRecord({
             concept_uuid: id,
             label: `${labelPrefix} ${i}`,
             type_name: 'unidentified_flying_concept',
@@ -103,8 +102,7 @@ async function addSpreadNodes(
             position_y: y,
             has_wiki: false,
             is_unplaced: false,
-          });
-          entityIds.push([id]);
+          }, window.graphSchema));
         }
       });
     },
@@ -125,7 +123,7 @@ async function addSpreadNodes(
 async function zoomOutToLimit(page: Page): Promise<void> {
   const canvas = page.locator('.react-flow');
 
-  // New nodes are added directly into Y.js (bypassing the "Fit Map"/initial
+  // New nodes are added directly into Y.js (bypassing the "Fit map"/initial
   // `fitView` that only ran once, at mount, for the original seeded graph),
   // so the current viewport can be stale — centered on a smaller/older graph
   // — and might not even show the newly-added nodes. Center on the CURRENT

@@ -14,7 +14,7 @@ import {
 } from '../support/api-helpers';
 import type { AcceptanceReceipt, StructuredGraphPayload } from '../support/api-helpers';
 import { SEED_TOTAL_ENTITY_COUNT } from '../support/seed-data';
-import { waitForYjsConnection } from '../support/yjs-helpers';
+import { getYjsEntity, getYjsEntityByLabel, waitForYjsConnection } from '../support/yjs-helpers';
 import { ROOM_UNLOAD_REQUEST_TIMEOUT_MS } from '../../../hocuspocus-server/src/room-registry.js';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
@@ -61,6 +61,16 @@ type SafetyState = {
   containerId?: string;
   offlineBaseline?: OfflineBaseline;
   staleProbe?: JSHandle<StaleDocumentProbe>;
+  concurrent?: {
+    conceptUuid: string;
+    title: string;
+    birthYear: unknown;
+    expectedYear: number;
+    originalPosition: { x: number; y: number };
+    expectedPosition?: { x: number; y: number };
+    alice: RememberedSession;
+    bob: RememberedSession;
+  };
 };
 
 const states = new WeakMap<object, SafetyState>();
@@ -101,7 +111,7 @@ async function rename(session: UserSession, currentTitle: string, nextTitle: str
   await input.press('Enter');
   await session.page.waitForFunction(
     (label) => [...(window.ydoc?.getMap('entities').values() ?? [])].some((value) => {
-      const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+      const entity = window.graphRecords.readGraphRecord(value);
       return entity?.label === label;
     }),
     nextTitle,
@@ -117,15 +127,21 @@ function compose(args: string[]): string {
 
 async function collaborationGraph(session: UserSession) {
   return await session.page.evaluate(() => ({
-    concepts: [...window.ydoc.getMap('entities').values()].map((concept) => ({
-      concept_uuid: concept.concept_uuid, label: concept.label, type_name: concept.type_name,
-      position_x: concept.position_x, position_y: concept.position_y,
-    })).sort((a, b) => a.concept_uuid.localeCompare(b.concept_uuid)),
-    arrows: [...window.ydoc.getMap('edges').values()].map((arrow) => ({
-      arrow_uuid: arrow.arrow_uuid, type_name: arrow.type_name,
-      source_concept_uuid: arrow.source_concept_uuid, target_concept_uuid: arrow.target_concept_uuid,
-      label_forward: arrow.label_forward ?? null, label_backward: arrow.label_backward ?? null,
-    })).sort((a, b) => a.arrow_uuid.localeCompare(b.arrow_uuid)),
+    concepts: [...window.ydoc.getMap('entities').values()].map((record) => {
+      const concept = window.graphRecords.readGraphRecord(record);
+      return {
+        concept_uuid: concept.concept_uuid, label: concept.label, type_name: concept.type_name,
+        position_x: concept.position_x, position_y: concept.position_y,
+      };
+    }).sort((a, b) => a.concept_uuid.localeCompare(b.concept_uuid)),
+    arrows: [...window.ydoc.getMap('edges').values()].map((record) => {
+      const arrow = window.graphRecords.readGraphRecord(record);
+      return {
+        arrow_uuid: arrow.arrow_uuid, type_name: arrow.type_name,
+        source_concept_uuid: arrow.source_concept_uuid, target_concept_uuid: arrow.target_concept_uuid,
+        label_forward: arrow.label_forward ?? null, label_backward: arrow.label_backward ?? null,
+      };
+    }).sort((a, b) => a.arrow_uuid.localeCompare(b.arrow_uuid)),
   }));
 }
 
@@ -233,6 +249,7 @@ Given('the saved Music graph contains the complete original concept {string}', a
   expect(await collaborationGraph(alice)).toEqual(persistedGraphValues(saved));
   const checkpoint = saved.checkpoint;
   if (!checkpoint) throw new Error('The authoritative baseline has no applied checkpoint');
+  await expect.poll(() => alice.page.evaluate(() => window.yjsStartup?.persistence)).toBe('accepted');
   state.offlineBaseline = {
     kbSlug: alice.kbSlug, conceptUuid: String(concepts[0].concept_uuid), originalTitle: title,
     graph: persistedGraphValues(saved), checkpoint,
@@ -298,9 +315,18 @@ When(
     }
     await rename(alice, currentTitle, nextTitle);
     if (state.staleProbe && state.offlineBaseline) {
-      expect(await state.staleProbe.evaluate((probe) => probe.originalProvider.hasUnsyncedChanges)).toBe(true);
+      const probe = state.staleProbe;
+      // Graph commands retain unconfirmed content outside the SDK's raw-update counter.
+      await expect.poll(() => probe.evaluate((value) => ({
+        providerOwned: value.originalProvider === window.yjsProvider,
+        documentOwned: value.document === window.ydoc && value.originalProvider.document === value.document,
+        generationOwned: value.generation === window.yjsStartup?.roomGeneration,
+        persistence: window.yjsStartup?.persistence,
+      }))).toEqual({
+        providerOwned: true, documentOwned: true, generationOwned: true, persistence: 'unconfirmed',
+      });
       expect(await state.staleProbe.evaluate((probe, uuid) => (
-        probe.document.getMap('entities').get(uuid)
+        window.graphRecords.readGraphRecord(probe.document.getMap('entities').get(uuid))
       ), state.offlineBaseline.conceptUuid)).toMatchObject({
         concept_uuid: state.offlineBaseline.conceptUuid, label: nextTitle,
       });
@@ -615,12 +641,15 @@ When('Alice changes a concept title, position, and wiki before requesting durabl
   await editor.blur();
   state.conceptUuid = await alice.page.evaluate(() => {
     const entities = window.ydoc.getMap('entities');
-    const entry = [...entities.entries()].find(([, entity]) => entity.label === 'Luna Rivers');
+    const entry = [...entities.entries()].find(([, record]) => window.graphRecords.readGraphRecord(record)?.label === 'Luna Rivers');
     if (!entry) throw new Error('Missing concept for journal durability proof');
     const [uuid, entity] = entry;
-    window.ydoc.transact(() => entities.set(uuid, {
-      ...entity, label: 'Journal Recovered Title', position_x: 137.25, position_y: -82.5,
-    }));
+    window.ydoc.transact(() => {
+      if (!window.graphRecords.setGraphField(entity, 'label', 'Journal Recovered Title', window.graphSchema)
+        || !window.graphRecords.setGraphPosition(entity, { x: 137.25, y: -82.5 })) {
+        throw new Error('Accepted graph fixture mutation was rejected');
+      }
+    });
     return uuid;
   });
   state.expectedGraph = await collaborationGraph(alice);
@@ -695,4 +724,126 @@ Then('TypeDB eventually applies the accepted checkpoint and exact values', async
       label_forward: arrow.label_forward ?? null, label_backward: arrow.label_backward ?? null,
     })).sort((a, b) => String(a.arrow_uuid).localeCompare(String(b.arrow_uuid))),
   }).toEqual(state.expectedGraph);
+});
+
+Given('Alice and Bob share the saved concept {string} before concurrent editing', async ({ userSessions, scenarioKey }, title: string) => {
+  const alice = sessionFor(userSessions, 'Alice');
+  const bob = sessionFor(userSessions, 'Bob');
+  await Promise.all([waitForYjsConnection(alice.page), waitForYjsConnection(bob.page)]);
+  expect(alice.kbSlug).toBe(bob.kbSlug);
+  await alice.graphPage.clickNodeByLabel(title);
+  await expect(alice.page.getByLabel(/birth year/i)).toBeEditable();
+  await Promise.all([alice.graphPage.waitForViewportStable(), bob.graphPage.waitForViewportStable()]);
+  await flushKnowledgebaseDocument(alice.page, HOCUSPOCUS_CONTROL_URL, alice.kbSlug, resolveHocuspocusServiceToken());
+  const concept = await getYjsEntityByLabel(alice.page, title);
+  if (!concept) throw new Error('Shared concept is unavailable');
+  await expect.poll(() => getYjsEntity(bob.page, concept.concept_uuid)).toEqual(concept);
+  const saved = await readSavedGraph(alice);
+  expect(saved.concepts.find((record) => record.concept_uuid === concept.concept_uuid)).toMatchObject({
+    birth_year: concept.birth_year, position_x: concept.position_x, position_y: concept.position_y,
+  });
+  await expect(alice.page.getByTestId('detail-panel')).toHaveAttribute('data-node-id', concept.concept_uuid);
+  const aliceIdentity = await readIdentity(alice);
+  const bobIdentity = await readIdentity(bob);
+  expect(bobIdentity.generation).toBe(aliceIdentity.generation);
+  stateFor(scenarioKey).concurrent = {
+    conceptUuid: concept.concept_uuid, title, birthYear: concept.birth_year,
+    expectedYear: concept.birth_year === 1977 ? 1978 : 1977,
+    originalPosition: { x: concept.position_x, y: concept.position_y },
+    alice: aliceIdentity, bob: bobIdentity,
+  };
+  stateFor(scenarioKey).rememberedProvider = await alice.page.evaluateHandle(() => window.yjsProvider as HocuspocusProvider);
+});
+
+When('Alice edits its birth year while isolated and Bob moves the same concept', async ({ userSessions, scenarioKey }) => {
+  const state = stateFor(scenarioKey).concurrent;
+  if (!state) throw new Error('Shared concurrent baseline is unavailable');
+  const alice = sessionFor(userSessions, 'Alice');
+  const bob = sessionFor(userSessions, 'Bob');
+  await alice.context.setOffline(true);
+  await alice.page.evaluate(() => window.yjsProvider.configuration.websocketProvider.webSocket?.close(4000, 'Controlled concurrent field editing'));
+  await expect(alice.page.getByTestId('collaboration-status')).toContainText('Editing will get disabled');
+  await Promise.all([
+    (async () => {
+      const input = alice.page.getByLabel(/birth year/i);
+      await input.fill(String(state.expectedYear));
+      await input.press('Tab');
+      await expect.poll(async () => (await getYjsEntity(alice.page, state.conceptUuid))?.birth_year).toBe(state.expectedYear);
+    })(),
+    bob.graphPage.dragNode(bob.graphPage.getNodeById(state.conceptUuid), 80, 55),
+  ]);
+  const moved = await getYjsEntity(bob.page, state.conceptUuid);
+  if (!moved) throw new Error('Moved concept disappeared');
+  state.expectedPosition = { x: moved.position_x, y: moved.position_y };
+  expect(state.expectedPosition).not.toEqual(state.originalPosition);
+  expect(state.expectedPosition.x).not.toBe(state.originalPosition.x);
+  expect(state.expectedPosition.y).not.toBe(state.originalPosition.y);
+});
+
+Then("neither client has received the other client's concurrent field edit", async ({ userSessions, scenarioKey }) => {
+  const state = stateFor(scenarioKey).concurrent;
+  if (!state?.expectedPosition) throw new Error('Concurrent edits are unavailable');
+  const alice = sessionFor(userSessions, 'Alice');
+  const bob = sessionFor(userSessions, 'Bob');
+  expect(await getYjsEntity(alice.page, state.conceptUuid)).toMatchObject({
+    birth_year: state.expectedYear, position_x: state.originalPosition.x, position_y: state.originalPosition.y,
+  });
+  expect(await getYjsEntity(bob.page, state.conceptUuid)).toMatchObject({
+    birth_year: state.birthYear, position_x: state.expectedPosition.x, position_y: state.expectedPosition.y,
+  });
+  expect(await readIdentity(alice)).toEqual(state.alice);
+  expect(await readIdentity(bob)).toEqual(state.bob);
+  await expect(alice.page.getByLabel(/birth year/i)).toBeEditable();
+  await expect(alice.page.getByTestId('collaboration-status')).not.toContainText('Editing is paused');
+});
+
+When('Alice reconnects the original collaboration document within offline grace', async ({ userSessions, scenarioKey }) => {
+  const state = stateFor(scenarioKey);
+  if (!state.concurrent || !state.rememberedProvider) throw new Error('Concurrent collaboration identity is unavailable');
+  const alice = sessionFor(userSessions, 'Alice');
+  await alice.context.setOffline(false);
+  await waitForYjsConnection(alice.page, 15_000);
+  expect(await readIdentity(alice)).toEqual(state.concurrent.alice);
+  expect(await state.rememberedProvider.evaluate((provider) => provider === window.yjsProvider)).toBe(true);
+});
+
+Then('both clients preserve the attribute and complete position after acceptance, application, and reload', async ({ userSessions, scenarioKey }) => {
+  const state = stateFor(scenarioKey).concurrent;
+  if (!state?.expectedPosition) throw new Error('Expected concurrent values are unavailable');
+  const alice = sessionFor(userSessions, 'Alice');
+  const bob = sessionFor(userSessions, 'Bob');
+  const expected = {
+    concept_uuid: state.conceptUuid, label: state.title, birth_year: state.expectedYear,
+    position_x: state.expectedPosition.x, position_y: state.expectedPosition.y,
+  };
+  for (const session of [alice, bob]) {
+    await expect.poll(() => getYjsEntity(session.page, state.conceptUuid), { timeout: 15_000 }).toMatchObject(expected);
+  }
+  const receipts = await Promise.all([
+    acceptKnowledgebaseDocument(alice.page, alice.kbSlug),
+    acceptKnowledgebaseDocument(bob.page, bob.kbSlug),
+  ]);
+  expect(receipts[0].kb_id).toBe(receipts[1].kb_id);
+  expect(receipts[0].data_epoch).toBe(receipts[1].data_epoch);
+  const acceptedSequence = Math.max(...receipts.map((receipt) => receipt.accepted_sequence));
+  const applied = await flushKnowledgebaseDocument(alice.page, HOCUSPOCUS_CONTROL_URL, alice.kbSlug, resolveHocuspocusServiceToken());
+  expect(applied.json.applied_sequence).toBeGreaterThanOrEqual(acceptedSequence);
+  const saved = await readSavedGraph(alice);
+  expect(saved.checkpoint).toMatchObject({ kb_id: receipts[0].kb_id, data_epoch: receipts[0].data_epoch });
+  expect(saved.checkpoint?.applied_sequence).toBeGreaterThanOrEqual(acceptedSequence);
+  expect(saved.concepts.find((record) => record.concept_uuid === state.conceptUuid)).toMatchObject(expected);
+  for (const session of [alice, bob]) {
+    await session.page.reload({ waitUntil: 'domcontentloaded' });
+    await session.graphPage.waitForGraphLoaded();
+    await waitForYjsConnection(session.page, 15_000);
+    expect(await getYjsEntity(session.page, state.conceptUuid)).toMatchObject(expected);
+    const node = session.graphPage.getNodeById(state.conceptUuid);
+    // CSS matrix serialization is less precise than the exact durable values above.
+    await expect.poll(async () => (await session.graphPage.getNodePosition(node)).x)
+      .toBeCloseTo(state.expectedPosition.x, 0);
+    await expect.poll(async () => (await session.graphPage.getNodePosition(node)).y)
+      .toBeCloseTo(state.expectedPosition.y, 0);
+  }
+  await alice.graphPage.clickNodeByLabel(state.title);
+  await expect(alice.page.getByLabel(/birth year/i)).toHaveValue(String(state.expectedYear));
 });

@@ -3,14 +3,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { createControlRequestHandler } from '../src/control-server.js';
+import { entityRecord } from './graph-fixtures.js';
+import { ACTIVITY_CAPTURE_FORMAT } from '../src/room-registry.js';
 
 const receipt = { kb_id: 'kb-id', data_epoch: 'epoch', accepted_sequence: 4, applied_sequence: 1, batch_id: 'batch', accepted_at: '2026-10-08T12:00:00.000Z' };
 async function mountControl(t, overrides = {}) {
   const state = { ready: overrides.ready ?? true };
   const handler = createControlRequestHandler({
     documents: overrides.documents ?? new Map(), isReady: () => state.ready, serviceToken: 'service-token',
-    backendClient: { async inspectStartup() { return { has_graph_data: true }; } },
-    verifyToken: async (token) => { if (token !== 'kb-token') throw new Error('invalid'); return { kb_slug: 'music' }; },
+    backendClient: { async inspectStartup() { return { has_graph_data: true, supported_semantic_formats: [1, 2, 3], activity_capture_format: ACTIVITY_CAPTURE_FORMAT }; } },
+    verifyToken: async (token) => {
+      if (token !== 'kb-token') throw new Error('invalid');
+      return { user_id: '1f50f919-6ef8-4673-b20e-21b92e311271', kb_id: 'kb-id', username: 'alice',
+        kb_slug: 'music', schema_name: 'music', team_id: 'team-a', is_admin_context: false };
+    },
     acceptDocumentChanges: async () => receipt,
     journalCoordinator: { async status() { return { ...receipt, applied_sequence: 4 }; }, async waitForApplied() {} },
     ...overrides,
@@ -42,7 +48,38 @@ test('startup requires KB-entry authentication and preserves room generation rea
   assert.equal((await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer service-token' } })).status, 401);
   const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).room_generation, 'A'.repeat(32));
+  const startup = await response.json();
+  assert.equal(startup.room_generation, 'A'.repeat(32));
+  assert.equal(startup.graph_record_format, 3);
+});
+
+test('startup returns HTTP503 for authentication service unavailability without opening the room', async (t) => {
+  let opened = false;
+  const control = await mountControl(t, {
+    verifyToken: async () => {
+      throw Object.assign(new Error('private verifier details kb-token'), { code: 'AUTHENTICATION_SERVICE_UNAVAILABLE' });
+    },
+    openRoom: async () => { opened = true; },
+  });
+  const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    status: 'error', documentName: 'kb-music', errorCode: 'AUTHENTICATION_SERVICE_UNAVAILABLE',
+  });
+  assert.equal(opened, false);
+});
+
+test('startup keeps unclassified verifier failures as HTTP401', async (t) => {
+  const control = await mountControl(t, {
+    verifyToken: async () => {
+      throw Object.assign(new Error('AUTHENTICATION_SERVICE_UNAVAILABLE'), { code: 'ECONNREFUSED' });
+    },
+  });
+  const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), {
+    status: 'error', documentName: 'kb-music', errorCode: 'AUTHENTICATION_FAILED',
+  });
 });
 
 test('protected flush and maintenance reject KB-entry credentials', async (t) => {
@@ -53,11 +90,11 @@ test('protected flush and maintenance reject KB-entry credentials', async (t) =>
 
 test('service flush accepts the captured revision without requiring room quiescence or TypeDB application', async (t) => {
   const document = new Y.Doc();
-  document.getMap('entities').set('one', { concept_uuid: 'one', label: 'One' });
+  document.getMap('entities').set('one', entityRecord({ concept_uuid: 'one', label: 'One' }));
   let appliedWaits = 0;
   const control = await mountControl(t, { documents: new Map([['kb-music', document]]),
     acceptDocumentChanges: async () => {
-      document.getMap('entities').set('two', { concept_uuid: 'two', label: 'Later edit' });
+      document.getMap('entities').set('two', entityRecord({ concept_uuid: 'two', label: 'Later edit' }));
       return receipt;
     },
     journalCoordinator: { async waitForApplied() { appliedWaits += 1; } },
@@ -140,3 +177,17 @@ test('maintenance recovery inventory is restricted to service authentication', a
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { leases: [lease] });
 });
+
+for (const row of [
+  { code: 'ACTIVITY_BACKEND_INCOMPATIBLE', status: 409, expected: 'ACTIVITY_BACKEND_INCOMPATIBLE' },
+  { code: undefined, status: 503, expected: 'STARTUP_STATUS_UNAVAILABLE' },
+]) {
+  test(`backend startup ${row.code ?? 'unavailability'} keeps its correct retry boundary`, async (t) => {
+    const control = await mountControl(t, { backendClient: {
+      async inspectStartup() { throw Object.assign(new Error('Backend startup refused'), { code: row.code }); },
+    } });
+    const response = await control.request('/startup-status/kb-music', { headers: { Authorization: 'Bearer kb-token' } });
+    assert.equal(response.status, row.status);
+    assert.equal((await response.json()).errorCode, row.expected);
+  });
+}

@@ -7,7 +7,7 @@ Introduce a **command layer** into the client-side architecture that decouples *
 This refactoring is an **internal structural improvement**. It does not change any user-visible behavior. It anticipates two future systems that will build on top of it:
 
 - **Keyboard shortcut system** — will map key combinations to command IDs (not designed here).
-- **Undo/redo** — will consume the `UndoEntry` that commands optionally return (not designed here).
+- **Undo/redo** — this document planned a per-command `UndoEntry`. That design was not built: undo is a Yjs `UndoManager` that records the command boundaries of `runGraphCommand` (see [ADR-0007](../docs/adr/0007-collaborative-undo.md)).
 
 ---
 
@@ -710,14 +710,14 @@ A shortcut manager would:
 - Call `dispatch(commandId)` — same as context menus do.
 - The `canExecute` guards prevent shortcuts from running when preconditions are not met.
 
-### Undo/Redo System (future)
-A history stack would:
+### Undo/Redo System (not built this way)
+Superseded by [ADR-0007](../docs/adr/0007-collaborative-undo.md): commands return no `UndoEntry`, and the history is a per-tab `Y.UndoManager`. The original sketch, kept for the record: a history stack would:
 - Intercept the `UndoEntry` returned by `dispatch()` (or `commandRegistry.execute()`).
 - Push it onto an undo stack.
 - Register `Ctrl+Z` / `Ctrl+Shift+Z` commands that call `entry.undo()` / `entry.redo()`.
 - The undo closures capture Y.js operation references, so they write back through the same collaboration layer.
 
-Both systems are enabled by the command layer, but neither is designed here.
+The command layer enables both systems; this document designs neither.
 
 ---
 

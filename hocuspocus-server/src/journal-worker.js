@@ -58,12 +58,43 @@ if (schemaVersion === 1) {
 }
 const streamQuery = db.prepare('SELECT * FROM streams WHERE kb_id=? AND data_epoch=?');
 const tailQuery = db.prepare('SELECT payload FROM batches WHERE kb_id=? AND data_epoch=? AND sequence>? ORDER BY sequence');
+const retirementPayloads = db.prepare("SELECT payload FROM batches WHERE kb_id=? AND data_epoch=? AND sequence<=? AND payload<>''");
+const CONTENT_FIELDS = ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows'];
+
+function semanticFormat(value, allowUnversioned = false) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid semantic batch');
+  const version = allowUnversioned && value.format_version === undefined ? 1 : value.format_version;
+  if (version !== 1 && version !== 2 && version !== 3) throw new Error('Unsupported semantic batch format');
+  if (version === 1 && Object.hasOwn(value, 'actions')) throw new Error('Legacy semantic batches cannot contain actions');
+  if (version < 3 && Object.hasOwn(value, 'inputs')) throw new Error('Ordered inputs require semantic format 3');
+  if (version === 2 && !Array.isArray(value.actions)) throw new Error('Semantic format 2 requires ordered actions');
+  if (version === 3 && (Object.hasOwn(value, 'actions') || !Array.isArray(value.inputs))) {
+    throw new Error('Semantic format 3 requires ordered inputs instead of actions');
+  }
+  return version;
+}
+
+function validateContentCollections(value) {
+  for (const field of CONTENT_FIELDS) {
+    if (!Array.isArray(value[field])) throw new Error(`Semantic batch ${field} must be an array`);
+  }
+}
+
+function parseStoredBatch(payload) {
+  const batch = JSON.parse(payload);
+  semanticFormat(batch);
+  validateContentCollections(batch);
+  return batch;
+}
 const recoveryPins = new Map();
 
 function retirePayloads(stream) {
   if ((recoveryPins.get(stream.slug) ?? 0) > 0 || stream.applied_sequence <= stream.retired_sequence) return;
   db.exec('BEGIN IMMEDIATE');
   try {
+    for (const row of retirementPayloads.iterate(stream.kb_id, stream.data_epoch, stream.applied_sequence)) {
+      parseStoredBatch(row.payload);
+    }
     db.prepare("UPDATE batches SET payload='',bytes=0 WHERE kb_id=? AND data_epoch=? AND sequence<=? AND payload<>''")
       .run(stream.kb_id, stream.data_epoch, stream.applied_sequence);
     db.prepare('UPDATE streams SET retired_sequence=? WHERE kb_id=? AND data_epoch=?')
@@ -107,12 +138,17 @@ function execute(op, args) {
       db.exec('BEGIN IMMEDIATE');
       try {
         const stream = ensureStream(slug, checkpoint);
+        const version = semanticFormat(changes, true);
         const normalized = {
-          format_version: 1, kb_id: stream.kb_id, data_epoch: stream.data_epoch,
+          format_version: version, kb_id: stream.kb_id, data_epoch: stream.data_epoch,
           batch_id: batchId, concepts: changes.concepts ?? [], arrows: changes.arrows ?? [],
           wikis: changes.wikis ?? [], deleted_concepts: changes.deleted_concepts ?? [],
           deleted_arrows: changes.deleted_arrows ?? [],
         };
+        if (version === 2) normalized.actions = changes.actions;
+        // Append new metadata without changing legacy property order or hashes.
+        if (version === 3) normalized.inputs = changes.inputs;
+        validateContentCollections(normalized);
         const previous = db.prepare('SELECT * FROM batches WHERE batch_id=?').get(batchId);
         if (previous) {
           if (payloadHash(JSON.stringify({ ...normalized, sequence: previous.sequence })) !== previous.payload_hash) {
@@ -121,7 +157,9 @@ function execute(op, args) {
           db.exec('COMMIT');
           return { ...receipt(stream, previous), append_ms: performance.now() - started };
         }
-        const hasChanges = ['concepts', 'arrows', 'wikis', 'deleted_concepts', 'deleted_arrows'].some((key) => normalized[key].length > 0);
+        const hasChanges = CONTENT_FIELDS.some((key) => normalized[key].length > 0)
+          || (version === 2 && normalized.actions.length > 0)
+          || (version === 3 && normalized.inputs.length > 0);
         if (!hasChanges) {
           db.exec('COMMIT');
           return { ...receipt(stream), append_ms: performance.now() - started };
@@ -157,11 +195,23 @@ function execute(op, args) {
       if (args.checkpoint.applied_sequence < stream.retired_sequence) {
         throw new Error('TypeDB snapshot predates the retired journal checkpoint');
       }
-      return { ...receipt(stream), tail: tailQuery.all(stream.kb_id, stream.data_epoch, args.checkpoint.applied_sequence).map((row) => JSON.parse(row.payload)) };
+      return { ...receipt(stream), tail: tailQuery.all(stream.kb_id, stream.data_epoch, args.checkpoint.applied_sequence).map((row) => parseStoredBatch(row.payload)) };
     }
     case 'status': {
+      if (args.slug !== undefined) assertNotMaintained(args.slug, args.kb_id);
       const stream = streamQuery.get(args.kb_id, args.data_epoch);
-      if (!stream) throw new Error('Unknown journal stream');
+      if (!stream) {
+        if (args.allowMissing === true && typeof args.slug === 'string') {
+          if (db.prepare('SELECT 1 FROM streams WHERE kb_id=? OR slug=?').get(args.kb_id, args.slug)) {
+            throw Object.assign(new Error('Journal identity does not match the retention checkpoint'), { code: 'CHECKPOINT_MISMATCH' });
+          }
+          return null;
+        }
+        throw new Error('Unknown journal stream');
+      }
+      if (args.slug !== undefined && stream.slug !== args.slug) {
+        throw Object.assign(new Error('Journal knowledgebase slug does not match'), { code: 'CHECKPOINT_MISMATCH' });
+      }
       return receipt(stream);
     }
     case 'pending':
@@ -170,7 +220,7 @@ function execute(op, args) {
       const stream = streamQuery.get(args.kb_id, args.data_epoch);
       const row = db.prepare('SELECT payload, accepted_at FROM batches WHERE kb_id=? AND data_epoch=? AND sequence=?')
         .get(args.kb_id, args.data_epoch, stream.applied_sequence + 1);
-      return row ? { slug: stream.slug, batch: JSON.parse(row.payload), accepted_at: row.accepted_at } : null;
+      return row ? { slug: stream.slug, batch: parseStoredBatch(row.payload), accepted_at: row.accepted_at } : null;
     }
     case 'applied': {
       const { checkpoint } = args;

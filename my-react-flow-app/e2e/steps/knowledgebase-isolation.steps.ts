@@ -161,13 +161,11 @@ When(
     await expect(node).toBeVisible();
     await node.click({ button: 'right' });
     await session.page.getByTestId('context-menu-delete-concept').click();
-    await expect(session.page.getByTestId('delete-confirm-dialog')).toBeVisible();
-    await session.page.getByTestId('delete-confirm-button').click();
 
     await expect.poll(
       () => session.page.evaluate((expectedLabel) =>
         Array.from(window.ydoc?.getMap('entities').values() ?? [])
-          .some((entity) => entity?.label === expectedLabel), label),
+          .some((record) => window.graphRecords.readGraphRecord(record)?.label === expectedLabel), label),
       { timeout: 15_000 },
     ).toBe(false);
     await expect(session.graphPage.getNodeByLabel(label)).toHaveCount(0);
@@ -252,6 +250,8 @@ When(
       const kbToken = window.sessionStorage.getItem('kg.auth.token');
       if (!rawEntry || !kbToken) return null;
       return { ...JSON.parse(rawEntry), kbToken } as {
+        kbId: string;
+        accountId: string;
         kbSlug: string;
         kbName: string;
         teamId: string;
@@ -260,9 +260,10 @@ When(
       };
     });
     if (!entryState) throw new Error('Knowledgebase switch did not install an active entry');
+    expect(entryState.kbId).toBe(knowledgebase.kb_id);
 
     session.kbSlug = knowledgebase.slug;
-    session.kbId = knowledgebase.kb_id;
+    session.kbId = entryState.kbId;
     session.kbName = entryState.kbName;
     session.teamId = entryState.teamId;
     session.teamName = entryState.teamName;
@@ -271,8 +272,10 @@ When(
     session.logicalTeamKey = teamName;
     session.schemaName = knowledgebase.schema_name;
     session.graphPage.setWorkspace({
+      kbId: entryState.kbId,
+      accountId: entryState.accountId,
       account: {
-        userId: '',
+        userId: entryState.accountId,
         email: session.existingEmail || '',
         name: alias,
         password: '',

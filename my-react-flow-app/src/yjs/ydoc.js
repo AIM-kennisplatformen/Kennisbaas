@@ -4,9 +4,9 @@ import * as Y from 'yjs';
  * Singleton Y.Doc instance for the knowledge graph.
  *
  * This document structure mirrors the Jotai atom architecture:
- * - entitiesMap: Y.Map<string, EntityData> → corresponds to entityAtomFamily
- * - entityIdsArray: Y.Array<string> → corresponds to entityIdsAtom
- * - edgesMap: Y.Map<string, EdgeData> → corresponds to edgesDataAtom
+ * - entitiesMap: Y.Map<string, Y.Map> → flat snapshots in entityAtomFamily
+ * - entitiesMap keys → correspond to entityIdsAtom
+ * - edgesMap: Y.Map<string, Y.Map> → flat snapshots in edgesDataAtom
  *
  * In Phase 0, this runs entirely locally (no network sync).
  * In Phase 1+, the HocuspocusProvider will manage this document.
@@ -15,25 +15,17 @@ export const ydoc = new Y.Doc();
 
 /**
  * Entity data storage - keyed by entity ID (as string).
- * Each entry contains the full entity object.
+ * Stable record maps contain common fields, one atomic position and a replaceable typed map.
  *
- * @type {Y.Map<object>}
+ * @type {Y.Map<Y.Map>}
  */
 export const entitiesMap = ydoc.getMap('entities');
 
 /**
- * Array of entity IDs - determines which entities exist.
- * Changes to this array trigger entityIdsAtom updates.
- *
- * @type {Y.Array<string>}
- */
-export const entityIdsArray = ydoc.getArray('entityIds');
-
-/**
  * Edge/relationship data storage - keyed by edge ID (as string).
- * Each entry contains the full edge object.
+ * Stable record maps contain common fields and a replaceable typed map.
  *
- * @type {Y.Map<object>}
+ * @type {Y.Map<Y.Map>}
  */
 export const edgesMap = ydoc.getMap('edges');
 

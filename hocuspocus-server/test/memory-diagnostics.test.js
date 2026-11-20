@@ -3,12 +3,13 @@ import test from 'node:test';
 import * as Y from 'yjs';
 
 import { createMemoryDiagnostics } from '../src/memory-diagnostics.js';
+import { entityRecord, edgeRecord } from './graph-fixtures.js';
 
 
 test('memory diagnostics report bounded process and document metrics', () => {
   const document = new Y.Doc();
-  document.getMap('entities').set('concept-1', { label: 'One' });
-  document.getMap('edges').set('arrow-1', { source: 'concept-1' });
+  document.getMap('entities').set('concept-1', entityRecord({ concept_uuid: 'concept-1', label: 'One' }));
+  document.getMap('edges').set('arrow-1', edgeRecord({ arrow_uuid: 'arrow-1', source_concept_uuid: 'concept-1', target_concept_uuid: 'concept-1' }));
   document.getMap('wikis').set('concept-1', 'registered');
   document.getXmlElement('wiki-root-concept-1');
   document.__dirtyWikiRootVersions = new Map([['concept-1', 2]]);
@@ -66,7 +67,7 @@ test('memory diagnostics report bounded process and document metrics', () => {
 
 test('a burst of snapshots reuses one walk over the loaded documents', () => {
   const document = new Y.Doc();
-  document.getMap('entities').set('concept-1', { label: 'One' });
+  document.getMap('entities').set('concept-1', entityRecord({ concept_uuid: 'concept-1', label: 'One' }));
 
   // Counts the walks: summarising is the only thing that iterates the map.
   let walks = 0;

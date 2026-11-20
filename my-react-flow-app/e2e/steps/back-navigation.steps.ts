@@ -1,7 +1,8 @@
 import { expect, Page } from '@playwright/test';
 import { randomUUID } from 'crypto';
-import { When, Then } from '../fixtures/test';
+import { Given, When, Then, test } from '../fixtures/test';
 import type { GraphPage } from '../fixtures/graph-page';
+import type { WorkspaceEntry } from '../support/test-workspace';
 import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-helpers';
 
 /**
@@ -14,8 +15,15 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
  */
 
 const POLL = { timeout: 15_000 } as const;
+/**
+ * Each knowledgebase the switcher step creates, with its team, took 12–15 s under the four-worker run. The
+ * Background's own knowledgebase and the assertions already use the 60 s default test timeout, so the step
+ * adds this much per knowledgebase it creates. A further team of a knowledgebase it already has costs little.
+ */
+const CREATED_KNOWLEDGEBASE_ALLOWANCE_MS = 20_000;
 
 const renamedNodes = new WeakMap<object, { id: string; label: string }>();
+const switcherEntries = new WeakMap<object, WorkspaceEntry[]>();
 
 function knowledgebaseRootPath(kbSlug: string): string {
   return `/kb/${encodeURIComponent(kbSlug)}`;
@@ -59,6 +67,24 @@ async function rightClickCurrentCcn(graphPage: GraphPage): Promise<string> {
   return id;
 }
 
+Given('I have multiple knowledgebases with distinct team choices', async ({ graphPage, page, workspaceFactory, scenarioKey }) => {
+  const choices = [
+    ['switcher-music', 'Music editors'],
+    ['switcher-music', 'Music reviewers'],
+    ['switcher-other-music', 'Other music editors'],
+  ] as const;
+  test.setTimeout(test.info().timeout + CREATED_KNOWLEDGEBASE_ALLOWANCE_MS * new Set(choices.map(([kbKey]) => kbKey)).size);
+  const entries: WorkspaceEntry[] = [];
+  for (const [kbKey, teamName] of choices) {
+    entries.push(await workspaceFactory.enterAsUser('Grouped switcher user', kbKey, teamName));
+  }
+  switcherEntries.set(scenarioKey, entries);
+  await workspaceFactory.installEntry(page, entries[0]);
+  graphPage.setWorkspace(entries[0]);
+  await graphPage.goto();
+  await graphPage.waitForGraphLoaded();
+});
+
 // ─────────────────────────────────────────────────
 // When steps (actions)
 // ─────────────────────────────────────────────────
@@ -95,14 +121,9 @@ When('I fit the map from the toolbar', async ({ page }) => {
   await page.getByRole('button', { name: /fit map/i }).click();
 });
 
-When('I clean up the layout from the toolbar', async ({ page }) => {
-  await page.getByTestId('cleanup-layout-button').click();
-});
-
 When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
   await rightClickCurrentCcn(graphPage);
   await page.getByTestId('context-menu-delete-concept').click();
-  await page.getByTestId('delete-confirm-button').click();
 });
 
 When('I open the knowledgebase switch flow', async ({ page }) => {
@@ -207,10 +228,26 @@ Then('the graph should not contain node {string}', async ({ graphPage, page }, t
   await expect(graphPage.getNodeByLabel(title)).toHaveCount(0);
 });
 
-Then('I should see the team entry flow', async ({ page }) => {
-  // The switcher popover shows team choices under each knowledgebase rather
-  // than navigating to a separate entry screen.
-  await expect(page.getByTestId('identity-switch-popover')).toBeVisible();
+Then('I should see the team entry flow', async ({ page, scenarioKey }) => {
+  const entries = switcherEntries.get(scenarioKey);
+  if (!entries) throw new Error('The grouped switcher workspace is unavailable');
+  const popover = page.getByTestId('identity-switch-popover');
+  await expect(popover).toBeVisible();
+  const expectedSlugs = [...new Set(entries.map((entry) => entry.knowledgebase.slug))];
+  await expect(popover.locator('[data-testid^="identity-switch-kb-group-"]')).toHaveCount(expectedSlugs.length);
+  for (const slug of expectedSlugs) {
+    const group = popover.getByTestId(`identity-switch-kb-group-${slug}`);
+    const expectedEntries = entries.filter((entry) => entry.knowledgebase.slug === slug);
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('button')).toHaveCount(expectedEntries.length);
+    for (const entry of expectedEntries) {
+      if (!entry.team) throw new Error('Every switcher choice must belong to a real team');
+      const option = group.getByTestId(`identity-switch-option-${entry.team.teamId}-${slug}`);
+      await expect(option).toBeVisible();
+      await expect(option.getByTestId('identity-switch-option-kb')).toHaveText(entry.knowledgebase.name);
+      await expect(option.getByTestId('identity-switch-option-team')).toHaveText(entry.team.name);
+    }
+  }
 });
 
 Then('the renamed node is still labeled {string}', async ({ scenarioKey, page }, label: string) => {
@@ -222,7 +259,7 @@ Then('the renamed node is still labeled {string}', async ({ scenarioKey, page },
         page.evaluate((id) => {
           // @ts-expect-error window.ydoc is exposed by the app
           const entity = window.ydoc?.getMap('entities')?.get(id);
-          return entity ? (entity as { label?: string }).label ?? null : null;
+          return window.graphRecords.readGraphRecord(entity)?.label ?? null;
         }, record.id),
       POLL,
     )

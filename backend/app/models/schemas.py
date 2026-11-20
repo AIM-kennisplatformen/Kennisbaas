@@ -188,6 +188,14 @@ class GraphSchema:
     def fields(self, model_cls: type[Any]) -> dict[str, FieldSpec]:
         return _fields(self.package, model_cls)
 
+    @cached_property
+    def concept_attribute_names(self) -> frozenset[str]:
+        return frozenset(name for cls in self.concept_classes for name in self.fields(cls))
+
+    @cached_property
+    def arrow_attribute_names(self) -> frozenset[str]:
+        return frozenset(name for cls in self.arrow_classes for name in self.fields(cls))
+
     # ── schema API payload ───────────────────────────────────────
 
     def to_payload(self) -> dict[str, Any]:
@@ -262,6 +270,8 @@ class GraphSchema:
                 "name": name,
                 "value_type": specs[name].value_type,
                 "required": False if name in _OPTIONAL_ARROW_API_FIELDS else specs[name].required,
+                "persisted_required": specs[name].required,
+                "multi_valued": specs[name].multi_valued,
             }
             for name in order
         ]

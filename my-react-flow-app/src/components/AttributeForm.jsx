@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState, useId } from 'react';
+import { useCallback, useMemo, useState, useId, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { cn } from '../lib/utils';
 
-function InlineInput({ label, value, onChange, type = 'text', required = false, isHighlighted = false, fieldRef }) {
+function InlineInput({ label, value, onChange, onEditStart, type = 'text', required = false, isHighlighted = false, fieldRef }) {
   const id = useId();
+  const editScope = useRef();
   const displayValue = value === null || value === undefined ? '' : String(value);
 
   return (
@@ -21,7 +22,8 @@ function InlineInput({ label, value, onChange, type = 'text', required = false, 
         id={id}
         type={type}
         value={displayValue}
-        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => { editScope.current = onEditStart?.(); }}
+        onChange={(e) => onChange(e.target.value, { expectedTypedScope: editScope.current })}
         className={cn(
           'properties-input',
           isHighlighted && 'ring-2 ring-blue-500 ring-offset-1',
@@ -31,8 +33,9 @@ function InlineInput({ label, value, onChange, type = 'text', required = false, 
   );
 }
 
-function InlineSelect({ label, value, onChange, options = [], required = false, isHighlighted = false, fieldRef }) {
+function InlineSelect({ label, value, onChange, onEditStart, options = [], required = false, allowClear = false, isHighlighted = false, fieldRef }) {
   const id = useId();
+  const editScope = useRef();
   const displayValue = value === null || value === undefined ? '' : String(value);
 
   return (
@@ -48,13 +51,14 @@ function InlineSelect({ label, value, onChange, options = [], required = false, 
         ref={fieldRef}
         id={id}
         value={displayValue}
-        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => { editScope.current = onEditStart?.(); }}
+        onChange={(e) => onChange(e.target.value, { expectedTypedScope: editScope.current })}
         className={cn(
           'properties-select',
           isHighlighted && 'ring-2 ring-blue-500 ring-offset-1',
         )}
       >
-        <option value="" disabled hidden></option>
+        <option value="" disabled={!allowClear} hidden={!allowClear}></option>
         {options.map((opt) => (
           <option key={opt} value={opt}>
             {opt.charAt(0).toUpperCase() + opt.slice(1)}
@@ -65,7 +69,7 @@ function InlineSelect({ label, value, onChange, options = [], required = false, 
   );
 }
 
-export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs, excludeFields = [] }) {
+export function AttributeForm({ entity, onUpdate, onEditStart, highlightedField, fieldRefs, excludeFields = [] }) {
   const [isExpanded, setIsExpanded] = useState(true);
   const { getSchemaForType, getFormAttributes, getNeededAttributes } = useSchemaDiscovery();
   const allAttributes = getSchemaForType(entity.type_name);
@@ -92,6 +96,7 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs, e
 
   const normalizeFieldValue = useCallback((field, value) => {
     const fieldType = field.type ?? field.value_type ?? 'string';
+    if (value === '' && !field.required) return field.multi_valued ? [] : null;
 
     if (fieldType === 'integer' || fieldType === 'double') {
       if (value === '') {
@@ -164,24 +169,27 @@ export function AttributeForm({ entity, onUpdate, highlightedField, fieldRefs, e
             return selectOptions.length > 0 ? (
               <InlineSelect
                 key={field.name}
+                onEditStart={onEditStart}
                 fieldRef={setFieldRef(field.name)}
                 label={field.label}
                 value={entity[field.name]}
                 options={selectOptions}
                 required={field.required || neededSet.has(field.name)}
+                allowClear={!field.required}
                 isHighlighted={highlightedField === field.name}
-                onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
+                onChange={(value, options) => onUpdate(field.name, normalizeFieldValue(field, value), options)}
               />
             ) : (
               <InlineInput
                 key={field.name}
+                onEditStart={onEditStart}
                 fieldRef={setFieldRef(field.name)}
                 label={field.label}
                 value={entity[field.name]}
                 type={fieldType === 'integer' || fieldType === 'double' ? 'number' : 'text'}
                 required={field.required || neededSet.has(field.name)}
                 isHighlighted={highlightedField === field.name}
-                onChange={(value) => onUpdate(field.name, normalizeFieldValue(field, value))}
+                onChange={(value, options) => onUpdate(field.name, normalizeFieldValue(field, value), options)}
               />
             );
           })}

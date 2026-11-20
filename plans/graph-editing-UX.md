@@ -174,7 +174,7 @@ Deleting a node requires no confirmation. The following cascade occurs:
 3. The node is removed from the "unfinished" todo list.
 4. If the deleted node is the CCN, the editor panel closes and no CCN is selected.
 5. A concept with broken wiki links is considered "unfinished" (see §12). Each broken link is itself added to the todo list.
-6. A toast notification appears: "Deleted *[node title]* and N edges. Undo?". Undo for graph operations is not yet implemented (§17), so the toast initially serves as a confirmation receipt; the "Undo" action can be wired up later.
+6. A toast notification appears: "Deleted *[node title]* and N edges. Undo?". This toast was not built. Graph undo is implemented as toolbar buttons and keyboard shortcuts instead (see [ADR-0007](../docs/adr/0007-collaborative-undo.md)).
 
 ### 8.5 Delete Edge
 
@@ -312,7 +312,7 @@ Two users may simultaneously try to create an edge between the same pair of node
 
 The following features and specifications are acknowledged as needed but are deferred to a later design and implementation phase:
 
-- **Undo/redo for graph operations** — Y.js has `Y.UndoManager` and Lexical uses it for text, but graph-level undo is not yet designed.
+- **Undo/redo for graph operations** — implemented later; see [ADR-0007](../docs/adr/0007-collaborative-undo.md).
 - **Accessibility** — ARIA roles, screen reader announcements, keyboard-only node navigation, colour-contrast compliance (WCAG), and focus management beyond label editing.
 - **Touch / mobile input** — Long-press for context menu, handle visibility without hover, mobile-responsive layout, and read-only mobile views.
 - **Copy / paste** — Ctrl+C / Ctrl+V for duplicating nodes, selections, or graph fragments.

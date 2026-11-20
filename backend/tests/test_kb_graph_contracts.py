@@ -254,15 +254,13 @@ async def test_startup_status_checks_database_existence_before_graph_data(
     monkeypatch.setattr(backend_state.graph, "has_any_concept", has_any_concept)
 
     response = await client.get(
-        "/internal/knowledgebases/music/startup-status", headers=SERVICE_HEADERS
+        "/internal/knowledgebases/music/startup-status?activity_capture_format=6", headers=SERVICE_HEADERS
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "has_graph_database": True,
-        "has_graph_data": True,
-    }
+    assert response.json()["status"] == "ok"
+    assert response.json()["has_graph_database"] is True
+    assert response.json()["has_graph_data"] is True
     assert calls == [f"exists:{db_name}", "has-any-concept"]
     assert backend_state.graph.get_full_graph_calls == 0
 
@@ -272,15 +270,13 @@ async def test_startup_status_does_not_open_or_deserialize_an_absent_database(
     client: AsyncClient, backend_state: Any
 ) -> None:
     response = await client.get(
-        "/internal/knowledgebases/music/startup-status", headers=SERVICE_HEADERS
+        "/internal/knowledgebases/music/startup-status?activity_capture_format=6", headers=SERVICE_HEADERS
     )
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok",
-        "has_graph_database": False,
-        "has_graph_data": False,
-    }
+    assert response.json()["status"] == "ok"
+    assert response.json()["has_graph_database"] is False
+    assert response.json()["has_graph_data"] is False
     assert backend_state.graph.events == []
     assert backend_state.graph.get_full_graph_calls == 0
 
@@ -290,7 +286,7 @@ async def test_startup_status_does_not_open_or_deserialize_an_absent_database(
     "path",
     [
         "/internal/knowledgebases/unknown/graph",
-        "/internal/knowledgebases/unknown/startup-status",
+        "/internal/knowledgebases/unknown/startup-status?activity_capture_format=6",
         "/schema/internal/knowledgebases/unknown/concept-types",
     ],
 )

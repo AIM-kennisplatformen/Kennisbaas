@@ -7,6 +7,8 @@
  * @module commands/edgeCommands
  */
 
+import { readGraphRecord } from '../yjs/graphRecords';
+
 /** @typedef {import('./types').Command} Command */
 
 export const CMD_EDGE_DELETE = 'edge.delete';
@@ -25,7 +27,7 @@ export const CMD_EDGE_START_EDIT_LABEL = 'edge.startEditLabel';
  */
 export const deleteEdgeCommand = {
   id: CMD_EDGE_DELETE,
-  label: 'Delete Relation',
+  label: 'Delete relation',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),
@@ -47,7 +49,7 @@ export const deleteEdgeCommand = {
  */
 export const flipEdgeDirectionCommand = {
   id: CMD_EDGE_FLIP_DIRECTION,
-  label: 'Flip Direction',
+  label: 'Flip direction',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),
@@ -56,13 +58,13 @@ export const flipEdgeDirectionCommand = {
     const edgeId = String(args.edgeId);
     if (!ctx.yjs.edgesMap) return;
 
-    const existing = ctx.yjs.edgesMap.get(edgeId);
+    const existing = readGraphRecord(ctx.yjs.edgesMap.get(edgeId));
     if (!existing) return;
 
     const wasFlipped = existing.flipped_direction === true;
     const newFlipped = !wasFlipped;
 
-    ctx.yjs.updateEdgeField(edgeId, 'flipped_direction', newFlipped);
+    if (ctx.yjs.updateEdgeField(edgeId, 'flipped_direction', newFlipped) === false) return;
 
     // If the newly active label is empty, open inline edit (AC-3 of story 015)
     const activeLabel = newFlipped
@@ -83,13 +85,13 @@ export const flipEdgeDirectionCommand = {
  */
 export const startEditEdgeLabelCommand = {
   id: CMD_EDGE_START_EDIT_LABEL,
-  label: 'Edit Label',
+  label: 'Edit label',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),
 
   execute: (ctx, args) => {
     ctx.ui.setEditingEdgeId(String(args.edgeId));
-    // Not undoable — the editing session has its own revert (Escape)
+    // Opening the editor writes nothing. The input's own writes form one graph undo step, and Escape undoes that step.
   },
 };

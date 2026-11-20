@@ -69,12 +69,9 @@ async function documentGraph(page: Page): Promise<StructuredGraphPayload> {
     // @ts-expect-error window.ydoc is exposed by the app for E2E inspection.
     const doc = window.ydoc;
     if (!doc) throw new Error('No actual collaboration document is available');
-    const plain = (value: Record<string, unknown> & { toJSON?: () => Record<string, unknown> }) => (
-      typeof value?.toJSON === 'function' ? value.toJSON() : value
-    );
     return {
-      concepts: [...doc.getMap('entities').values()].map(plain),
-      arrows: [...doc.getMap('edges').values()].map(plain),
+      concepts: [...doc.getMap('entities').values()].map((record) => window.graphRecords.readGraphRecord(record)),
+      arrows: [...doc.getMap('edges').values()].map((record) => window.graphRecords.readGraphRecord(record)),
     };
   });
 }
@@ -186,9 +183,12 @@ When(
       if (!doc) throw new Error('No current collaboration document exists');
       const entities = doc.getMap('entities');
       const value = entities.get(uuid);
-      const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
-      if (!entity) throw new Error(`Concept ${uuid} is absent from the document`);
-      doc.transact(() => entities.set(uuid, { ...entity, label: nextLabel }));
+      if (!value) throw new Error(`Concept ${uuid} is absent from the document`);
+      doc.transact(() => {
+        if (!window.graphRecords.setGraphField(value, 'label', nextLabel, window.graphSchema)) {
+          throw new Error(`Could not update label on concept ${uuid}`);
+        }
+      });
     }, { uuid: firstConcept.concept_uuid, nextLabel: label });
     await waitForYjsEntityByLabel(session.page, label, 10_000);
     await flushSession(apiState, session);
@@ -224,9 +224,11 @@ When('exact seeded coordinates are persisted', async ({ apiState, userSessions }
     doc.transact(() => {
       for (const { concept_uuid: uuid, position_x, position_y } of coordinates) {
         const value = entities.get(uuid);
-        const entity = typeof value?.toJSON === 'function' ? value.toJSON() : value;
+        const entity = window.graphRecords.readGraphRecord(value);
         if (!entity || entity.concept_uuid !== uuid) throw new Error(`Malformed seeded concept ${uuid}`);
-        entities.set(uuid, { ...entity, position_x, position_y });
+        if (!window.graphRecords.setGraphPosition(value, { x: position_x, y: position_y })) {
+          throw new Error(`Could not position seeded concept ${uuid}`);
+        }
       }
     });
   }, positioned);

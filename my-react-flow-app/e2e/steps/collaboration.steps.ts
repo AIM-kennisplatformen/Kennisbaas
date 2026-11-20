@@ -27,10 +27,8 @@ import { logInfo } from '../support/logging';
 type SharedDocumentSize = {
   clientId: number | null;
   entityCount: number;
-  entityIdCount: number;
   wikiRootName: string | null;
   wikiRootLength: number;
-  entityIds: string[];
   entities: Record<string, unknown>;
   edges: Record<string, unknown>;
   wikis: Record<string, unknown>;
@@ -101,12 +99,12 @@ async function readSharedDocumentSize(
     return {
       clientId,
       entityCount: ydoc.getMap('entities').size,
-      entityIdCount: ydoc.getArray('entityIds').length,
       wikiRootName,
       wikiRootLength: wikiRootName ? childCount(wikiRootName) : 0,
-      entityIds: ydoc.getArray('entityIds').toArray().map(String).sort(),
-      entities: ydoc.getMap('entities').toJSON(),
-      edges: ydoc.getMap('edges').toJSON(),
+      entities: Object.fromEntries([...ydoc.getMap('entities').entries()]
+        .map(([id, record]) => [id, window.graphRecords.readGraphRecord(record)])),
+      edges: Object.fromEntries([...ydoc.getMap('edges').entries()]
+        .map(([id, record]) => [id, window.graphRecords.readGraphRecord(record)])),
       wikis: ydoc.getMap('wikis').toJSON(),
       wikiRoots: Object.fromEntries([...ydoc.share.keys()]
         .filter((key) => String(key).startsWith('wiki-root-'))
@@ -130,7 +128,7 @@ async function waitForSync(page: Page, timeoutMs = 15000): Promise<void> {
       // @ts-expect-error - window.ydoc is exposed by the app
       if (!window.ydoc) return false;
       // @ts-expect-error - accessing Y.js API
-      return window.ydoc.getArray('entityIds').length > 0;
+      return window.ydoc.getMap('entities').size > 0;
     },
     { timeout: timeoutMs },
   );
@@ -190,7 +188,7 @@ When(
     await session.page.waitForFunction(
       ({ id, expectedYear }) => {
         const stored = window.ydoc?.getMap('entities').get(id);
-        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        const record = window.graphRecords.readGraphRecord(stored);
         return String(record?.birth_year) === expectedYear;
       },
       { id: entity.concept_uuid, expectedYear: year },
@@ -256,9 +254,6 @@ Given(
       expect(connection.connected && connection.synced, JSON.stringify(connection)).toBe(true);
       size = await readSharedDocumentSize(session.page);
       expect(size.entityCount, JSON.stringify(size)).toBeGreaterThan(0);
-      expect(size.entityIdCount, JSON.stringify(size)).toBe(size.entityCount);
-      expect(size.entityIds).toEqual(Object.keys(size.entities).sort());
-      expect(new Set(size.entityIds).size).toBe(size.entityIds.length);
       expect(size.wikiRootName, 'expected at least one hydrated wiki root').not.toBeNull();
       expect(size.wikiRootLength).toBeGreaterThan(0);
     }).toPass({ timeout: 15000, intervals: [250, 500, 1000] });
@@ -340,7 +335,7 @@ Then(
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(id));
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         return entityData?.birth_year === year;
       },
       { id: entityId, year: expectedYear },
@@ -363,7 +358,7 @@ Then(
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(id));
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         if (!entityData) return false;
         const label = entityData.label;
         return label === title;
@@ -450,14 +445,10 @@ Then('{string} should sync with the latest state', async ({ userSessions }, user
   expect(source.kbSlug).toBe(session.kbSlug);
   await waitForSync(source.page, 15000);
   const expected = await readSharedDocumentSize(source.page);
-  expect(expected.entityIds.length).toBeGreaterThan(0);
-  expect(expected.entityIds).toEqual(Object.keys(expected.entities).sort());
-  expect(new Set(expected.entityIds).size).toBe(expected.entityIds.length);
+  expect(expected.entityCount).toBeGreaterThan(0);
   await waitForYjsConnection(session.page, 15000);
   await expect(async () => {
     const actual = await readSharedDocumentSize(session.page, expected.wikiRootName);
-    expect(actual.entityIds).toEqual(Object.keys(actual.entities).sort());
-    expect(new Set(actual.entityIds).size).toBe(actual.entityIds.length);
     expect({ ...actual, clientId: null }).toEqual({ ...expected, clientId: null });
   }).toPass({ timeout: 5000 });
 });
@@ -478,7 +469,7 @@ Then(
       const connection = await getYjsConnectionState(session.page);
       if (connection.connected && connection.synced) {
         latest = await readSharedDocumentSize(session.page, remembered.wikiRootName);
-        if (JSON.stringify(latest.entityIds) === JSON.stringify(remembered.entityIds)
+        if (JSON.stringify(Object.keys(latest.entities).sort()) === JSON.stringify(Object.keys(remembered.entities).sort())
           && latest.clientId === remembered.clientId) {
           try {
             expect(latest).toEqual(remembered);
@@ -514,7 +505,7 @@ Then(
     await session.page.waitForFunction(
       ({ id, year }) => {
         const stored = window.ydoc?.getMap('entities').get(id);
-        const record = typeof stored?.toJSON === 'function' ? stored.toJSON() : stored;
+        const record = window.graphRecords.readGraphRecord(stored);
         return String(record?.birth_year) === year;
       },
       { id: entityId, year: expectedYear },
@@ -541,7 +532,7 @@ Then(
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(id));
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         return entityData?.label === label;
       },
       { id: entityId, label: expectedTitle },
@@ -566,7 +557,7 @@ Then(
         if (!window.ydoc) return false;
         // @ts-expect-error - accessing Y.js API
         const entity = window.ydoc.getMap('entities').get(String(id));
-        const entityData = typeof entity?.toJSON === 'function' ? entity.toJSON() : entity;
+        const entityData = window.graphRecords.readGraphRecord(entity);
         return entityData?.label === label;
       },
       { id: entityId, label: expectedTitle },

@@ -58,6 +58,7 @@ function registerCollaborationListenersV2(editor, provider, binding) {
     prevEditorState,
     editorState,
     dirtyElements,
+    dirtyLeaves,
     normalizedNodes,
     tags,
   }) => {
@@ -68,6 +69,7 @@ function registerCollaborationListenersV2(editor, provider, binding) {
         prevEditorState,
         editorState,
         dirtyElements,
+        dirtyLeaves,
         normalizedNodes,
         tags,
       );

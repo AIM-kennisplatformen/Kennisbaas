@@ -1,4 +1,5 @@
 import { applyNodeChanges } from '@xyflow/react';
+import { readGraphRecord } from '../yjs/graphRecords';
 
 // React Flow clones records for select notifications even if the flag is
 // already equal. Structural changes retain the library's own batch semantics.
@@ -20,16 +21,22 @@ export function applyFlowNodeChanges(changes, nodes) {
   return effective.length > 0 ? applyNodeChanges(effective, nodes) : nodes;
 }
 
-export function applyNodeSelection(nodes, selectedId = null) {
+/** Exactly the nodes in `selectedIds` selected, the rest not; unchanged nodes keep their object. */
+export function applyNodesSelection(nodes, selectedIds) {
+  const selection = new Set(selectedIds);
   let next = nodes;
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
-    const selected = node.id === selectedId;
+    const selected = selection.has(node.id);
     if (Boolean(node.selected) === selected) continue;
     if (next === nodes) next = nodes.slice();
     next[index] = { ...node, selected };
   }
   return next;
+}
+
+export function applyNodeSelection(nodes, selectedId = null) {
+  return applyNodesSelection(nodes, selectedId === null ? [] : [selectedId]);
 }
 
 // Rejected writes must restore the current document, not the drag-start snapshot.
@@ -41,7 +48,7 @@ export function restoreNodePositions(nodes, rejectedIds, entitiesMap) {
       restored.push(node);
       continue;
     }
-    const entity = entitiesMap.get(String(node.id));
+    const entity = readGraphRecord(entitiesMap.get(String(node.id)));
     if (!entity) {
       changed = true;
       continue;

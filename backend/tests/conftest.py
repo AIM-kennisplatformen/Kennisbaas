@@ -29,6 +29,7 @@ from app.services.knowledgebase import (
     KnowledgebaseNotFoundError,
     KnowledgebaseRecord,
 )
+from app.services.collaboration_presence import PresenceUnavailableError
 from app.services.typedb import TypeDBConfig
 from app.services.team_membership import (
     InvitationNotActionableError,
@@ -449,6 +450,19 @@ class FakeGraphService:
     def has_any_concept(self) -> bool:
         self.events.append("has-any-concept")
         return self.has_data
+class FakeCollaborationPresence:
+    """Stands in for Hocuspocus's /presence control route."""
+
+    def __init__(self) -> None:
+        self.rooms: list[dict[str, object]] = []
+        self.available = True
+
+    def fetch(self) -> dict[str, object]:
+        if not self.available:
+            raise PresenceUnavailableError("collaboration server did not answer")
+        return {"generatedAt": "2026-11-12T10:06:00Z", "rooms": self.rooms}
+
+
 class FakeEmailService:
     def __init__(self) -> None:
         self.messages: list[dict[str, str]] = []
@@ -718,6 +732,7 @@ class BackendState:
     team_registry: FakeTeamRegistry
     team_memberships: FakeTeamMembershipService
     email: FakeEmailService
+    presence: FakeCollaborationPresence
 
 
 def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
@@ -737,6 +752,7 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     fake_team_memberships = FakeTeamMembershipService()
     fake_graph_subsets = FakeGraphSubsetService()
     fake_email = FakeEmailService()
+    fake_presence = FakeCollaborationPresence()
 
     for module in (auth_router, auth_utils, deps, knowledgebases, knowledgebase_module, stream_maintenance_module, teams):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
@@ -750,6 +766,8 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(credential_tokens_module, "user_registry_service", fake_users)
     monkeypatch.setattr(admin, "user_registry_service", fake_users)
     monkeypatch.setattr(admin, "email_service", fake_email)
+    monkeypatch.setattr(admin, "collaboration_presence", fake_presence)
+    monkeypatch.setattr(admin, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(teams, "user_registry_service", fake_users)
     monkeypatch.setattr(teams, "team_membership_service", fake_team_memberships)
     monkeypatch.setattr(teams, "knowledgebase_service", fake_knowledgebases)
@@ -801,6 +819,7 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
         team_registry=fake_team_registry,
         team_memberships=fake_team_memberships,
         email=fake_email,
+        presence=fake_presence,
     )
 
 

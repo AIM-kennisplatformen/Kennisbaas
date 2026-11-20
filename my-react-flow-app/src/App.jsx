@@ -5,20 +5,19 @@ import '@xyflow/react/dist/style.css';
 import './App.css';
 import { Provider, useAtomValue, useSetAtom, useStore } from 'jotai';
 import { Button } from './components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from './components/ui/dialog';
-import { Checkbox } from './components/ui/checkbox';
-import { Label } from './components/ui/label';
 import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
+import { useFcoseLayout } from './hooks/useFcoseLayout';
 import { useGraphBounds } from './hooks/useGraphBounds';
+import { useGraphLayoutTools } from './hooks/useGraphLayoutTools';
+import { GraphLayoutOverlay } from './components/GraphLayoutOverlay';
+import { LAYOUT_BUSY_MESSAGE } from './utils/graphHistoryText';
+import { useCanvasClipboard } from './hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from './hooks/useCanvasEscapeKey';
+import { graphClipboardStore } from './clipboard/graphClipboardStore';
+import { graphNoticeAtom } from './store/graphNoticeAtom';
+import { selectGraphMessage } from './clipboard/canvasClipboardHelpers';
 import { notifyUserSessionChanged, useUserSession } from './hooks/useUserSession';
 import { DetailPanel } from './components/DetailPanel';
 import { FloatingButtonBar } from './components/FloatingButtonBar';
@@ -26,24 +25,31 @@ import { IdentityPanel } from './components/IdentityPanel';
 import { ManagementLayer } from './components/management/ManagementLayer';
 import { SessionExpiredDialog } from './components/session/SessionExpiredDialog';
 import { CollaborationStatus } from './components/CollaborationStatus';
-import { TodoDrawer } from './components/TodoDrawer';
+import { SharedDrawer } from './components/SharedDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
-import { DeleteConfirmationDialog } from './components/DeleteConfirmationDialog';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
+import { HelpPage } from './help/HelpPage';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
-import { applyNodeDistances, createGraphProjection, getVisibleGraphEntities } from './utils/graphProjection';
-import { applyFlowNodeChanges, applyNodeSelection, restoreNodePositions } from './utils/flowNodeChanges';
+import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
+import { applyFlowNodeChanges, applyNodeSelection, applyNodesSelection, restoreNodePositions } from './utils/flowNodeChanges';
+import { isConceptOpeningClick } from './utils/conceptClick';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
 import { KnowledgebaseTransitionModal } from './components/KnowledgebaseTransitionModal';
 import { useGraphYjsBinding } from './hooks/useGraphYjsBinding';
+import { useGraphUndo } from './hooks/useGraphUndo';
+import { useGraphUndoControls } from './hooks/useGraphUndoControls';
+import { useHistoryShortcuts } from './hooks/useHistoryShortcuts';
+import { DELETE_KEY_CODE, useConceptDeletion } from './hooks/useConceptDeletion';
+import * as graphRecords from './yjs/graphRecords';
+import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
-import { StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
+import { isFormatMismatchKind, StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsProvider, useYjs } from './contexts/YjsContext';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
@@ -53,7 +59,7 @@ import { LoginPage } from './pages/LoginPage';
 import { runUserMutation } from './collaboration/collaborationSession';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
 import { enterKnowledgebase } from './utils/kbEntry';
-import { pickDistinctColor } from './utils/collaboratorColors';
+import { getCollaboratorColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug } from './utils/teamSlug';
 import {
   clearStoredAuthToken,
@@ -76,13 +82,13 @@ import {
 import {
   registerBuiltinCommands,
   useCommandDispatch,
-  CMD_NODE_DELETE,
   CMD_NODE_START_RENAME,
   CMD_EDGE_DELETE,
   CMD_EDGE_FLIP_DIRECTION,
   CMD_EDGE_START_EDIT_LABEL,
   CMD_VIEW_FIT_MAP,
   CMD_VIEW_ZOOM_TO_100,
+  contextMenuTargetIds,
 } from './commands';
 import {
   DEFAULT_MIN_ZOOM,
@@ -92,8 +98,7 @@ import {
   getRelatedNodePlacement,
   hasCompleteStoredLayout,
 } from './utils/flowLayoutGeometry';
-import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from './utils/deleteConfirmationPreference';
-import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS, claimLayout, ownsLayoutClaim, completeLayoutClaim, releaseLayoutClaim } from './utils/layoutClaim';
+import { LAYOUT_CLAIM_KEY, LAYOUT_CLAIM_STALE_MS } from './utils/layoutClaim';
 
 // Register all built-in commands once, at module load time.
 registerBuiltinCommands();
@@ -103,7 +108,7 @@ const FLOW_NODE_TYPES = { custom: CustomNode };
 const FLOW_PRO_OPTIONS = { hideAttribution: true };
 const FLOW_PAN_BUTTONS = [1];
 const MemoDetailPanel = memo(DetailPanel);
-const MemoTodoDrawer = memo(TodoDrawer);
+const MemoSharedDrawer = memo(SharedDrawer);
 const MemoFloatingButtonBar = memo(FloatingButtonBar);
 
 
@@ -115,6 +120,7 @@ const MANAGEMENT_RECORD_PARAM_BY_PANEL = {
   account: null,
   knowledgebases: 'knowledgebase',
   users: 'user',
+  online: null,
 };
 
 function managementPanelSearchParams(searchParams, panel) {
@@ -259,51 +265,16 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-/**
- * Where a key press landed: the wiki editor (the app's only contenteditable),
- * some other text field, or the canvas.
- *
- * Classify by the event's target, never by `document.activeElement`: Chromium
- * routes a key press to whatever holds the selection, and after a programmatic
- * caret placement `activeElement` can still report `<body>` while the keys
- * genuinely reach the editor.
- */
-function keyTargetKind(e) {
-  const el = e.composedPath?.()[0] ?? e.target;
-  if (el?.isContentEditable) return 'wiki';
-  const tag = el?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return 'input';
-  return 'canvas';
-}
-
 function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
+  const dragTargetsRef = useRef(null);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedArrow, setSelectedArrow] = useState(null);
   const [detailPanelWidth, setDetailPanelWidth] = useState(null);
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
   const [layoutClaimVersion, setLayoutClaimVersion] = useState(0);
-
-  // #32: confirmation dialog before a node (concept) is deleted. `resolve` is
-  // the pending promise resolver supplied by confirmNodeDeletion(); the dialog
-  // buttons settle it with true (delete) or false (cancel).
-  const [deleteConfirm, setDeleteConfirm] = useState({ open: false, count: 0 });
-  const deleteConfirmResolveRef = useRef(null);
-  // #32 follow-up: "don't ask again" checkbox state (reset each time the dialog
-  // opens) and an in-memory mirror of the persisted opt-out so confirmNodeDeletion
-  // can skip the dialog synchronously without re-reading localStorage every time.
-  const [dontAskAgain, setDontAskAgain] = useState(false);
-  // Mirror of the persisted opt-out. The ref gives confirmNodeDeletion a
-  // synchronous read (no callback churn); the state drives the user-menu
-  // affordance that lets the user re-enable the confirmation later.
-  const [deleteConfirmSkipped, setDeleteConfirmSkipped] = useState(readSkipDeleteConfirm);
-  const skipDeleteConfirmRef = useRef(deleteConfirmSkipped);
-  const setSkipDeleteConfirm = useCallback((value) => {
-    skipDeleteConfirmRef.current = value;
-    writeSkipDeleteConfirm(value);
-    setDeleteConfirmSkipped(value);
-  }, []);
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
   // double-click can cancel the selection and enter inline edit mode instead.
@@ -341,7 +312,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // clearCcn is defined further down; hold it in a ref so earlier callbacks
   // (onNodeDoubleClick) can use it without a temporal-dead-zone reference.
   const clearCcnRef = useRef(null);
-  const { setViewport, getViewport, getNodes, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
+  const { setViewport, getViewport, getNodes, getEdges, getNode, getEdge, updateNodeInternals, screenToFlowPosition, flowToScreenPosition, fitView } = useReactFlow();
   const {
     schema,
     loading: schemaLoading,
@@ -372,6 +343,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     ydoc,
     updateEntityPosition,
     updateEntityField,
+    updateEntityType,
     updateEdgeField,
     createEntity,
     deleteEntities,
@@ -387,8 +359,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     loadState,
     startupState,
     isSeededWorkspace,
+    canUserMutate,
     users: connectedUsers = [],
     awareness,
+    insertGraphFragment,
   } = useYjs();
 
   // Type Selector Menu state
@@ -466,6 +440,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     subtitleSchemaKey,
     subtitleMeasurementKeysById,
   } = projectionSnapshot;
+  const navigationOwner = JSON.stringify([entryContext?.kbId, entryContext?.accountId]);
+  const arrowIds = useMemo(() => new Set(topologyEdges.map((edge) => edge.id)), [topologyEdges]);
+  const navigationTargets = useMemo(() => ({ conceptIds: visibleEntityIds, arrowIds }), [arrowIds, visibleEntityIds]);
+  const selectedArrowId = selectedArrow?.owner === navigationOwner && arrowIds.has(selectedArrow.id) ? selectedArrow.id : null;
   const selectedNodeId = selectedNode?.id == null ? null : String(selectedNode.id);
   const nodeDistances = useMemo(() => graphProjection.getDistances(
     { topologyNodes, topologyEdges }, selectedNodeId,
@@ -614,8 +592,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // Geometry invalidates handles only on incident edges. Node/edge styles share
   // one distance map whose identity depends only on topology and the CCN id.
   const edges = useMemo(() => graphProjection.projectEdges(
-    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId,
-  ), [graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, topologyEdges]);
+    { normalizedGraphEdges, topologyEdges }, nodes, nodeDistances, selectedNodeId, editingEdgeId, selectedArrowId,
+  ), [editingEdgeId, graphProjection, nodeDistances, nodes, normalizedGraphEdges, selectedNodeId, selectedArrowId, topologyEdges]);
 
   const measuredCcnIdRef = useRef(null);
   const pendingScaleIdsRef = useRef(new Set());
@@ -644,6 +622,25 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, normalizedGraphEdges, setNodes);
   const layoutContextRef = useRef(null);
   layoutContextRef.current = { ydoc, roomGeneration, teamSlug, teamId: entryContext?.teamId, schemaReady };
+  // Track measured extrema incrementally. Pointer movement does not rescan
+  // every footprint, and selection count is independent of geometry changes.
+  const { bounds: graphBounds, selectedCount } = useGraphBounds(nodes);
+  // The deferred CCN timer must not select a node that is being deleted or cut.
+  const cancelPendingSelection = useCallback(() => {
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+  }, []);
+  const layoutNotifyRef = useRef(null);
+  const notifyLayoutBusy = useCallback(() => layoutNotifyRef.current?.(LAYOUT_BUSY_MESSAGE), []);
+  const layoutTools = useGraphLayoutTools({
+    ydoc, nodes, edges: normalizedGraphEdges, setNodes, selectedCount, canUserMutate, isAnimating, isDragging: draggingNodeId !== null,
+    containerRef: reactFlowContainerRef, syncAllPositions, onBusy: notifyLayoutBusy, onMenuOpen: cancelPendingSelection,
+  });
+  const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
+    [applyFcosePositions, layoutTools.gridEnabled]);
 
   useEffect(() => {
     updateLayoutMetrics({ isAnimating });
@@ -665,37 +662,92 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // touching the CCN. Shared by the Escape shortcut and the canvas context menu's
   // "Deselect N concepts" item. (#17 AC-6/7/11)
   const deselectAllNodes = useCallback(() => {
+    setSelectedArrow(null);
     setNodes((ns) => (ns.some((n) => n.selected)
       ? ns.map((n) => (n.selected ? { ...n, selected: false } : n))
       : ns));
   }, [setNodes]);
 
-  // Context-dependent Escape (#17 AC-11, #18 AC-6). Priority, top down:
-  //  - a sub-UI already handled it (wiki floating toolbar, link popover, wiki
-  //    link autocomplete): they either preventDefault or stop propagation.
-  //  - inside the wiki editor: close the editor panel.
-  //  - inside any other text field (inline rename, edge label, panel title):
-  //    leave it to that field, which reverts its own edit.
-  //  - otherwise: clear the multi-selection.
-  useEffect(() => {
-    const onEscape = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const kind = keyTargetKind(e);
-      // The wiki needs no explicit commit — every keystroke already persisted
-      // to Y.js — so Escape just closes the panel, like its close button does.
-      if (kind === 'wiki') {
-        if (selectedNodeRef.current) clearCcnRef.current?.();
-        return;
-      }
-      if (kind === 'input') return;
-      deselectAllNodes();
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [deselectAllNodes]);
+  // Context-dependent Escape (#17 AC-11, #18 AC-6): close the wiki from inside
+  // it, leave text fields and dialogs alone, otherwise clear the selection.
+  useCanvasEscapeKey({
+    onEscapeInWiki: () => {
+      if (selectedNodeRef.current) clearCcnRef.current?.();
+    },
+    onEscapeOnCanvas: deselectAllNodes,
+  });
   
+  // Opens a concept (the CCN) after DOUBLE_CLICK_DELAY, so that a double-click can
+  // cancel it and rename instead. Shared by a select change (onNodesChange) and by
+  // a click on the already selected concept (onNodeClick), for which React Flow
+  // emits no select change.
+  const scheduleConceptActivation = useCallback((node, nodesSnapshot) => {
+    // If a context menu is open, or a handle drag just ended, skip all
+    // CCN timer scheduling for this selection event.
+    const suppressionIsActive = suppressCcnUntilRef.current > Date.now();
+    const suppressedNodeMatches = suppressedCcnNodeIdRef.current === null
+      || String(suppressedCcnNodeIdRef.current) === String(node.id);
+    if (contextMenuOpenRef.current || (suppressionIsActive && suppressedNodeMatches)) return;
+
+    // Cancel any previous pending selection
+    clearTimeout(pendingSelectionTimerRef.current);
+
+    // Capture viewport data now, with the snapshot the caller saw.
+    const currentViewport = getViewport();
+
+    // Remember the focus that existed before this click so a following
+    // double-click can revert to it if the timer below opens the wiki.
+    ccnBeforePendingRef.current = selectedNodeRef.current;
+
+    // Store pending selection
+    pendingSelectionRef.current = {
+      node,
+      nodesSnapshot,
+      currentViewport,
+    };
+
+    // Delay the CCN activation to see if a double-click follows
+    pendingSelectionTimerRef.current = setTimeout(() => {
+      const pending = pendingSelectionRef.current;
+      if (pending) {
+        setSelectedNode(pending.node);
+        // Synchronous bookkeeping so a trailing double-click can tell
+        // it was *this* timer that just opened the wiki, and revert it
+        // (focus + camera) cleanly.
+        selectedNodeRef.current = pending.node;
+        lastActivatedNodeIdRef.current = String(pending.node.id);
+        ccnActivatedAtRef.current = Date.now();
+        viewportBeforePendingRef.current = pending.currentViewport;
+
+        const windowWidth = window.innerWidth;
+        const windowHeight = window.innerHeight;
+
+        const newViewport = calculateViewportForSelection(
+          pending.node,
+          pending.nodesSnapshot,
+          normalizedGraphEdges,
+          pending.currentViewport,
+          windowWidth,
+          windowHeight
+        );
+
+        setViewport(
+          newViewport,
+          { duration: 500, easing: (t) => t * (2 - t) }
+        );
+
+        pendingSelectionRef.current = null;
+      }
+      pendingSelectionTimerRef.current = null;
+    }, DOUBLE_CLICK_DELAY);
+  }, [getViewport, setViewport, normalizedGraphEdges]);
+
   const onNodesChange = useCallback(
     (changes) => {
+      changes = layoutTools.adjustChanges(changes);
+      if (changes.some((change) => change.type === 'select' && change.selected)) setSelectedArrow(null);
+      // Capture the gesture with the batch; the updater can run after pointer-up.
+      const isBoxSelecting = boxSelectingRef.current;
       setNodes((nodesSnapshot) => {
         let filteredChanges = changes;
         
@@ -708,78 +760,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         // Multi-select detection: shift key held OR selection-box selecting
         // multiple nodes in one batch. In either case CCN must NOT activate
         // and we must NOT force single-selection.
-        const isMultiSelect = shiftKeyRef.current || boxSelectingRef.current || newSelections.length > 1;
+        const isMultiSelect = shiftKeyRef.current || isBoxSelecting || newSelections.length > 1;
         
         // Detect node selection — delay CCN activation to allow double-click
         // to cancel it and enter inline-edit mode instead.
         // Skip CCN entirely during multi-select operations.
         const selectedChange = newSelections.length === 1 ? newSelections[0] : null;
         if (selectedChange && !isMultiSelect) {
-          // If a context menu is open, or a handle drag just ended, skip all
-          // CCN timer scheduling for this selection event.
-          const suppressionIsActive = suppressCcnUntilRef.current > Date.now();
-          const suppressedNodeMatches = suppressedCcnNodeIdRef.current === null
-            || String(suppressedCcnNodeIdRef.current) === String(selectedChange.id);
-          const isCcnSuppressed = contextMenuOpenRef.current
-            || (suppressionIsActive && suppressedNodeMatches);
-          if (!isCcnSuppressed) {
-            const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
-            if (newSelectedNode) {
-              // Cancel any previous pending selection
-              if (pendingSelectionTimerRef.current) {
-                clearTimeout(pendingSelectionTimerRef.current);
-              }
-
-              // Capture viewport data now (inside setNodes callback where we have nodesSnapshot)
-              const currentViewport = getViewport();
-
-              // Remember the focus that existed before this click so a following
-              // double-click can revert to it if the timer below opens the wiki.
-              ccnBeforePendingRef.current = selectedNodeRef.current;
-
-              // Store pending selection
-              pendingSelectionRef.current = {
-                node: newSelectedNode,
-                nodesSnapshot,
-                currentViewport,
-              };
-
-              // Delay the CCN activation to see if a double-click follows
-              pendingSelectionTimerRef.current = setTimeout(() => {
-                const pending = pendingSelectionRef.current;
-                if (pending) {
-                  setSelectedNode(pending.node);
-                  // Synchronous bookkeeping so a trailing double-click can tell
-                  // it was *this* timer that just opened the wiki, and revert it
-                  // (focus + camera) cleanly.
-                  selectedNodeRef.current = pending.node;
-                  lastActivatedNodeIdRef.current = String(pending.node.id);
-                  ccnActivatedAtRef.current = Date.now();
-                  viewportBeforePendingRef.current = pending.currentViewport;
-
-                  const windowWidth = window.innerWidth;
-                  const windowHeight = window.innerHeight;
-
-                  const newViewport = calculateViewportForSelection(
-                    pending.node,
-                    pending.nodesSnapshot,
-                    normalizedGraphEdges,
-                    pending.currentViewport,
-                    windowWidth,
-                    windowHeight
-                  );
-
-                  setViewport(
-                    newViewport,
-                    { duration: 500, easing: (t) => t * (2 - t) }
-                  );
-
-                  pendingSelectionRef.current = null;
-                }
-                pendingSelectionTimerRef.current = null;
-              }, DOUBLE_CLICK_DELAY);
-            }
-          }
+          const newSelectedNode = nodesSnapshot.find(n => n.id === selectedChange.id);
+          if (newSelectedNode) scheduleConceptActivation(newSelectedNode, nodesSnapshot);
         } else if (isMultiSelect) {
           // Multi-select (Shift-toggle or marquee) is DECOUPLED from the CCN:
           // adding/removing nodes from the selection must never change which
@@ -809,7 +798,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         // 1. draggingNodeId is already set, OR
         // 2. We have position + select changes together, OR
         // 3. We detect drag starting heuristic
-        const isDragOperation = draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting;
+        // A shrinking marquee can deselect many nodes without moving any of them.
+        const isDragOperation = !isBoxSelecting
+          && (draggingNodeId || (hasPositionChanges && selectChanges.length > 0) || isDragStarting);
         
         if (isDragOperation) {
           // Filter out all selection changes during drag to preserve selection state
@@ -872,15 +863,37 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         return updatedNodes;
       });
     },
-    [draggingNodeId, normalizedGraphEdges, getViewport, setViewport, subtitleMeasurementKeysById, subtitleSchemaKey],
+    [draggingNodeId, layoutTools.adjustChanges, scheduleConceptActivation, subtitleMeasurementKeysById, subtitleSchemaKey],
   );
+
+  // A plain click on the only selected concept that is not the open one opens it
+  // like a click on an unselected concept (`isConceptOpeningClick` owns the rule).
+  // Undo and redo select the restored concept this way, and React Flow emits no
+  // select change for a click on a node that is already selected, so
+  // onNodesChange never sees that click.
+  const onNodeClick = useCallback((event, node) => {
+    const currentNodes = getNodes();
+    const selectedNodes = currentNodes.filter((candidate) => candidate.selected);
+    if (!isConceptOpeningClick(event, {
+      nodeId: node.id,
+      openId: selectedNodeRef.current?.id,
+      pendingId: pendingSelectionRef.current?.node.id,
+      selectedIds: selectedNodes.map((candidate) => candidate.id),
+    })) return;
+    scheduleConceptActivation(selectedNodes[0], currentNodes);
+  }, [getNodes, scheduleConceptActivation]);
+
   const onEdgesChange = useCallback((changes) => {
     changes.forEach((change) => {
+      if (change.type === 'select') {
+        setSelectedArrow((current) => change.selected ? { owner: navigationOwner, id: change.id }
+          : current?.id === change.id ? null : current);
+      }
       if (change.type === 'remove') {
         deleteEdge(change.id);
       }
     });
-  }, [deleteEdge]);
+  }, [deleteEdge, navigationOwner]);
 
   const onConnect = useCallback((params) => {
     // Mark that a valid connection was completed (so onConnectEnd knows not to act)
@@ -895,8 +908,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // AC-4 (story 009): Duplicate edge prevented — check both directions
     if (edgesMap) {
       for (const [, edge] of edgesMap.entries()) {
-        const eSrc = String(edge?.source_concept_uuid ?? '');
-        const eTgt = String(edge?.target_concept_uuid ?? '');
+        const eSrc = String(edge.get('source_concept_uuid') ?? '');
+        const eTgt = String(edge.get('target_concept_uuid') ?? '');
         if ((eSrc === sourceId && eTgt === targetId) || (eSrc === targetId && eTgt === sourceId)) {
           return; // silently reject duplicate
         }
@@ -1060,13 +1073,16 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     return conceptUuid;
   }, [createEntity]);
 
-  const initializeSubsetField = useCallback((entityId, typeName) => {
-    if (!graphSubset.fieldName || typeName === 'unidentified_flying_concept') return;
-    const initialValues = graphSubset.assignedValues.length === 1
-      ? [graphSubset.assignedValues[0]]
-      : [];
-    updateEntityField(String(entityId), graphSubset.fieldName, initialValues);
-  }, [graphSubset.assignedValues, graphSubset.fieldName, updateEntityField]);
+  const selectEntityType = useCallback((entityId, typeName) => {
+    const current = graphRecords.readGraphRecord(entitiesMap?.get(String(entityId)));
+    const subsetField = graphSubset.fieldName;
+    const ownsSubset = schema?.concept_types?.find((type) => type.type_name === typeName)
+      ?.attributes.some((attribute) => attribute.name === subsetField);
+    const initialValues = ownsSubset && current?.[subsetField] === undefined
+      ? { [subsetField]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
+      : {};
+    return updateEntityType(String(entityId), typeName, initialValues);
+  }, [entitiesMap, graphSubset.assignedValues, graphSubset.fieldName, schema, updateEntityType]);
 
   // Double-click on empty canvas → create UFC node immediately, then open TSM
   const onPaneDoubleClick = useCallback((event) => {
@@ -1125,13 +1141,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         nodeId: changeTypeNodeId,
         typeName,
       });
-      updateEntityField(String(changeTypeNodeId), 'type_name', typeName);
-      const changingEntity = entities.find(
-        (entity) => String(entity.concept_uuid) === String(changeTypeNodeId),
-      );
-      if (graphSubset.fieldName && changingEntity?.[graphSubset.fieldName] === undefined) {
-        initializeSubsetField(changeTypeNodeId, typeName);
-      }
+      selectEntityType(changeTypeNodeId, typeName);
       return;
     }
 
@@ -1146,8 +1156,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
       // Update the pre-created UFC node's type if a concrete type was selected
       if (typeName !== 'unidentified_flying_concept') {
-        updateEntityField(pendingNodeId, 'type_name', typeName);
-        initializeSubsetField(pendingNodeId, typeName);
+        if (selectEntityType(pendingNodeId, typeName) === false) return;
       }
 
       // Expose for E2E / debugging
@@ -1180,8 +1189,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     if (pendingNodeId) {
       // A UFC node was already created — update its type
       if (typeName !== 'unidentified_flying_concept') {
-        updateEntityField(pendingNodeId, 'type_name', typeName);
-        initializeSubsetField(pendingNodeId, typeName);
+        if (selectEntityType(pendingNodeId, typeName) === false) return;
       }
 
       // Expose for E2E / debugging
@@ -1215,7 +1223,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         position_y: flowPos.y,
         has_wiki: false,
         is_unplaced: false,
-        ...(graphSubset.fieldName && typeName !== 'unidentified_flying_concept'
+        ...(graphSubset.fieldName && schema?.concept_types?.find((type) => type.type_name === typeName)
+          ?.attributes.some((attribute) => attribute.name === graphSubset.fieldName)
           ? { [graphSubset.fieldName]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] }
           : {}),
       });
@@ -1233,7 +1242,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
       tsmFlowPositionRef.current = null;
     }
-  }, [createEntity, entities, graphSubset.assignedValues, graphSubset.fieldName, initializeSubsetField, tsmMode, updateEntityField]);
+  }, [createEntity, graphSubset.assignedValues, graphSubset.fieldName, schema, selectEntityType, tsmMode]);
 
   // TSM: cancelled (change-type mode only)
   const handleTsmCancel = useCallback(() => {
@@ -1319,8 +1328,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       // AC-4 (story 009): Duplicate edge prevented — check both directions
       if (edgesMap) {
         for (const [, edge] of edgesMap.entries()) {
-          const eSrc = String(edge?.source_concept_uuid ?? '');
-          const eTgt = String(edge?.target_concept_uuid ?? '');
+          const eSrc = String(edge.get('source_concept_uuid') ?? '');
+          const eTgt = String(edge.get('target_concept_uuid') ?? '');
           if (
             (eSrc === sourceId && eTgt === targetId) ||
             (eSrc === targetId && eTgt === sourceId)
@@ -1427,32 +1436,33 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     stopAnimation('drag-start');
     contextMenuOpenRef.current = false;
     setContextMenu(null);
+    const liveNodes = getNodes();
+    const dragged = liveNodes.find((current) => current.id === node.id) ?? node;
+    const targets = dragged.selected ? liveNodes.filter((current) => current.selected) : [dragged];
+    dragTargetsRef.current = { document: ydoc, ids: targets.map((current) => String(current.id)) };
+    cancelPendingSelection();
+    layoutTools.beginDrag(node.id);
     setDraggingNodeId(node.id);
-  }, [stopAnimation]);
+  }, [cancelPendingSelection, getNodes, layoutTools.beginDrag, stopAnimation, ydoc]);
 
 
   // Track when dragging stops - sync position to Y.js
   const onNodeDragStop = useCallback((_event, node) => {
     setDraggingNodeId(null);
+    const snappedPositions = layoutTools.endDrag();
 
-    // Batch move (#17 AC-9/15): when the dragged node is part of a multi-
-    // selection, React Flow moves every selected node together. Persist the
-    // final position of ALL moved nodes to Y.js, not just the one under the
-    // cursor. Read fresh positions from the store so we never write stale
-    // closure state. A solo drag (no selection) falls back to the dragged node.
+    const drag = dragTargetsRef.current;
+    dragTargetsRef.current = null;
+    if (drag && drag.document !== ydoc) return;
+    // Persist the original dragged selection as one validated atomic batch,
+    // even if selection/presentation changed while the pointer was down.
     const liveNodes = getNodes();
-    const draggedLive = liveNodes.find((n) => n.id === node.id);
-    // React Flow only moves the whole selection when the dragged node is itself
-    // part of it; dragging an unselected node moves only that node. Persist
-    // accordingly so we never write stationary (selected-but-not-moved) nodes.
-    const draggedIsSelected = !!draggedLive?.selected;
-    const movedNodes = draggedIsSelected
-      ? liveNodes.filter((n) => n.selected)
-      : [draggedLive ?? node];
-    const nodesToPersist = movedNodes.length > 0 ? movedNodes : [draggedLive ?? node];
-
-    const positions = nodesToPersist.filter((n) => n?.position)
-      .map(({ id, position }) => ({ id, position }));
+    const byId = new Map(liveNodes.map((current) => [String(current.id), current]));
+    const draggedLive = byId.get(String(node.id));
+    const ids = drag?.ids ?? (draggedLive?.selected
+      ? liveNodes.filter((current) => current.selected).map((current) => String(current.id))
+      : [String(node.id)]);
+    const positions = snappedPositions ?? ids.map((id) => ({ id, position: (byId.get(id) ?? (id === String(node.id) ? node : null))?.position }));
     if (syncAllPositions(positions) === false) {
       const rejectedIds = new Set(positions.map(({ id }) => String(id)));
       setNodes((current) => layoutContextRef.current.ydoc === ydoc
@@ -1468,11 +1478,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         at: Date.now(),
       };
     }
-  }, [entitiesMap, getNodes, setNodes, syncAllPositions, ydoc]);
+  }, [entitiesMap, getNodes, layoutTools.endDrag, setNodes, syncAllPositions, ydoc]);
 
-  // Track measured extrema incrementally. Pointer movement does not rescan
-  // every footprint, and selection count is independent of geometry changes.
-  const { bounds: graphBounds, selectedCount } = useGraphBounds(nodes);
   const dynamicMinZoom = useMemo(() => {
     const bounds = graphBounds;
     return getDynamicMinZoom({
@@ -1530,62 +1537,19 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, [ydoc]);
 
-  const handleFcoseLayout = useCallback((options = {}) => {
-    const source = options.source ?? 'manual';
-    const context = layoutContextRef.current;
-    if (!context?.schemaReady || nodes.length === 0 || draggingNodeId != null) return false;
-    const claim = claimLayout(ydoc);
-    if (!claim) return false;
-    if (source === 'auto-seeded') hasAutoSeededLayoutRunRef.current = true;
-    const isCurrent = () => {
-      const current = layoutContextRef.current;
-      return current.ydoc === context.ydoc && current.teamSlug === context.teamSlug
-        && current.roomGeneration === context.roomGeneration && current.teamId === context.teamId
-        && current.schemaReady && ownsLayoutClaim(ydoc, claim);
-    };
-    const startUpdates = {
-      lastLayoutSource: source,
-    };
-
-    if (source === 'auto-seeded') {
-      startUpdates.autoFcoseStartedAt = Date.now();
-      startUpdates.autoFcoseCompletedAt = null;
-    }
-
-    updateLayoutMetrics(startUpdates);
-
-    applyFcosePositions({
-      source,
-      randomize: options.randomize,
-      isCurrent,
-      expectedNodeIds: getVisibleGraphEntities([...ydoc.getMap('entities').values()], true, graphSubset)
-        .map((entity) => String(entity.concept_uuid)),
-      onCancel: ({ reason }) => {
-        releaseLayoutClaim(ydoc, claim);
-        if (source === 'auto-seeded' && layoutContextRef.current.ydoc === ydoc) hasAutoSeededLayoutRunRef.current = false;
-        updateLayoutMetrics({ lastLayoutCancelledSource: source, lastLayoutCancellationReason: reason });
-      },
-      onComplete: ({ finalPositions }) => {
-        if (!completeLayoutClaim(ydoc, claim)) return;
-        const completionUpdates = {
-          lastLayoutCompletedSource: source,
-          nodeCount: finalPositions.length,
-        };
-
-        if (source === 'auto-seeded') {
-          completionUpdates.autoFcoseCompletedAt = Date.now();
-        }
-
-        updateLayoutMetrics(completionUpdates);
-        options.onComplete?.({ finalPositions, source });
-      },
-    });
-    return true;
-  }, [applyFcosePositions, draggingNodeId, graphSubset, nodes.length, updateLayoutMetrics, ydoc]);
-
-  const handleCleanupLayout = useCallback(() => {
-    handleFcoseLayout({ source: 'cleanup-button' });
-  }, [handleFcoseLayout]);
+  const { handleFcoseLayout, layoutRun } = useFcoseLayout({
+    ydoc,
+    nodeCount: nodes.length,
+    draggingNodeId,
+    graphSubset,
+    canUserMutate,
+    applyFcosePositions: applyFcoseWithGrid,
+    isAnimating,
+    stopAnimation,
+    layoutContextRef,
+    autoSeededRunRef: hasAutoSeededLayoutRunRef,
+    updateLayoutMetrics,
+  });
 
   useEffect(() => {
     const existingClaim = ydoc?.getMap('layoutMeta').get(LAYOUT_CLAIM_KEY);
@@ -1631,14 +1595,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   ]);
 
   const clearCcn = useCallback(({ clearNodeSelection = true } = {}) => {
-    // Keep the reconciliation baselines in lockstep with imperative clears.
-    // Otherwise Back to the just-cleared node route can look like "no route
-    // transition" to URL→CCN and leave the panel closed.
+    // Clear the local CCN baseline, but retain the last observed route until
+    // navigation commits. Otherwise an intermediate render with the old node
+    // route mistakes it for Back, re-focuses that node and clears arrow selection.
     prevCcnIdRef.current = null;
-    prevRouteIdRef.current = null;
     hasAppliedInitialRouteRef.current = true;
     if (routeTeamSlug) navigate(`/kb/${encodeURIComponent(routeTeamSlug)}`);
     setSelectedNode(null);
+    setSelectedArrow(null);
     if (clearNodeSelection) {
       setNodes((curr) => applyNodeSelection(curr));
     }
@@ -1650,92 +1614,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     clearCcnRef.current = clearCcn;
   }, [clearCcn]);
 
-  // #32: open the "delete concept?" dialog and wait for the user's choice.
-  // Resolves true (confirmed) or false (cancelled). Shared by the Backspace/
-  // Delete path (onBeforeDelete) and the context-menu delete handler so both
-  // ask for the same confirmation.
-  const confirmNodeDeletion = useCallback((count) => {
-    // #32 follow-up: the user opted out — delete straight away, no dialog.
-    if (skipDeleteConfirmRef.current) return Promise.resolve(true);
-    // Non-re-entrant: React Flow processes Backspace even while a Radix dialog
-    // button is focused (a <button> is not an input/contenteditable), so a
-    // second delete can fire mid-confirmation. Ignoring it keeps the first
-    // request's target intact and avoids leaking the pending resolver — without
-    // this, a context-menu delete of X followed by Backspace (CCN Y selected)
-    // could resolve against Y and delete the wrong node.
-    if (deleteConfirmResolveRef.current) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      deleteConfirmResolveRef.current = resolve;
-      setDontAskAgain(false); // start each confirmation with the box unchecked
-      setDeleteConfirm({ open: true, count });
-    });
-  }, []);
-
-  // Settle the pending confirmation promise and close the dialog. Safe to call
-  // multiple times (e.g. button click followed by onOpenChange) — the resolver
-  // is consumed once.
-  const resolveDeleteConfirm = useCallback((confirmed) => {
-    const resolve = deleteConfirmResolveRef.current;
-    deleteConfirmResolveRef.current = null;
-    setDeleteConfirm({ open: false, count: 0 });
-    if (resolve) resolve(confirmed);
-  }, []);
-
-  // Confirm handler for the dialog's "Delete" button: persist the opt-out
-  // first (if checked) so future deletions skip the dialog, then proceed.
-  const handleConfirmDelete = useCallback(() => {
-    if (dontAskAgain) {
-      setSkipDeleteConfirm(true);
-    }
-    resolveDeleteConfirm(true);
-  }, [dontAskAgain, setSkipDeleteConfirm, resolveDeleteConfirm]);
-
-  // Re-enable the delete confirmation (undo "don't ask again"). Surfaced in the
-  // user menu only while the opt-out is active.
-  const handleReenableDeleteConfirm = useCallback(() => {
-    setSkipDeleteConfirm(false);
-  }, [setSkipDeleteConfirm]);
-
-  // Persist selected concepts before React Flow mutates its local node state.
-  // Waiting until onNodesDelete can race the controlled-node reconstruction,
-  // which may reintroduce the entity before the Y.js observer clears Jotai.
-  const onBeforeDelete = useCallback(
-    async ({ nodes: nodesToDelete }) => {
-      if (!nodesToDelete || nodesToDelete.length === 0) return true;
-      const confirmed = await confirmNodeDeletion(nodesToDelete.length);
-      if (!confirmed) return false;
-      deleteEntities(nodesToDelete.map((node) => String(node.id)));
-      return true;
-    },
-    [confirmNodeDeletion, deleteEntities],
-  );
-
-  // #35: persist Backspace/Delete node removals to Y.js. React Flow only mutates
-  // local React state for node removals (onNodesChange), so without this the
-  // entity stays in the Y.js maps and the node reappears after a refresh.
-  // #32: also close the wiki/DetailPanel and clear the route when the deleted
-  // set contains the currently central node.
-  const onNodesDelete = useCallback(
-    (deleted) => {
-      if (!deleted || deleted.length === 0) return;
-      const deletedIds = deleted.map((n) => String(n.id));
-      // A node may be deleted while its CCN-activation timer is still pending;
-      // cancel it so the timer cannot select a node that no longer exists.
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      if (selectedNode && deletedIds.includes(String(selectedNode.id))) {
-        clearCcn();
-      }
-      // Persist entity removal (cascade-deletes connected edges in one Y.js
-      // transaction). Idempotent w.r.t. the edge 'remove' changes React Flow
-      // also emits for the same cascade.
-      deleteEntities(deletedIds);
-    },
-    [selectedNode, clearCcn, deleteEntities],
-  );
 
   const handleClosePanel = useCallback(() => {
     // Closing the panel clears the CCN; navigate imperatively so it is its own
@@ -1779,8 +1657,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       type: 'node',
       position: { x: event.clientX, y: event.clientY },
       nodeId: node.id,
+      // The whole selection when the clicked concept is part of it.
+      targetIds: contextMenuTargetIds(node.id, getNodes().filter((n) => n.selected).map((n) => n.id)),
     });
-  }, []);
+  }, [getNodes]);
 
   const onEdgeContextMenu = useCallback((event, edge) => {
     if (event.ctrlKey) {
@@ -1809,6 +1689,59 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     closeContextMenu();
   }, [deselectAllNodes, closeContextMenu]);
 
+  // --- Graph undo/redo: the history for the command layer and the toolbar, and select-and-reveal after a step ---
+  const clearArrowSelection = useCallback(() => setSelectedArrow(null), []);
+  const selectArrow = useCallback((arrowId) => setSelectedArrow({ owner: navigationOwner, id: arrowId }), [navigationOwner]);
+  const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false);
+  const { history, feedback: historyFeedback, notify: notifyHistory } = useGraphUndoControls({
+    nodes,
+    visibleConceptIds: visibleEntityIds,
+    visibleArrowIds: arrowIds,
+    setNodes,
+    clearArrowSelection,
+    selectArrow,
+    detailPanelOpen: Boolean(selectedNode),
+    detailPanelWidth,
+    sharedDrawerOpen,
+    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
+  });
+  layoutNotifyRef.current = notifyHistory;
+
+  // --- Graph clipboard (copy, cut, paste, duplicate, select all) ---
+  // The wiring lives in useCanvasClipboard, shared with the component-test
+  // workspace; App only says how it stores selection and focus.
+  const canMutateGraph = canUserMutate && !isAnimating && !layoutTools.layoutRun.isAnimating && draggingNodeId == null;
+  const detailPanelWidthRef = useRef(detailPanelWidth);
+  detailPanelWidthRef.current = detailPanelWidth;
+  const deleteFromContextMenuRef = useRef(null);
+  const canvasClipboard = useCanvasClipboard({
+    ydoc,
+    schema,
+    graphSubset,
+    kbSlug: routeTeamSlug,
+    canMutate: canMutateGraph,
+    minZoom: dynamicMinZoom,
+    nodes,
+    getSelectedIds: () => getNodes().filter((n) => n.selected).map((n) => String(n.id)),
+    // A selection set directly on the nodes never activates the CCN.
+    selectExactly: (ids) => setNodes((current) => applyNodesSelection(current, ids)),
+    getFocusedConceptId: () => selectedNodeRef.current?.id ?? null,
+    cancelPendingFocus: cancelPendingSelection,
+    onFocusedConceptRemoved: () => clearCcn(),
+    containerRef: reactFlowContainerRef,
+    getPanelRight: () => (selectedNodeRef.current
+      ? getDetailPanelFrame({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        panelWidth: detailPanelWidthRef.current,
+      }).right
+      : null),
+    insertGraphFragment,
+    deleteEntities,
+    // The menu's targets: the selection, or the clicked concept.
+    requestDelete: (nodeIds) => deleteFromContextMenuRef.current?.(nodeIds),
+  });
+
   // --- Command layer: dispatch function for executing commands ---
   const { dispatch } = useCommandDispatch({
     selectedNode,
@@ -1819,6 +1752,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     tsmOpen,
     detailPanelWidth,
     schema,
+    canMutate: canMutateGraph,
+    clipboard: canvasClipboard.clipboard,
     deleteEntity,
     deleteEntities,
     deleteEdge,
@@ -1843,7 +1778,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setTsmOpen,
     clearCcn,
     handleFcoseLayout,
+    history,
   });
+  useHistoryShortcuts(dispatch);
 
   // --- Context menu action handlers (delegating to command layer) ---
 
@@ -1910,51 +1847,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     });
   }, [contextMenu, nodes]);
 
-  const handleContextDeleteNode = useCallback(async (nodeId) => {
-    contextMenuOpenRef.current = false;
-    setContextMenu(null);
-    // Cancel any pending CCN selection timer
-    if (pendingSelectionTimerRef.current) {
-      clearTimeout(pendingSelectionTimerRef.current);
-      pendingSelectionTimerRef.current = null;
-      pendingSelectionRef.current = null;
-    }
-    // #32: confirm before deleting (same dialog as the Backspace/Delete path).
-    const confirmed = await confirmNodeDeletion(1);
-    if (!confirmed) return;
-    // Delegate to command layer (handles CCN clearing + cascade deletion)
-    dispatch(CMD_NODE_DELETE, { nodeId });
-  }, [dispatch, confirmNodeDeletion]);
-
-  // Delete/Backspace with nothing selected removes the focused concept (#18
-  // AC-2). React Flow's built-in delete only takes nodes carrying `selected`,
-  // so after an Escape-deselect the still-open wiki's concept had no keyboard
-  // route to deletion. Same confirmation and command as the context menu.
-  useEffect(() => {
-    const onDeleteKey = async (e) => {
-      if (e.key !== 'Backspace' && e.key !== 'Delete') return;
-      // No `defaultPrevented` guard here: React Flow's own key watcher already
-      // calls preventDefault on every canvas Backspace (to stop the browser
-      // navigating back), so it says nothing about whether anything was deleted.
-      // AC-3: inside a text field the key edits text, never a concept.
-      if (keyTargetKind(e) !== 'canvas') return;
-      // A multi-selection is React Flow's own path; don't delete twice.
-      if (getNodes().some((n) => n.selected)) return;
-      const ccn = selectedNodeRef.current;
-      if (!ccn) return;
-      // The deferred CCN timer must not resurrect a node we are deleting.
-      if (pendingSelectionTimerRef.current) {
-        clearTimeout(pendingSelectionTimerRef.current);
-        pendingSelectionTimerRef.current = null;
-        pendingSelectionRef.current = null;
-      }
-      const confirmed = await confirmNodeDeletion(1);
-      if (!confirmed) return;
-      dispatch(CMD_NODE_DELETE, { nodeId: ccn.id });
-    };
-    window.addEventListener('keydown', onDeleteKey);
-    return () => window.removeEventListener('keydown', onDeleteKey);
-  }, [getNodes, confirmNodeDeletion, dispatch]);
+  // Deleting concepts (Backspace on the selection, the context menu, Delete or
+  // Backspace on the focused concept) asks no confirmation: it is one undo step.
+  const { onBeforeDelete, onNodesDelete, onContextDeleteNodes } = useConceptDeletion({
+    deleteEntities, dispatch, getNodes, getEdges, selectedNode, selectedNodeRef, clearCcn, cancelPendingSelection, closeContextMenu, canUserMutate,
+  });
+  deleteFromContextMenuRef.current = onContextDeleteNodes;
 
   const handleContextEditLabel = useCallback((edgeId) => {
     contextMenuOpenRef.current = false;
@@ -2027,6 +1925,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // looks identical to a click-driven one.
   const focusNodeId = useCallback((targetNode) => {
     if (!targetNode) return;
+    setSelectedArrow(null);
     setNodes((curr) => applyNodeSelection(curr, targetNode.id));
     setSelectedNode(targetNode);
     const newViewport = calculateViewportForSelection(
@@ -2039,6 +1938,32 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     );
     setViewport(newViewport, { duration: 500, easing: (t) => t * (2 - t) });
   }, [getNodes, normalizedGraphEdges, getViewport, setViewport]);
+
+  // History provides identities only. Resolve again against today's visible
+  // projection and React Flow's current indexed records, never historical labels.
+  const handleChangeSelect = useCallback(({ kbId, accountId, objectKind, objectId }) => {
+    const entry = getCurrentEntry(routeTeamSlug);
+    if (entry?.kbId !== kbId || entry.accountId !== accountId || getStoredUserSession()?.userId !== accountId
+      || entryContext?.kbId !== kbId || entryContext.accountId !== accountId) return false;
+    if (pendingSelectionTimerRef.current) {
+      clearTimeout(pendingSelectionTimerRef.current);
+      pendingSelectionTimerRef.current = null;
+      pendingSelectionRef.current = null;
+    }
+    if (objectKind === 'arrow') {
+      const edge = navigationTargets.arrowIds.has(objectId) ? getEdge(objectId) : null;
+      if (!edge || !getNode(edge.source) || !getNode(edge.target)) return false;
+      clearCcn();
+      setSelectedArrow({ owner: navigationOwner, id: objectId });
+      fitView({ nodes: [{ id: edge.source }, { id: edge.target }], padding: 0.3, duration: 500, minZoom: 0 });
+    } else if (objectKind === 'concept' || objectKind === 'wiki') {
+      const node = navigationTargets.conceptIds.has(objectId) ? getNode(objectId) : null;
+      if (!node) return false;
+      setFieldToHighlight(null);
+      focusNodeId(node);
+    } else return false;
+    return true;
+  }, [clearCcn, entryContext, fitView, focusNodeId, getEdge, getNode, navigationOwner, navigationTargets, routeTeamSlug]);
 
   // Story 031 (CCN→URL): when the CCN changes locally (node click, wiki-link
   // navigation) reflect it in the URL so each focus is its own browser-history
@@ -2297,6 +2222,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
   // Handle todo item clicks - select node and highlight field
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
+    setSelectedArrow(null);
     const liveNodes = getNodes();
     const targetNode = liveNodes.find(n => n.id === String(nodeId));
     if (targetNode) {
@@ -2398,13 +2324,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       }}
       isAdmin={liveUserSession?.isAdmin === true}
       onLogout={onLogout}
-      deleteConfirmSkipped={deleteConfirmSkipped}
-      onReenableDeleteConfirm={handleReenableDeleteConfirm}
     />
   ), [currentEntry.kbName, currentEntry.teamName, currentEntry.teamId, teamSlug,
     routeTeamSlug, identityUsername, currentUser, otherUsers, onEnterKnowledgebase,
-    searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout,
-    deleteConfirmSkipped, handleReenableDeleteConfirm]);
+    searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout]);
 
   return (
     <div style={{
@@ -2458,8 +2381,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         {nodes.length > 0 && null}
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
-        {/* Todo Drawer - always rendered when there are unfinished nodes */}
-        <MemoTodoDrawer onSelectNode={handleTodoSelect} />
+        {/* One owner for the Todo and retained Changes panels. */}
+        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect} onOpenChange={setSharedDrawerOpen} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (
@@ -2484,10 +2407,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
 
         {/* Floating Button Bar - positioned over the graph area (right half) */}
         <MemoFloatingButtonBar
-          onFcoseLayout={handleCleanupLayout}
           dispatch={dispatch}
+          clipboard={canvasClipboard.toolbar}
+          layoutTools={layoutTools}
           identityPanel={identityPanel}
-          isAnimating={isAnimating}
+          isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
+          history={history}
+          historyFeedback={historyFeedback}
+          onNotify={notifyHistory}
         />
         
         <ReactFlow
@@ -2498,6 +2425,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onEdgesChange={onEdgesChange}
           onBeforeDelete={onBeforeDelete}
           onNodesDelete={onNodesDelete}
+          deleteKeyCode={DELETE_KEY_CODE}
           onConnect={onConnect}
           onConnectStart={onConnectStart}
           onConnectEnd={onConnectEnd}
@@ -2505,6 +2433,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onNodeDragStart={onNodeDragStart}
           onNodeDragStop={onNodeDragStop}
           onDoubleClick={onPaneDoubleClick}
+          onNodeClick={onNodeClick}
           onNodeDoubleClick={onNodeDoubleClick}
           onEdgeDoubleClick={onEdgeDoubleClick}
           onPaneClick={onPaneClick}
@@ -2538,7 +2467,9 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onMove={handleViewportMove}
           attributionPosition="bottom-left"
           proOptions={FLOW_PRO_OPTIONS}
-        />
+        >
+          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} />
+        </ReactFlow>
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}
         <InlineEdgeLabelInput
@@ -2550,10 +2481,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onTabComplete={handleEdgeLabelTabComplete}
         />
 
+        {/* Clipboard results for screen readers; the selection is the visual feedback. */}
+        <p className="sr-only" aria-live="polite" data-testid="graph-announcer">{canvasClipboard.announcement}</p>
+
         {/* Graph Context Menu — absolutely positioned at the right-click location */}
         <GraphContextMenu
           menuState={contextMenu}
           selectedCount={selectedCount}
+          {...canvasClipboard.contextMenu.props(contextMenu, closeContextMenu)}
           onDeselectAll={handleContextDeselectAll}
           onClose={closeContextMenu}
           onFitMap={handleContextFitMap}
@@ -2561,7 +2496,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onAddNode={handleContextAddNode}
           onEditTitle={handleContextEditTitle}
           onChangeType={handleContextChangeType}
-          onDeleteNode={handleContextDeleteNode}
           onEditLabel={handleContextEditLabel}
           onFlipDirection={handleContextFlipDirection}
           onDeleteEdge={handleContextDeleteEdge}
@@ -2576,15 +2510,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onSelect={handleTsmSelect}
           onCancel={handleTsmCancel}
         />
-
-        <DeleteConfirmationDialog
-          open={deleteConfirm.open}
-          count={deleteConfirm.count}
-          dontAskAgain={dontAskAgain}
-          onDontAskAgainChange={setDontAskAgain}
-          onCancel={() => resolveDeleteConfirm(false)}
-          onConfirm={handleConfirmDelete}
-        />
       </div>
     </div>
   );
@@ -2595,24 +2520,23 @@ function KnowledgebaseRoom() {
   const navigate = useNavigate();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const store = useStore();
+  const userSession = useUserSession();
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
-  const currentRenewedToken = renewedToken?.kbSlug === slug ? renewedToken.token : null;
+  const currentRenewedToken = renewedToken?.kbSlug === slug
+    && renewedToken.accountId === userSession?.userId ? renewedToken.token : null;
   const authSession = currentRenewedToken
     ? { ...initialAuthSession, token: currentRenewedToken }
     : initialAuthSession;
 
   useEffect(() => {
-    if (!activeEntry?.kbName) return undefined;
-
-    const previousTitle = document.title;
-    document.title = buildKnowledgebasePageTitle(activeEntry.kbName);
+    document.title = buildKnowledgebasePageTitle(activeEntry?.kbSlug === slug ? activeEntry.kbName : null);
     return () => {
-      document.title = previousTitle;
+      document.title = buildKnowledgebasePageTitle();
     };
-  }, [activeEntry?.kbName]);
+  }, [activeEntry?.kbName, activeEntry?.kbSlug, slug]);
 
   useEffect(() => {
     if (!slug) {
@@ -2621,6 +2545,7 @@ function KnowledgebaseRoom() {
     let cancelled = false;
     const controller = new AbortController();
     const currentEntry = getCurrentEntry(slug);
+    setRenewalFailed(false);
 
     const renewEntry = async () => {
       if (!currentEntry) {
@@ -2638,13 +2563,14 @@ function KnowledgebaseRoom() {
           teamName: currentEntry.teamName || '',
           adminContext: !currentEntry.teamId,
         });
-        if (!cancelled) {
-          setRenewedToken({ kbSlug: slug, token: getStoredAuthSession()?.token || null });
-          setActiveEntry(getCurrentEntry(slug));
+        if (!cancelled && getStoredUserSession()?.userId === userSession?.userId) {
+          const nextEntry = getCurrentEntry(slug);
+          setRenewedToken({ kbSlug: slug, accountId: nextEntry.accountId, token: getStoredAuthSession()?.token || null });
+          setActiveEntry(nextEntry);
         }
       } catch (error) {
         if (error.name === 'AbortError') return;
-        if (!cancelled) {
+        if (!cancelled && getStoredUserSession()?.userId === userSession?.userId) {
           clearStoredAuthToken();
           setRenewalFailed(true);
         }
@@ -2656,15 +2582,16 @@ function KnowledgebaseRoom() {
       cancelled = true;
       controller.abort();
     };
-  }, [slug, store]);
+  }, [slug, store, userSession?.userId]);
 
   useEffect(() => {
-    const context = slug && activeEntry?.kbSlug === slug
-      ? { kbSlug: slug, teamId: activeEntry.teamId || '' }
+    const context = slug && activeEntry?.kbSlug === slug && activeEntry.kbId
+      && activeEntry.accountId && activeEntry.accountId === userSession?.userId
+      ? { kbId: activeEntry.kbId, accountId: activeEntry.accountId, kbSlug: slug, teamId: activeEntry.teamId || '' }
       : null;
     setActiveKnowledgebaseContext(context);
 
-  }, [activeEntry, setActiveKnowledgebaseContext, slug]);
+  }, [activeEntry, setActiveKnowledgebaseContext, slug, userSession?.userId]);
   useEffect(() => () => {
     setActiveKnowledgebaseContext(null);
   }, [setActiveKnowledgebaseContext]);
@@ -2676,17 +2603,18 @@ function KnowledgebaseRoom() {
 
     const nextAuthSession = getStoredAuthSession();
     const nextEntry = getCurrentEntry(slug);
-    if (!nextAuthSession?.token || !nextEntry) {
+    if (!nextAuthSession?.token || !nextEntry?.kbId || nextEntry.accountId !== getStoredUserSession()?.userId) {
       setRenewalFailed(true);
       return;
     }
 
     setRenewalFailed(false);
-    setRenewedToken({ kbSlug: slug, token: nextAuthSession.token });
+    setRenewedToken({ kbSlug: slug, accountId: nextEntry.accountId, token: nextAuthSession.token });
     setActiveEntry(nextEntry);
   }, [navigate, slug]);
 
   const handleLogout = useCallback(() => {
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     navigate('/login', { replace: true });
@@ -2755,6 +2683,7 @@ function RootAuthPage() {
   const userSession = useUserSession();
 
   const handleAccountLogout = useCallback(() => {
+    graphClipboardStore.forget();
     clearStoredUserToken();
     clearStoredAuthToken();
     notifyUserSessionChanged();
@@ -3069,10 +2998,9 @@ function PublicKnowledgebaseRoute() {
   }, [slug]);
 
   useEffect(() => {
-    const previousTitle = document.title;
-    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName || slug || 'Public graph');
-    return () => { document.title = previousTitle; };
-  }, [publicKnowledgebaseName, slug]);
+    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName);
+    return () => { document.title = buildKnowledgebasePageTitle(); };
+  }, [publicKnowledgebaseName]);
 
   return (
     <PublicGraphView
@@ -3102,6 +3030,14 @@ function RequireUserSession({ children }) {
 }
 
 const STARTUP_ERROR_COPY = {
+  [StartupErrorKind.GRAPH_FORMAT_MISMATCH]: {
+    title: 'This graph needs a newer app version.',
+    message: 'Refresh or update the app before opening this graph. Editing is paused to protect your data.',
+  },
+  [StartupErrorKind.ACTIVITY_FORMAT_MISMATCH]: {
+    title: 'This graph needs matching Changes support.',
+    message: 'Refresh or update the app and collaboration service before opening this graph. Editing is paused to protect your data.',
+  },
   [StartupErrorKind.SAVED_GRAPH_UNAVAILABLE]: {
     title: 'We couldn’t load the saved graph right now.',
     message: 'Your graph has not been lost. Please wait a moment and try again or refresh the page.',
@@ -3114,8 +3050,9 @@ const DEFAULT_STARTUP_ERROR_COPY = {
 };
 
 
-function CollaborationStartupScreen({ startupState, error, onRetry }) {
+export function CollaborationStartupScreen({ startupState, error, onRetry }) {
   const isLoading = startupState === StartupState.CHECKING || startupState === StartupState.CONNECTING;
+  const isFormatMismatch = isFormatMismatchKind(error?.kind);
   const errorCopy = STARTUP_ERROR_COPY[error?.kind] ?? DEFAULT_STARTUP_ERROR_COPY;
 
   const title = isLoading ? 'Opening your graph…' : errorCopy.title;
@@ -3168,7 +3105,12 @@ function CollaborationStartupScreen({ startupState, error, onRetry }) {
         >
           {message}
         </p>
-        {!isLoading && (
+        {!isLoading && isFormatMismatch && error.hasUnconfirmedChanges && (
+          <p role="alert" style={{ color: '#92400e', marginTop: '16px' }}>
+            Your local edits are still unconfirmed. Do not assume they were saved.
+          </p>
+        )}
+        {!isLoading && !isFormatMismatch && (
           <div style={{ marginTop: '24px' }}>
             <Button type="button" onClick={onRetry}>
               Try again
@@ -3197,12 +3139,12 @@ function YjsInitializer({
   onAuthFailure,
   children,
 }) {
-  const assignedColorRef = useRef(null);
+  const account = useUserSession();
   const hasSeededInitialWikisRef = useRef(false);
   const store = useStore();
   const transition = useAtomValue(knowledgebaseTransitionAtom);
   const activeContext = useAtomValue(activeKnowledgebaseContextAtom);
-  const { ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
+  const { schema, ready: schemaReady, contextIdentity, error: schemaError } = useSchemaDiscovery();
   const contextMatches = activeContext?.kbSlug === teamSlug
     && contextIdentity === getSchemaContextIdentity(activeContext);
 
@@ -3234,9 +3176,9 @@ function YjsInitializer({
   } = useYjsProvider({ teamSlug, token });
   // Mutation permission depends on editing/grace, not durable-save progress.
   const mutationEditingSession = useMemo(() => ({
-    editing: collaborationSession.editing,
+    editing: editingState,
     editBlockAt: collaborationSession.editBlockAt,
-  }), [collaborationSession.editing, collaborationSession.editBlockAt]);
+  }), [editingState, collaborationSession.editBlockAt]);
   const userMutationGuard = useCallback(
     (mutation, options) => {
       const readiness = store.get(schemaReadinessAtom);
@@ -3260,9 +3202,18 @@ function YjsInitializer({
     }
   }, [activeContext?.teamId, contextMatches, readyForIdentity, schemaError, schemaReady, startupState, store, teamSlug, transition]);
 
-  const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard);
+  const canUserMutate = !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked';
+  const yjsBinding = useGraphYjsBinding(ydoc, userMutationGuard, contextMatches ? schema : null);
+  // One graph history per Y.Doc: a replaced document (knowledgebase switch, STALE_DOCUMENT recovery) starts empty.
+  const graphUndo = useGraphUndo(ydoc, canUserMutate);
+  useEffect(() => {
+    window.graphRecords = graphRecords;
+    window.graphSchema = contextMatches ? schema : null;
+    return () => { window.graphSchema = null; };
+  }, [contextMatches, schema]);
+  const graphNotice = useAtomValue(graphNoticeAtom);
   const wikiYjsBinding = useWikiYjsBinding(ydoc, teamSlug);
-  const { entityIdsArray, entitiesMap } = yjsBinding;
+  const { entitiesMap } = yjsBinding;
   const { seedWikisIfEmpty } = wikiYjsBinding;
 
   // Log connection state changes
@@ -3273,65 +3224,26 @@ function YjsInitializer({
   }, [connectionState, users]);
 
   useEffect(() => {
-    assignedColorRef.current = null;
     hasSeededInitialWikisRef.current = false;
   }, [teamSlug, userName]);
 
   useEffect(() => {
-    if (!isSynced || loadState === null || !entityIdsArray || !entitiesMap || hasSeededInitialWikisRef.current) {
+    if (!isSynced || loadState === null || !entitiesMap || hasSeededInitialWikisRef.current) {
       return undefined;
     }
 
-    const seedInitialWikis = () => {
-      if (hasSeededInitialWikisRef.current) {
-        return;
-      }
-
-      const entityIds = entityIdsArray.toArray();
-      if (entityIds.length === 0) {
-        return;
-      }
-
-      hasSeededInitialWikisRef.current = true;
-      void seedWikisIfEmpty(entityIds, entitiesMap);
-    };
-
-    seedInitialWikis();
-
-    if (hasSeededInitialWikisRef.current) {
-      return undefined;
-    }
-
-    entityIdsArray.observe(seedInitialWikis);
-
-    return () => {
-      entityIdsArray.unobserve(seedInitialWikis);
-    };
-  }, [entityIdsArray, entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
+    return seedInitialWikisWhenPopulated(entitiesMap, hasSeededInitialWikisRef, seedWikisIfEmpty);
+  }, [entitiesMap, isSynced, loadState, seedWikisIfEmpty]);
 
   useEffect(() => {
-    if (!userName || !(isConnected || isSynced) || !provider?.awareness) {
+    if (!userName || !account?.userId || !(isConnected || isSynced) || !provider?.awareness) {
       return;
     }
-
-    if (!assignedColorRef.current) {
-      const awarenessStates = typeof provider.awareness.getStates === 'function'
-        ? Array.from(provider.awareness.getStates().values())
-        : [];
-      const usedColors = awarenessStates
-        .map((state) => state?.user?.color)
-        .filter((color) => typeof color === 'string' && color.length > 0);
-
-      assignedColorRef.current = pickDistinctColor(usedColors);
-    }
-
+    const color = getCollaboratorColor(account.userId);
     const localUser = provider.awareness.getLocalState()?.user;
-    if (localUser?.name === userName && localUser?.color === assignedColorRef.current) {
-      return;
-    }
-
-    setLocalUser({ name: userName, color: assignedColorRef.current });
-  }, [isConnected, isSynced, provider, setLocalUser, userName]);
+    if (localUser?.name === userName && localUser?.color === color) return;
+    setLocalUser({ name: userName, color });
+  }, [account?.userId, isConnected, isSynced, provider, setLocalUser, userName]);
 
 
   useEffect(() => {
@@ -3374,12 +3286,20 @@ function YjsInitializer({
     confirmPendingChanges,
     requestProjectionStatus,
     userMutationGuard,
-    canUserMutate: !transition && readyForIdentity && schemaReady && contextMatches && editingState !== 'blocked',
+    canUserMutate,
+    graphUndo,
   };
 
   return (
     <YjsProvider value={contextValue}>
-      <CollaborationStatus session={collaborationSession} capacityError={yjsBinding.capacityError ?? serverCapacityError} />
+      <CollaborationStatus
+        session={collaborationSession}
+        capacityError={selectGraphMessage({
+          capacityError: yjsBinding.capacityError,
+          graphNotice,
+          serverCapacityError,
+        })}
+      />
       {transition && transition.phase !== 'error' ? null : schemaError ? (
         <CollaborationStartupScreen
           startupState={StartupState.ERROR}
@@ -3405,6 +3325,7 @@ export default function App({ store }) {
   return (
     <Provider store={store}>
       <Routes>
+        <Route path="/help/:tab?/:section?" element={<HelpPage />} />
         {/* Issue #82: real email/password login gates the whole app. */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

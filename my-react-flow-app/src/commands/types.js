@@ -4,8 +4,10 @@
  * These JSDoc typedefs define the shape of the command system.
  * They are consumed by the registry, dispatch hook, and individual commands.
  *
- * This layer currently models executable commands only. Undo metadata is
- * intentionally omitted until undo/redo has a concrete runtime implementation.
+ * Commands carry no undo metadata of their own. Graph writes are undoable steps
+ * because they run through `runGraphCommand`; undo and redo are the commands
+ * `edit.undo` and `edit.redo`, which act on the per-tab graph history
+ * (`ctx.history`). See ADR-0007 (`docs/adr/0007-collaborative-undo.md`).
  */
 
 /**
@@ -16,15 +18,16 @@
  * @typedef {Object} Command
  * @property {string} id - Unique semantic identifier, e.g. 'node.delete', 'edge.flipDirection'
  * @property {string} label - Human-readable label for UI display (tooltips, palette, menus)
- * @property {CommandCategory} category - Grouping: 'node' | 'edge' | 'navigation' | 'view'
+ * @property {CommandCategory} category - Grouping: 'node' | 'edge' | 'navigation' | 'view' | 'edit'
  * @property {(ctx: CommandContext, args?: object) => boolean} [canExecute]
  *   Guard: returns true if the command can execute in the current state.
  *   If omitted, the command is always executable.
  * @property {(ctx: CommandContext, args?: object) => void} execute
  *   Execute the command.
  * @property {boolean} [skipWhenEditing=false]
- *   When true, a future keyboard shortcut system should not fire this command
- *   when focus is inside a text input, textarea, or contenteditable element.
+ *   A hint only: nothing in the registry reads it. Keyboard handlers decide
+ *   for themselves by where the press landed (`keyTargetKind`); the undo and
+ *   redo shortcuts do so in `useHistoryShortcuts`.
  */
 
 /**
@@ -40,7 +43,7 @@
  */
 
 /**
- * @typedef {'node' | 'edge' | 'navigation' | 'view'} CommandCategory
+ * @typedef {'node' | 'edge' | 'navigation' | 'view' | 'edit'} CommandCategory
  */
 
 /**
@@ -63,21 +66,33 @@
  * @property {YjsOperations} yjs - Y.js write operations
  * @property {FlowOperations} flow - React Flow viewport/node operations
  * @property {UICallbacks} ui - UI state setters
+ * @property {GraphHistory} history - The per-tab graph undo history
  * @property {Object | null} schema - Schema data from useSchemaDiscovery
+ * @property {boolean} [canMutate] - Whether graph mutations are currently allowed (editing not paused, no layout animation or drag)
+ * @property {ClipboardOperations | null} [clipboard] - Graph clipboard operations from useGraphClipboard
+ */
+
+/**
+ * @typedef {Object} ClipboardOperations
+ * @property {(ids: string[], options?: {via?: 'menu'|'keyboard'}) => boolean} copy
+ * @property {(ids: string[], options?: {via?: 'menu'|'keyboard'}) => boolean} cut
+ * @property {(ids: string[]) => boolean} duplicate
+ * @property {(flowPosition: {x: number, y: number} | null) => boolean} pasteFromMemory
+ * @property {() => boolean} canPaste
  */
 
 /**
  * @typedef {Object} YjsOperations
  * @property {(id: string) => void} deleteEntity
- * @property {(ids: string[]) => void} deleteEntities
+ * @property {(ids: string[]) => boolean} deleteEntities
  * @property {(id: string) => void} deleteEdge
  * @property {(data: Object) => void} createEntity
  * @property {(data: Object) => void} createEdge
  * @property {(entityData: Object, edgeData: Object) => void} createEntityAndEdge
- * @property {(id: string, field: string, value: *) => void} updateEntityField
- * @property {(id: string, field: string, value: *) => void} updateEdgeField
- * @property {(id: string, pos: {x: number, y: number}) => void} updateEntityPosition
- * @property {(positions: Array<{id: string, position: {x: number, y: number}}>) => void} syncAllPositions
+ * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEntityField
+ * @property {(id: string, field: string, value: *, options?: {expectedTypedScope?: import('yjs').Map}) => boolean} updateEdgeField
+ * @property {(id: string, pos: {x: number, y: number}) => boolean} updateEntityPosition
+ * @property {(positions: Array<{id: string, position: {x: number, y: number}}>, options?: {kind?: 'move' | 'layout'}) => boolean} syncAllPositions
  * @property {import('yjs').Map | null} edgesMap
  * @property {import('yjs').Map | null} entitiesMap
  */
@@ -89,6 +104,20 @@
  * @property {() => Object} getViewport
  * @property {(opts?: Object) => void} fitView
  * @property {(pos: {x: number, y: number}) => {x: number, y: number}} screenToFlowPosition
+ */
+
+/**
+ * The graph history as commands see it. `undo` and `redo` also report what
+ * happened (message bubble) and select and reveal the affected concepts.
+ *
+ * @typedef {Object} GraphHistory
+ * @property {boolean} canUserMutate - False while editing is blocked: nothing is undone or redone, the history is kept
+ * @property {boolean} canUndo
+ * @property {boolean} canRedo
+ * @property {string | null} undoLabel - Label of the step `undo` would revert, e.g. `rename of “Jazz”`
+ * @property {string | null} redoLabel
+ * @property {() => void} undo
+ * @property {() => void} redo
  */
 
 /**

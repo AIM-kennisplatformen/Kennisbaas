@@ -6,6 +6,8 @@ import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import { mswWorker } from '../msw-worker';
+import { readGraphRecord } from '@/yjs/graphRecords';
+import musicSchema from '../../fixtures/musicSchema.json';
 
 const feature = await loadFeature('./wiki-broken-links.feature');
 let screen;
@@ -42,12 +44,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Background(({ Given }) => {
     Given('an isolated graph wiki with a UUID-bound link to "The Neon Collective"', async () => {
       mswWorker.use(http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
-        schema_name: 'music',
-        graph_subset_field: null,
+        ...musicSchema,
         graph_subset: { field_name: null, values: [], assigned_values: [] },
-        concept_types: [],
-        arrow_types: [{ type_name: 'generic_arrow' }],
-        base_attributes: [],
+        graph_subset_field: null,
       })));
       screen = await render(<GraphWorkspace
         initialWiki="[[The Neon Collective]]"
@@ -95,7 +94,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     Then('the UUID-bound link is healthy and exactly one rendered edge exists', async () => {
       await expect.element(wikiLink()).not.toHaveAttribute('data-link-status');
       expect(document.querySelectorAll('.react-flow__edge')).toHaveLength(1);
-      expect([...ydoc.getMap('edges').values()][0].type_name).toBe('generic_arrow');
+      expect(readGraphRecord([...ydoc.getMap('edges').values()][0]).type_name).toBe('generic_arrow');
     });
   });
 });

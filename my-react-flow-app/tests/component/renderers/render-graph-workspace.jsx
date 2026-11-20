@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Provider as JotaiProvider, createStore } from 'jotai';
-import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider } from '@xyflow/react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Provider as JotaiProvider, createStore, useAtomValue } from 'jotai';
+import { applyEdgeChanges, Background, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import * as Y from 'yjs';
+import { HocuspocusProvider } from '@hocuspocus/provider';
 import '@xyflow/react/dist/style.css';
 
 import { CustomNode } from '@/components/CustomNode';
@@ -9,11 +11,11 @@ import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
-import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog';
-import { TodoDrawer } from '@/components/TodoDrawer';
+import { SharedDrawer } from '@/components/SharedDrawer';
 import { TypeSelectorMenu } from '@/components/TypeSelectorMenu';
-import { readSkipDeleteConfirm, writeSkipDeleteConfirm } from '@/utils/deleteConfirmationPreference';
+import { getCurrentEntry, getStoredUserSession } from '@/utils/authSession';
 import { YjsProvider } from '@/contexts/YjsContext';
+import { useGraphYjsBinding } from '@/hooks/useGraphYjsBinding';
 import {
   edgesDataAtom,
   entityAtomFamily,
@@ -24,6 +26,27 @@ import { activeKnowledgebaseContextAtom } from '@/store/schemaAtom';
 import { getRelatedNodePlacement } from '@/utils/flowLayoutGeometry';
 import { createEntityAndEdgeTransaction } from '@/yjs/graphTransactions';
 import { CollaborationEditing, runUserMutation } from '@/collaboration/collaborationSession';
+import { FloatingButtonBar } from '@/components/FloatingButtonBar';
+import { registerBuiltinCommands, useCommandDispatch } from '@/commands';
+import { useGraphUndoControls } from '@/hooks/useGraphUndoControls';
+import { useGraphUndo } from '@/hooks/useGraphUndo';
+import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
+import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
+import { createGraphProjection } from '@/utils/graphProjection';
+import { isPlainNodeClick } from '@/utils/conceptClick';
+import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
+import { useFlowAnimation } from '@/hooks/useFlowAnimation';
+import { useFcoseLayout } from '@/hooks/useFcoseLayout';
+import { useGraphLayoutTools } from '@/hooks/useGraphLayoutTools';
+import { GraphLayoutOverlay } from '@/components/GraphLayoutOverlay';
+import { applyFlowNodeChanges, restoreNodePositions } from '@/utils/flowNodeChanges';
+import { useYjs } from '@/contexts/YjsContext';
+import schema from '../../fixtures/musicSchema.json';
+import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
+import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
+import { graphNoticeAtom } from '@/store/graphNoticeAtom';
+import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
+import { contextMenuTargetIds } from '@/commands/targeting';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -31,6 +54,7 @@ const DEFAULT_ENTITIES = [
 ];
 const DEFAULT_EDGES = [{
   arrow_uuid: 'edge-a-b',
+  type_name: 'generic_arrow',
   source_concept_uuid: 'entity-a',
   target_concept_uuid: 'entity-b',
   label_forward: 'member of',
@@ -38,35 +62,172 @@ const DEFAULT_EDGES = [{
   flipped_direction: false,
 }];
 
-function createAwareness() {
+function createAwareness(states = new Map()) {
   let localState = {};
   return {
     getLocalState: () => localState,
     setLocalState: (nextState) => { localState = nextState; },
-    getStates: () => new Map(),
+    getStates: () => states,
     on: () => {},
     off: () => {},
   };
 }
 
 const NOOP = () => {};
+// The renderer shows every concept, as a knowledgebase without a subset does.
+const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
 
-export function GraphWorkspace({
+/**
+ * Opt-in production clipboard wiring for clipboard scenarios. Mounted inside
+ * the React Flow and Jotai providers so it runs the same hook as App
+ * (`useCanvasClipboard`) over the renderer's graph binding. Only how this
+ * renderer stores selection and focus is supplied here.
+ */
+function ClipboardBridge({
+  ydoc, kbSlug, canMutate, nodes, insertGraphFragment, deleteEntities, capacityError, getSelectedIds, selectExactly,
+  getFocusedConceptId, cancelPendingFocus, onFocusedConceptRemoved, requestDelete, onReady,
+}) {
+  const { screenToFlowPosition } = useReactFlow();
+  const canvas = useCanvasClipboard({
+    ydoc,
+    schema,
+    graphSubset: NO_SUBSET,
+    kbSlug,
+    canMutate,
+    nodes,
+    getSelectedIds,
+    selectExactly,
+    getFocusedConceptId,
+    cancelPendingFocus,
+    onFocusedConceptRemoved,
+    insertGraphFragment,
+    deleteEntities,
+    requestDelete,
+  });
+  useEffect(() => {
+    onReady({ canvas, screenToFlowPosition });
+  }, [canvas, onReady, screenToFlowPosition]);
+  const graphNotice = useAtomValue(graphNoticeAtom);
+  return createPortal(
+    <>
+      <p data-testid="graph-notice">{selectGraphMessage({ capacityError, graphNotice }) ?? ''}</p>
+      <p data-testid="graph-announcer" aria-live="polite" className="sr-only">{canvas.announcement}</p>
+    </>,
+    document.body,
+  );
+}
+
+/** Opt-in App keyboard: the window-level Escape listener App mounts. Deleting is `useConceptDeletion`, always mounted. */
+function AppKeyboardBridge({ onEscapeInWiki, onEscapeOnCanvas }) {
+  useCanvasEscapeKey({ onEscapeInWiki, onEscapeOnCanvas });
+  return null;
+}
+
+// App registers its commands at module load; the toolbar and shortcuts dispatch through the registry.
+registerBuiltinCommands();
+
+// The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
+function UndoLayer({
+  nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
+  selectedId, clearCcn, clipboard, layoutTools, onAnimatingChange,
+}) {
+  const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
+  const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
+  const contextMenuOpenRef = useRef(false);
+  const { fitView } = useReactFlow();
+  const { ydoc, canUserMutate } = useYjs();
+  const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, edges, setNodes);
+  useEffect(() => onAnimatingChange(isAnimating), [isAnimating, onAnimatingChange]);
+  const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
+    [applyFcosePositions, layoutTools.gridEnabled]);
+  const layoutContextRef = useRef(null);
+  layoutContextRef.current = { ydoc, roomGeneration: 0, teamSlug: 'music', teamId: null, schemaReady: true };
+  const autoSeededRunRef = useRef(false);
+  const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
+    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, canUserMutate, applyFcosePositions: applyFcoseWithGrid, isAnimating, stopAnimation, layoutContextRef,
+    autoSeededRunRef, updateLayoutMetrics: NOOP,
+  });
+  useEffect(() => { onLayoutReady({ handleFcoseLayout }); }, [handleFcoseLayout, onLayoutReady]);
+  const { history, feedback, notify } = useGraphUndoControls({
+    nodes,
+    visibleConceptIds,
+    visibleArrowIds,
+    setNodes,
+    clearArrowSelection,
+    selectArrow,
+    sharedDrawerOpen,
+    detailPanelOpen: coveringPanelWidth !== null,
+    detailPanelWidth: coveringPanelWidth,
+    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
+  });
+  // The real selection and detail panel, so the toolbar's Fit map and Clean-up layout act on them as in App.
+  const selectedNode = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
+  const { dispatch } = useCommandDispatch({
+    nodes, selectedNode, fitView, setNodes, clearCcn, setContextMenu, contextMenuOpenRef, history,
+  });
+  useHistoryShortcuts(dispatch);
+  return (
+    <FloatingButtonBar
+      dispatch={dispatch}
+      history={history}
+      clipboard={clipboard}
+      layoutTools={layoutTools}
+      historyFeedback={feedback}
+      onNotify={notify}
+      isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
+      onFcoseLayout={handleCleanupLayout}
+    />
+  );
+}
+
+export function GraphWorkspace(props) {
+  return (
+    <ReactFlowProvider>
+      <GraphWorkspaceBody {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function GraphWorkspaceBody({
   initialEntities = DEFAULT_ENTITIES,
   initialEdges = DEFAULT_EDGES,
   initialWiki = '# Luna Rivers',
+  initialDocumentState = null,
   onNavigate = NOOP,
   onDocumentReady = NOOP,
+  // Opt-in: run the wiki on a real HocuspocusProvider (configured like
+  // useYjsProvider, never connecting) instead of the lightweight stand-in, and
+  // hand it to the test, so remote updates can arrive through its own receiver.
+  realProvider = false,
+  onProviderReady = NOOP,
   onEntitiesChange = NOOP,
   realDetailPanel = false,
   initialSelectedIds = [],
-  confirmDeletes = false,
   schemaContext = null,
   // Opt-in: the drawer is fixed-position chrome that shifts everything rendered
   // after it, which moves the detail-panel wrapper over the graph pane. Only the
   // scenarios that assert on the todo list should pay for that.
-  realTodoDrawer = false,
+  realSharedDrawer = false,
   editingState = CollaborationEditing.ENABLED,
+  // Opt-in: the production undo toolbar and shortcuts over the graph history, the Yjs observer that
+  // keeps the canvas current with undo, redo and collaborators, and the full graph binding for the test.
+  undoToolbar = false,
+  onBindingReady = NOOP,
+  // With undoToolbar: hands the test the layout runner of the production `useFcoseLayout`.
+  onLayoutReady = NOOP,
+  // With undoToolbar: a panel that covers the left of the graph pane, as App's detail panel does
+  // (its width without the 24 px margin), and the collaborators in the awareness states.
+  coveringPanelWidth = null,
+  collaborators,
+  // Opt-in: mount the production clipboard and mirror the graph from Y.js, so
+  // records written by production transactions render.
+  clipboard = false,
+  clipboardToolbar = false,
+  kbSlug = 'music',
+  children = null,
+  minZoom = 0.5,
+  // Opt-in: App's window-level Escape listener.
+  appKeyboard = false,
 }) {
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
@@ -74,12 +235,10 @@ export function GraphWorkspace({
   const [selectedIds, setSelectedIds] = useState(() => new Set(initialSelectedIds));
   const [menuState, setMenuState] = useState(null);
   const createdCountRef = useRef(0);
-  const [deleteRequest, setDeleteRequest] = useState({ open: false, ids: [] });
   const [tsmOpen, setTsmOpen] = useState(false);
   const pendingWikiNodeRef = useRef(null);
   const pendingNavigationRef = useRef(null);
   useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
-  const [dontAskAgain, setDontAskAgain] = useState(false);
   const collaborationSession = useMemo(() => ({
     editing: editingState,
     editBlockAt: editingState === CollaborationEditing.BLOCKED ? 0 : null,
@@ -100,56 +259,214 @@ export function GraphWorkspace({
   }, [initialEdges, initialEntities, schemaContext]);
   const ydoc = useMemo(() => {
     const document = new Y.Doc();
+    if (initialDocumentState) {
+      Y.applyUpdate(document, initialDocumentState);
+      return document;
+    }
     const entities = document.getMap('entities');
-    const entityIds = document.getArray('entityIds');
     const edges = document.getMap('edges');
     for (const entity of initialEntities) {
       const id = String(entity.concept_uuid);
-      entities.set(id, entity);
-      entityIds.push([id]);
+      entities.set(id, createEntityRecord(entity, schema));
     }
-    for (const edge of initialEdges) edges.set(String(edge.arrow_uuid), edge);
+    // `selected` is view state (App keeps arrow selection outside the document), never part of the record.
+    for (const { selected: _selected, ...edge } of initialEdges) edges.set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
     const primaryId = String(initialEntities[0].concept_uuid);
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
     return document;
-  }, [initialEdges, initialEntities, initialWiki]);
-  const provider = useMemo(() => ({
-    awareness: createAwareness(), document: ydoc, synced: true, on: NOOP, off: NOOP,
-  }), [ydoc]);
+  }, [initialDocumentState, initialEdges, initialEntities, initialWiki]);
+  const provider = useMemo(() => {
+    if (!realProvider) {
+      return { awareness: createAwareness(collaborators), document: ydoc, synced: true, on: NOOP, off: NOOP };
+    }
+    const real = new HocuspocusProvider({
+      url: 'ws://127.0.0.1:1',
+      name: 'component-room',
+      document: ydoc,
+      autoConnect: false,
+      sessionAwareness: false,
+      flushDelay: false,
+    });
+    real.synced = true;
+    return real;
+  }, [collaborators, realProvider, ydoc]);
+  useEffect(() => {
+    onProviderReady(provider);
+    return () => { if (realProvider) provider.destroy(); };
+  }, [onProviderReady, provider, realProvider]);
+  const graphProjection = useMemo(() => createGraphProjection(), [ydoc]);
   useEffect(() => {
     onDocumentReady(ydoc);
     return () => ydoc.destroy();
   }, [onDocumentReady, ydoc]);
+  const binding = useGraphYjsBinding(ydoc, userMutationGuard, schema);
+  const { updateEntityField: writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput, syncAllPositions } = binding;
+  useEffect(() => { onBindingReady(binding); });
+  const canUserMutate = editingState !== CollaborationEditing.BLOCKED;
+  // The graph history of the production app (YjsInitializer): one per document, only when asked for.
+  const graphUndo = useGraphUndo(undoToolbar ? ydoc : null, canUserMutate);
+  // App keeps node selection in the nodes; here it is the selectedIds state. React Flow's setNodes
+  // is stood in for by a setter that applies the update to the current nodes and keeps what it selects.
+  // Like React Flow's, an update sees the result of the updates queued before it, not only the last render.
+  const nodesRef = useRef([]);
+  const queuedNodesRef = useRef(null);
+  const storedPositionsRef = useRef(new Map());
+  const publishedPositionsRef = useRef(null);
+  // Positions that only the canvas shows (the frames of a layout animation), as React Flow keeps them in its nodes.
+  const [localPositions, setLocalPositions] = useState(null);
+  const setFlowNodes = useCallback((update) => {
+    const next = update(queuedNodesRef.current ?? nodesRef.current);
+    queuedNodesRef.current = next;
+    setSelectedIds(new Set(next.filter((node) => node.selected).map((node) => node.id)));
+    const moved = next.filter((node) => {
+      const stored = storedPositionsRef.current.get(node.id);
+      return stored && (stored.x !== node.position.x || stored.y !== node.position.y);
+    });
+    setLocalPositions((current) => {
+      if (moved.length === 0) return current === null ? current : null;
+      const same = current?.size === moved.length
+        && moved.every((node) => current.get(node.id)?.x === node.position.x && current.get(node.id)?.y === node.position.y);
+      return same ? current : new Map(moved.map((node) => [node.id, node.position]));
+    });
+  }, []);
+  const clearArrowSelection = useCallback(
+    () => setEdgesState((current) => (current.some((edge) => edge.selected) ? current.map((edge) => ({ ...edge, selected: false })) : current)),
+    [],
+  );
+  const selectArrow = useCallback((arrowId) => {
+    setEdgesState((current) => current.map((edge) => ({ ...edge, selected: String(edge.arrow_uuid) === arrowId })));
+  }, []);
+  const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false);
+  // React Flow reports measured sizes through onNodesChange; App keeps them in its nodes.
+  const [measuredById, setMeasuredById] = useState({});
+  const onNodesChange = useCallback((changes) => {
+    const measures = changes.filter((change) => change.type === 'dimensions' && change.dimensions);
+    if (measures.length === 0) return;
+    setMeasuredById((current) => {
+      let next = current;
+      for (const { id, dimensions } of measures) {
+        const known = next[id];
+        if (known?.width === dimensions.width && known?.height === dimensions.height) continue;
+        next = { ...next, [id]: { width: dimensions.width, height: dimensions.height } };
+      }
+      return next;
+    });
+  }, []);
 
-  const yjs = useMemo(() => ({
-    ydoc,
-    provider,
-    getInitialMarkdown(id) {
-      return String(id) === String(initialEntities[0].concept_uuid) ? initialWiki : '';
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
+  const [clipboardBridge, setClipboardBridge] = useState(null);
+  // How this renderer stores selection and focus, for the shared clipboard wiring.
+  const clipboardHandlers = useMemo(() => ({
+    getSelectedIds: () => [...selectedIdsRef.current],
+    selectExactly: (ids) => setSelectedIds(new Set(ids)),
+    getFocusedConceptId: () => selectedIdRef.current,
+    cancelPendingFocus: () => {
+      clearTimeout(pendingNavigationRef.current);
+      pendingNavigationRef.current = null;
     },
-    getWikiXmlFragment(id) {
-      return ydoc.getXmlElement(`wiki-root-${String(id)}`);
-    },
-    editingState,
-    editBlockAt: collaborationSession.editBlockAt,
-    userMutationGuard,
-    canUserMutate: editingState !== CollaborationEditing.BLOCKED,
-    updateEntityField(id, field, value) {
-      return userMutationGuard(() => {
-        const normalizedId = String(id);
-        const entity = ydoc.getMap('entities').get(normalizedId);
-        const nextEntity = { ...entity, [field]: value };
-        ydoc.getMap('entities').set(normalizedId, nextEntity);
-        store.set(entityAtomFamily(normalizedId), nextEntity);
-        setEntitiesState((current) => {
-          const next = current.map((item) => String(item.concept_uuid) === normalizedId ? nextEntity : item);
-          onEntitiesChange(next);
-          return next;
-        });
+    onFocusedConceptRemoved: () => setSelectedId(null),
+    onReady: setClipboardBridge,
+  }), []);
+
+  const yjs = useMemo(() => {
+    const publishEntity = (id) => {
+      const nextEntity = readGraphRecord(ydoc.getMap('entities').get(id));
+      store.set(entityAtomFamily(id), nextEntity);
+      setEntitiesState((current) => {
+        const next = current.map((item) => String(item.concept_uuid) === id ? nextEntity : item);
+        onEntitiesChange(next);
+        return next;
       });
-    },
-  }), [collaborationSession.editBlockAt, editingState, initialEntities, initialWiki, onEntitiesChange, provider, store, userMutationGuard, ydoc]);
+    };
+    const mutateEntity = (id, mutation) => {
+      const normalizedId = String(id);
+      let accepted = false;
+      userMutationGuard(() => {
+        accepted = mutation(ydoc.getMap('entities').get(normalizedId));
+        if (accepted) publishEntity(normalizedId);
+      });
+      return accepted;
+    };
+    return {
+      ydoc,
+      provider,
+      getInitialMarkdown(id) {
+        return String(id) === String(initialEntities[0].concept_uuid) ? initialWiki : '';
+      },
+      getWikiXmlFragment(id) {
+        return ydoc.getXmlElement(`wiki-root-${String(id)}`);
+      },
+      editingState,
+      editBlockAt: collaborationSession.editBlockAt,
+      userMutationGuard,
+      canUserMutate,
+      graphUndo,
+      startLabelInput,
+      commitLabelInput,
+      cancelLabelInput,
+      updateEntityField(id, field, value, options) {
+        const accepted = writeEntityField(id, field, value, options);
+        if (accepted) publishEntity(String(id));
+        return accepted;
+      },
+      syncAllPositions,
+      updateEntityType(id, typeName, initialValues) {
+        return mutateEntity(id, (record) => replaceGraphType(record, typeName, schema, initialValues));
+      },
+      getEntityTypedScope(id) {
+        return ydoc.getMap('entities').get(String(id))?.get('typed') ?? null;
+      },
+    };
+  }, [canUserMutate, collaborationSession.editBlockAt, editingState, graphUndo, initialEntities, initialWiki, onEntitiesChange, provider, store,
+    userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput, syncAllPositions]);
+
+  // The Changes consumer must see replacement records through current flat
+  // projections, just as the room-owned graph observer publishes them in App.
+  useEffect(() => {
+    if (!realSharedDrawer && !undoToolbar && !clipboard) return undefined;
+    const entities = ydoc.getMap('entities');
+    const arrows = ydoc.getMap('edges');
+    const publish = () => {
+      const nextEntities = [...entities.values()].map(readGraphRecord);
+      const nextEdges = [...arrows.values()].map(readGraphRecord);
+      store.set(entityIdsAtom, nextEntities.map((entity) => String(entity.concept_uuid)));
+      for (const entity of nextEntities) store.set(entityAtomFamily(String(entity.concept_uuid)), entity);
+      store.set(edgesDataAtom, nextEdges);
+      store.set(relationshipsAtom, nextEdges);
+      setEntitiesState(nextEntities);
+      // As `projectNodes` does: a position that only the canvas shows (a layout's frame) is replaced when the
+      // document's coordinates of that concept changed, and kept when anything else changed.
+      const before = publishedPositionsRef.current ?? storedPositionsRef.current;
+      const after = new Map(nextEntities.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
+      publishedPositionsRef.current = after;
+      setLocalPositions((current) => {
+        if (!current) return current;
+        const kept = new Map([...current].filter(([id]) => {
+          const was = before.get(id);
+          const now = after.get(id);
+          return was && now && was.x === now.x && was.y === now.y;
+        }));
+        if (kept.size === current.size) return current;
+        return kept.size === 0 ? null : kept;
+      });
+      // As App's projection does, the clipboard canvas renders only arrows between existing concepts.
+      const rendered = clipboard
+        ? nextEdges.filter((edge) => after.has(String(edge.source_concept_uuid)) && after.has(String(edge.target_concept_uuid)))
+        : nextEdges;
+      // A selected arrow stays selected across a Yjs update, as App keeps arrow selection outside the document.
+      setEdgesState((current) => (undoToolbar || clipboard
+        ? rendered.map((edge) => ({ ...edge, selected: current.some((known) => known.arrow_uuid === edge.arrow_uuid && known.selected) }))
+        : rendered));
+    };
+    publish();
+    entities.observeDeep(publish);
+    arrows.observeDeep(publish);
+    return () => { entities.unobserveDeep(publish); arrows.unobserveDeep(publish); };
+  }, [realSharedDrawer, undoToolbar, clipboard, store, ydoc]);
 
   const addEdge = ({ targetId }) => {
     let result = null;
@@ -170,7 +487,7 @@ export function GraphWorkspace({
         target_concept_uuid: normalizedTargetId,
         label_forward: '????', label_backward: '', type_name: 'generic_arrow', flipped_direction: false,
       };
-      ydoc.getMap('edges').set(edge.arrow_uuid, edge);
+      ydoc.getMap('edges').set(edge.arrow_uuid, createEdgeRecord(edge, schema));
       setEdgesState((current) => [...current, edge]);
       result = edge;
     });
@@ -180,7 +497,7 @@ export function GraphWorkspace({
   const appendEdge = (edge) => {
     let result = null;
     userMutationGuard(() => {
-      ydoc.getMap('edges').set(String(edge.arrow_uuid), edge);
+      ydoc.getMap('edges').set(String(edge.arrow_uuid), createEdgeRecord(edge, schema));
       setEdgesState((current) => [...current, edge]);
       result = edge;
     });
@@ -193,28 +510,23 @@ export function GraphWorkspace({
     setMenuState(null);
   });
 
-  const deleteEntity = (entityId) => userMutationGuard(() => {
-    const normalizedId = String(entityId);
-    ydoc.getMap('entities').delete(normalizedId);
-    const ids = ydoc.getArray('entityIds');
-    store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => String(id) !== normalizedId));
-    store.set(entityAtomFamily(normalizedId), null);
-    const index = ids.toArray().map(String).indexOf(normalizedId);
-    if (index >= 0) ids.delete(index, 1);
-    setEntitiesState((current) => current.filter((entity) => String(entity.concept_uuid) !== normalizedId));
-    const connected = edgesState.filter((edge) => (
-      String(edge.source_concept_uuid) === normalizedId || String(edge.target_concept_uuid) === normalizedId
-    ));
-    for (const edge of connected) ydoc.getMap('edges').delete(String(edge.arrow_uuid));
-    if (selectedId === normalizedId) setSelectedId(null);
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      next.delete(normalizedId);
-      return next;
-    });
-    setEdgesState((current) => current.filter((edge) => !connected.includes(edge)));
+  // As App does: one graph command, so the arrows go with the concepts and one Undo brings them all back.
+  const deleteEntities = (entityIds) => {
+    const ids = entityIds.map(String);
+    if (!binding.deleteEntities(ids)) return false;
+    const gone = new Set(ids);
+    store.set(entityIdsAtom, store.get(entityIdsAtom).filter((id) => !gone.has(String(id))));
+    for (const id of ids) store.set(entityAtomFamily(id), null);
+    setEntitiesState((current) => current.filter((entity) => !gone.has(String(entity.concept_uuid))));
+    const connectedArrowIds = new Set(edgesState
+      .filter((edge) => gone.has(String(edge.source_concept_uuid)) || gone.has(String(edge.target_concept_uuid)))
+      .map((edge) => String(edge.arrow_uuid)));
+    if (gone.has(selectedId)) setSelectedId(null);
+    setSelectedIds((current) => new Set([...current].filter((id) => !gone.has(id))));
+    setEdgesState((current) => current.filter((edge) => !connectedArrowIds.has(String(edge.arrow_uuid))));
     setMenuState(null);
-  });
+    return true;
+  };
 
   const createEntityFromWiki = ({ label }) => {
     let result = null;
@@ -248,7 +560,7 @@ export function GraphWorkspace({
         type_name: 'generic_arrow',
         flipped_direction: false,
       };
-      createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true });
+      createEntityAndEdgeTransaction(ydoc, entity, edge, { registerWiki: true, schema });
       store.set(entityAtomFamily(conceptUuid), entity);
       store.set(entityIdsAtom, [...store.get(entityIdsAtom), conceptUuid]);
       store.set(relationshipsAtom, [...store.get(relationshipsAtom), edge]);
@@ -267,25 +579,25 @@ export function GraphWorkspace({
     setTsmOpen(false);
     pendingWikiNodeRef.current = null;
     if (conceptUuid && typeName !== 'unidentified_flying_concept') {
-      yjs.updateEntityField(conceptUuid, 'type_name', typeName);
+      yjs.updateEntityType(conceptUuid, typeName);
     }
   };
 
   const nodes = entitiesState.map((entity) => ({
     id: String(entity.concept_uuid),
     type: 'concept',
-    position: { x: Number(entity.position_x), y: Number(entity.position_y) },
+    position: localPositions?.get(String(entity.concept_uuid)) ?? { x: Number(entity.position_x), y: Number(entity.position_y) },
     selected: selectedIds.has(String(entity.concept_uuid)),
     data: { label: entity.label, distance: String(entity.concept_uuid) === selectedId ? 0 : 1 },
+    ...(undoToolbar && measuredById[String(entity.concept_uuid)] ? { measured: measuredById[String(entity.concept_uuid)] } : {}),
   }));
-  const requestNodeDeletion = (ids) => {
-    if (!confirmDeletes || readSkipDeleteConfirm()) {
-      ids.forEach(deleteEntity);
-      return;
-    }
-    setDeleteRequest((current) => current.open ? current : { open: true, ids: [...ids] });
-    setDontAskAgain(false);
-  };
+  // A layout effect: the passive effects of the undo layer, a child, run after it and must see these nodes.
+  useLayoutEffect(() => {
+    nodesRef.current = nodes;
+    queuedNodesRef.current = null;
+    storedPositionsRef.current = new Map(entitiesState.map((entity) => [String(entity.concept_uuid), { x: Number(entity.position_x), y: Number(entity.position_y) }]));
+  });
+
 
   const edges = edgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
@@ -294,23 +606,89 @@ export function GraphWorkspace({
     selected: edge.selected === true,
     zIndex: 5,
   }));
+  const projectedInput = realSharedDrawer ? {
+    normalizedGraphEdges: edges.map((edge, index) => ({ ...edgesState[index], ...edge })),
+    topologyNodes: nodes, topologyEdges: edges,
+  } : null;
+  const renderedEdges = projectedInput ? graphProjection.projectEdges(
+    projectedInput, nodes, graphProjection.getDistances(projectedInput, selectedId), selectedId, null,
+    edges.find((edge) => edge.selected)?.id ?? null,
+  ) : edges;
 
+  // App's deletion wiring, over this renderer's state: the same hook, and a command dispatcher that
+  // carries the deletion (the toolbar's dispatcher in UndoLayer carries the history).
+  const { getNodes, getEdges, fitView } = useReactFlow();
+  const selectedNodeRef = useRef(null);
+  selectedNodeRef.current = selectedId ? { id: selectedId } : null;
+  const contextMenuOpenRef = useRef(false);
+  const clearCcn = useCallback(() => setSelectedId(null), []);
+  const cancelPendingSelection = useCallback(() => {
+    clearTimeout(pendingNavigationRef.current);
+    pendingNavigationRef.current = null;
+  }, []);
+  const layoutContainerRef = useRef(null);
+  const [layoutAnimating, setLayoutAnimating] = useState(false);
+  const [layoutDragging, setLayoutDragging] = useState(false);
+  const layoutTools = useGraphLayoutTools({
+    ydoc, nodes, edges, setNodes: setFlowNodes, selectedCount: selectedIds.size, canUserMutate, isAnimating: layoutAnimating, isDragging: layoutDragging,
+    containerRef: layoutContainerRef, syncAllPositions, onMenuOpen: cancelPendingSelection,
+  });
+  const onLayoutNodesChange = (changes) => {
+    const adjusted = layoutTools.adjustChanges(changes);
+    onNodesChange(adjusted);
+    const positions = adjusted.filter((change) => change.type === 'position');
+    if (positions.length > 0) setFlowNodes((current) => applyFlowNodeChanges(positions, current));
+  };
+  const onLayoutDragStop = () => {
+    setLayoutDragging(false);
+    const positions = layoutTools.endDrag();
+    if (positions && syncAllPositions(positions) === false) {
+      const ids = new Set(positions.map(({ id }) => id));
+      setFlowNodes((current) => restoreNodePositions(current, ids, ydoc.getMap('entities')));
+    }
+  };
+  const closeContextMenu = useCallback(() => setMenuState(null), []);
+  const { dispatch } = useCommandDispatch({
+    selectedNode: selectedNodeRef.current,
+    nodes,
+    edges: [],
+    editingEdgeId: null,
+    deleteEntities,
+    fitView,
+    setNodes: NOOP,
+    setContextMenu: setMenuState,
+    contextMenuOpenRef,
+    clearCcn,
+  });
+  const { onBeforeDelete, onNodesDelete, onContextDeleteNodes } = useConceptDeletion({
+    deleteEntities,
+    dispatch,
+    getNodes,
+    getEdges,
+    selectedNode: selectedNodeRef.current,
+    selectedNodeRef,
+    clearCcn,
+    cancelPendingSelection,
+    closeContextMenu,
+    canUserMutate,
+  });
   return (
     <JotaiProvider store={store}>
       <YjsProvider value={yjs}>
         <div
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650 }}
+          ref={layoutContainerRef}
+          data-testid="graph-workspace"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650, ...(undoToolbar ? { position: 'relative' } : {}) }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && event.target.closest?.('[contenteditable="true"]')) {
               setSelectedId(null);
             }
           }}
         >
-          <ReactFlowProvider>
             <NodeMeasurementProvider>
             <ReactFlow
               nodes={nodes}
-              edges={edges}
+              edges={renderedEdges}
               nodeTypes={{ concept: CustomNode }}
               onNodeClick={(event, node) => {
                 clearTimeout(pendingNavigationRef.current);
@@ -323,6 +701,8 @@ export function GraphWorkspace({
                   });
                   return;
                 }
+                // The second click of a double-click, a modifier or a control of the card opens nothing, as in App.
+                if (!isPlainNodeClick(event)) return;
                 // Match App's deferred CCN activation so a real double-click can
                 // rename without the preceding click opening the wiki.
                 pendingNavigationRef.current = setTimeout(() => {
@@ -340,9 +720,23 @@ export function GraphWorkspace({
               }}
               onNodeContextMenu={(event, node) => {
                 event.preventDefault();
-                setMenuState({ type: 'node', nodeId: node.id, position: { x: event.clientX, y: event.clientY } });
+                setMenuState({
+                  type: 'node',
+                  nodeId: node.id,
+                  targetIds: clipboard && clipboardBridge
+                    ? clipboardBridge.canvas.contextMenu.targetIdsFor(node.id)
+                    : contextMenuTargetIds(node.id, [...selectedIds]),
+                  position: { x: event.clientX, y: event.clientY },
+                });
               }}
+              onBeforeDelete={onBeforeDelete}
+              onNodesDelete={onNodesDelete}
+              deleteKeyCode={DELETE_KEY_CODE}
               onEdgesDelete={(deletedEdges) => deletedEdges.forEach((edge) => deleteEdge(edge.id))}
+              onNodesChange={undoToolbar ? onLayoutNodesChange : undefined}
+              onNodeDragStart={undoToolbar ? (_event, node) => { cancelPendingSelection(); setLayoutDragging(true); layoutTools.beginDrag(node.id); } : undefined}
+              onNodeDragStop={undoToolbar ? onLayoutDragStop : undefined}
+              selectNodesOnDrag={false}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
               onEdgeContextMenu={(event, edge) => {
                 event.preventDefault();
@@ -351,7 +745,11 @@ export function GraphWorkspace({
               onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
               onPaneContextMenu={(event) => {
                 event.preventDefault();
-                setMenuState({ type: 'canvas', position: { x: event.clientX, y: event.clientY }, flowPosition: { x: 0, y: 0 } });
+                const position = { x: event.clientX, y: event.clientY };
+                const flowPosition = clipboard && clipboardBridge
+                  ? clipboardBridge.screenToFlowPosition(position)
+                  : { x: 0, y: 0 };
+                setMenuState({ type: 'canvas', position, flowPosition });
               }}
               onEdgeClick={(_event, selectedEdge) => {
                 setEdgesState((current) => current.map((edge) => ({
@@ -361,22 +759,75 @@ export function GraphWorkspace({
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setSelectedIds(new Set());
+                // Deleting concepts is App's: React Flow's own key, and the window listener of `useConceptDeletion`.
                 if (event.key !== 'Delete' && event.key !== 'Backspace') return;
                 const edgeId = event.target.closest?.('.react-flow__edge')?.getAttribute('data-id');
                 if (edgeId) deleteEdge(edgeId);
-                else if (selectedIds.size > 0) requestNodeDeletion([...selectedIds]);
-                else if (selectedId) requestNodeDeletion([selectedId]);
               }}
               fitView
+              minZoom={minZoom}
             >
-              <Background />
+              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
             </ReactFlow>
+            {appKeyboard && (
+              <AppKeyboardBridge
+                onEscapeInWiki={() => setSelectedId(null)}
+                onEscapeOnCanvas={() => setSelectedIds(new Set())}
+              />
+            )}
+            {clipboard && (
+              <ClipboardBridge
+                ydoc={ydoc}
+                kbSlug={kbSlug}
+                canMutate={canUserMutate}
+                nodes={nodes}
+                insertGraphFragment={binding.insertGraphFragment}
+                deleteEntities={deleteEntities}
+                capacityError={binding.capacityError}
+                requestDelete={onContextDeleteNodes}
+                {...clipboardHandlers}
+              />
+            )}
             </NodeMeasurementProvider>
-          </ReactFlowProvider>
+            {clipboardToolbar && !undoToolbar && clipboardBridge && (
+              <FloatingButtonBar
+                clipboard={clipboardBridge.canvas.toolbar}
+                dispatch={() => {}}
+                onFcoseLayout={() => {}}
+              />
+            )}
+            {undoToolbar && (
+              <UndoLayer
+                nodes={nodes}
+                edges={edges}
+                arrowIds={edgesState.map((edge) => String(edge.arrow_uuid))}
+                setNodes={setFlowNodes}
+                clearArrowSelection={clearArrowSelection}
+                selectArrow={selectArrow}
+                sharedDrawerOpen={sharedDrawerOpen}
+                coveringPanelWidth={coveringPanelWidth}
+                setContextMenu={setMenuState}
+                onLayoutReady={onLayoutReady}
+                selectedId={selectedId}
+                clearCcn={clearCcn}
+                clipboard={clipboardToolbar ? clipboardBridge?.canvas.toolbar : null}
+                layoutTools={layoutTools}
+                onAnimatingChange={setLayoutAnimating}
+              />
+            )}
+            {undoToolbar && coveringPanelWidth !== null && (
+              <div
+                data-testid="covering-panel"
+                style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: coveringPanelWidth + 24, zIndex: 10, background: 'rgba(30, 41, 59, 0.35)', pointerEvents: 'none' }}
+              />
+            )}
           <GraphContextMenu
             menuState={menuState}
             onClose={() => setMenuState(null)}
-            onDeleteNode={(nodeId) => requestNodeDeletion([nodeId])}
+            onDeleteNode={(nodeId) => onContextDeleteNodes(menuState?.targetIds ?? [nodeId])}
+            {...(clipboard && clipboardBridge
+              ? clipboardBridge.canvas.contextMenu.props(menuState, () => setMenuState(null))
+              : {})}
             onDeleteEdge={deleteEdge}
             onEditTitle={(nodeId) => {
               window.dispatchEvent(new CustomEvent('graph:rename-node', { detail: { nodeId } }));
@@ -385,7 +836,22 @@ export function GraphWorkspace({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          {realTodoDrawer && <TodoDrawer onSelectNode={NOOP} />}
+          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP} onOpenChange={setSharedDrawerOpen}
+            navigationTargets={{ conceptIds: new Set(nodes.map((node) => node.id)), arrowIds: new Set(renderedEdges.map((edge) => edge.id)) }}
+            onGoToObject={({ kbId, accountId, objectKind, objectId }) => {
+              const entry = getCurrentEntry(schemaContext?.kbSlug);
+              if (kbId !== entry?.kbId || accountId !== entry?.accountId || accountId !== getStoredUserSession()?.userId) return false;
+              if (objectKind === 'arrow') {
+                if (!edges.some((edge) => edge.id === objectId)) return false;
+                setSelectedId(null);
+                setEdgesState((current) => current.map((edge) => ({ ...edge, selected: String(edge.arrow_uuid) === objectId })));
+              } else {
+                if (!nodes.some((node) => node.id === objectId)) return false;
+                setSelectedId(objectId);
+                setSelectedIds(new Set([objectId]));
+              }
+              return true;
+            }} />}
           <TypeSelectorMenu
             open={tsmOpen}
             anchorPosition={{ x: 500, y: 300 }}
@@ -430,18 +896,7 @@ export function GraphWorkspace({
               />
             ) : null}
           </div>
-          <DeleteConfirmationDialog
-            open={deleteRequest.open}
-            count={deleteRequest.ids.length}
-            dontAskAgain={dontAskAgain}
-            onDontAskAgainChange={setDontAskAgain}
-            onCancel={() => setDeleteRequest({ open: false, ids: [] })}
-            onConfirm={() => {
-              if (dontAskAgain) writeSkipDeleteConfirm(true);
-              deleteRequest.ids.forEach(deleteEntity);
-              setDeleteRequest({ open: false, ids: [] });
-            }}
-          />
+          {children}
         </div>
       </YjsProvider>
     </JotaiProvider>

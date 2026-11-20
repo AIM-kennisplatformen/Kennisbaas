@@ -45,21 +45,9 @@ Feature: Back-Navigation via Client-Side Routing
     And node "Luna Rivers" is the current central node
 
   # Regression: every command-layer CCN clear path must keep URL and CCN in sync
-  Scenario: Fit Map clears the central node route
+  Scenario: Fit map clears the central node route
     When I focus the node titled "Luna Rivers"
     And I fit the map from the toolbar
-    Then the URL should match the canonical knowledgebase root route "/kb/:slug"
-    And no node is the current central node
-    When I press the browser back button
-    Then the URL should match the canonical route "/kb/:slug/node/:conceptUuid" for node "Luna Rivers"
-    And node "Luna Rivers" is the current central node
-
-  # Regression: cleanup layout closes the panel through command dispatch
-  # Disabled while the Clean-up layout button is hidden.
-  @skip
-  Scenario: Clean-up layout clears the central node route
-    When I focus the node titled "Luna Rivers"
-    And I clean up the layout from the toolbar
     Then the URL should match the canonical knowledgebase root route "/kb/:slug"
     And no node is the current central node
     When I press the browser back button
@@ -84,6 +72,7 @@ Feature: Back-Navigation via Client-Side Routing
 
   # The switcher shows teams grouped under knowledgebases.
   Scenario: Opening the knowledgebase switcher shows grouped knowledgebases and teams
+    Given I have multiple knowledgebases with distinct team choices
     When I focus the node titled "Luna Rivers"
     And I choose to switch knowledgebase
     Then I should see the team entry flow

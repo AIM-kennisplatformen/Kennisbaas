@@ -333,7 +333,7 @@ dialog has to carry the class itself. Inside the scope, `bg-background`,
 so the shared `ui/` primitives render warm without being edited. **Never edit
 `:root` to achieve this.** `ui/button`, `ui/input` and `ui/dialog` are shared
 with the fixed graph and wiki surfaces (`FloatingButtonBar`,
-`DeleteConfirmationDialog`, `GraphContextMenu`, `CustomNode`), and a global
+`GraphContextMenu`, `CustomNode`), and a global
 token change would restyle them. A new surface in scope joins the class; a
 new warm value goes into the scope as a token, not into a component as hex.
 

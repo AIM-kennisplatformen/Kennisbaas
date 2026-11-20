@@ -1,5 +1,11 @@
 const DEFAULT_BACKEND_URL = 'http://localhost:8000';
 
+function authenticationServiceUnavailable(message) {
+  const error = new Error(message);
+  error.code = 'AUTHENTICATION_SERVICE_UNAVAILABLE';
+  return error;
+}
+
 export async function verifyTokenWithBackend(
   token,
   documentName,
@@ -21,13 +27,20 @@ export async function verifyTokenWithBackend(
     });
   } catch (error) {
     const safeMessage = String(error?.message ?? error).split(token).join('[REDACTED]');
-    throw new Error(`Authentication service unavailable: ${safeMessage}`);
+    throw authenticationServiceUnavailable(`Authentication service unavailable: ${safeMessage}`);
+  }
+
+  if (response.status >= 500) {
+    throw authenticationServiceUnavailable(`Authentication service unavailable (HTTP ${response.status}).`);
   }
 
   let payload;
   try {
     payload = await response.json();
   } catch {
+    if (response.ok) {
+      throw authenticationServiceUnavailable('Authentication service returned malformed JSON.');
+    }
     throw new Error('Authentication service returned malformed JSON.');
   }
 
@@ -37,7 +50,7 @@ export async function verifyTokenWithBackend(
   }
 
   if (!payload || typeof payload !== 'object') {
-    throw new Error('Authentication service returned malformed JSON.');
+    throw authenticationServiceUnavailable('Authentication service returned malformed JSON.');
   }
 
   return payload;

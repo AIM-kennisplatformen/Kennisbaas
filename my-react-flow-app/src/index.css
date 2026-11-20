@@ -299,7 +299,6 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: #64748E;
 }
 
@@ -439,5 +438,18 @@
     @apply m-0 p-0;
     width: 100%;
     height: 100%;
+  }
+}
+
+/* Keep the hit area fixed while an overlapped row makes room beside a drawer tab. */
+[data-drawer-item] {
+  padding-left: var(--drawer-item-left, 0px);
+  padding-right: var(--drawer-item-right, 0px);
+  transition: padding-left 180ms ease-out, padding-right 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-drawer-item] {
+    transition: none;
   }
 }

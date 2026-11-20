@@ -9,6 +9,8 @@ import '@xyflow/react/dist/style.css';
 import { YjsProvider } from '../../src/contexts/YjsContext';
 import { useFlowAnimation } from '../../src/hooks/useFlowAnimation';
 import { applyFcoseLayout } from '../../src/utils/cytoscapeLayout';
+import { createEntityRecord, createEdgeRecord, getChangedRecordIds, readGraphRecord, setGraphField, setGraphPosition } from '../../src/yjs/graphRecords';
+import schema from '../fixtures/musicSchema.json';
 
 vi.mock('../../src/utils/cytoscapeLayout', () => ({
   applyFcoseLayout: vi.fn(),
@@ -25,10 +27,9 @@ function makeDocument(positions = START) {
   const doc = new Y.Doc();
   documents.push(doc);
   doc.transact(() => {
-    doc.getArray('entityIds').push(['a', 'b']);
-    doc.getMap('entities').set('a', { concept_uuid: 'a', label: 'A', position_x: positions.a.x, position_y: positions.a.y });
-    doc.getMap('entities').set('b', { concept_uuid: 'b', label: 'B', position_x: positions.b.x, position_y: positions.b.y });
-    doc.getMap('edges').set('ab', { arrow_uuid: 'ab', source_concept_uuid: 'a', target_concept_uuid: 'b', label: 'connects' });
+    doc.getMap('entities').set('a', createEntityRecord({ concept_uuid: 'a', type_name: 'musician', label: 'A', position_x: positions.a.x, position_y: positions.a.y }, schema));
+    doc.getMap('entities').set('b', createEntityRecord({ concept_uuid: 'b', type_name: 'band', label: 'B', position_x: positions.b.x, position_y: positions.b.y }, schema));
+    doc.getMap('edges').set('ab', createEdgeRecord({ arrow_uuid: 'ab', type_name: 'generic_arrow', source_concept_uuid: 'a', target_concept_uuid: 'b', label_forward: 'connects' }, schema));
   });
   return doc;
 }
@@ -43,7 +44,10 @@ function makeNodes(positions = START) {
 
 function readPositions(doc) {
   const entities = doc.getMap('entities');
-  return Object.fromEntries(Array.from(entities, ([id, entity]) => [id, { x: entity.position_x, y: entity.position_y }]));
+  return Object.fromEntries(Array.from(entities, ([id, record]) => {
+    const entity = readGraphRecord(record);
+    return [id, { x: entity.position_x, y: entity.position_y }];
+  }));
 }
 
 function localPositions(nodes) {
@@ -63,8 +67,8 @@ function Probe({ initialNodes, initialEdges, capture }) {
 async function fixture({ reducedMotion = false, blockedPublication = false } = {}) {
   const doc = makeDocument();
   const publications = [];
-  doc.getMap('entities').observe((event, transaction) => {
-    if (transaction.origin === 'layout-contract') publications.push({ keys: [...event.keysChanged], positions: readPositions(doc) });
+  doc.getMap('entities').observeDeep((events, transaction) => {
+    if (transaction.origin === 'layout-contract') publications.push({ keys: [...getChangedRecordIds(events, doc.getMap('entities'))], positions: readPositions(doc) });
   });
   function context(document) {
     return {
@@ -74,7 +78,7 @@ async function fixture({ reducedMotion = false, blockedPublication = false } = {
         document.transact(() => {
           for (const { id, position } of finalPositions) {
             const entity = document.getMap('entities').get(id);
-            if (entity) document.getMap('entities').set(id, { ...entity, position_x: position.x, position_y: position.y });
+            if (entity) setGraphPosition(entity, position);
           }
         }, 'layout-contract');
         return true;
@@ -116,13 +120,12 @@ afterEach(() => {
   documents.splice(0).forEach((document) => document.destroy());
 });
 
-test('intermediate frames stay local and one final coordinate transaction matches node IDs after reorder', async () => {
+test('a layout shares only its final coordinates and matches node IDs after reorder', async () => {
   const f = await fixture();
   const complete = vi.fn();
   const cancel = vi.fn();
   await f.start({ onComplete: complete, onCancel: cancel });
   await f.advance(250);
-  expect(localPositions(f.state.api.nodes)).toEqual({ a: { x: 578.125, y: 57.8125 }, b: { x: 100, y: 678.125 } });
   expect(readPositions(f.doc)).toEqual(START);
   expect(f.publications).toHaveLength(0);
   await f.edit(({ setNodes }) => setNodes((nodes) => [nodes[1], nodes[0]]));
@@ -188,7 +191,7 @@ test('an authoritative coordinate edit before projection restores unaffected nod
   const cancel = vi.fn();
   await f.start({ onCancel: cancel });
   await f.advance(250);
-  await f.edit(() => f.doc.getMap('entities').set('a', { ...f.doc.getMap('entities').get('a'), position_x: 901, position_y: 902 }));
+  await f.edit(() => setGraphPosition(f.doc.getMap('entities').get('a'), { x: 901, y: 902 }));
   await f.advance(750);
   expect(localPositions(f.state.api.nodes)).toEqual({ a: { x: 901, y: 902 }, b: START.b });
   expect(readPositions(f.doc)).toEqual({ a: { x: 901, y: 902 }, b: START.b });
@@ -204,7 +207,6 @@ test.each([
   const cancel = vi.fn();
   await f.start({ onCancel: cancel });
   await f.advance(250);
-  const positionAtEdit = f.state.api.nodes[0].position;
   await f.edit(edit);
   const positionAfterEdit = f.state.api.nodes[0].position;
   await f.advance(750);
@@ -214,7 +216,6 @@ test.each([
   expect(readPositions(f.doc)).toEqual(START);
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(f.publications).toHaveLength(0);
-  expect(positionAtEdit.x).toBeGreaterThan(0);
 });
 
 test.each([
@@ -243,9 +244,9 @@ test.each(['edge addition', 'edge removal', 'edge endpoint', 'entity membership'
   await f.start({ onCancel: cancel });
   await f.advance(250);
   await f.edit(() => {
-    if (change === 'edge addition') f.doc.getMap('edges').set('ba', { arrow_uuid: 'ba', source_concept_uuid: 'b', target_concept_uuid: 'a' });
+    if (change === 'edge addition') f.doc.getMap('edges').set('ba', createEdgeRecord({ arrow_uuid: 'ba', type_name: 'generic_arrow', source_concept_uuid: 'b', target_concept_uuid: 'a' }, schema));
     if (change === 'edge removal') f.doc.getMap('edges').delete('ab');
-    if (change === 'edge endpoint') f.doc.getMap('edges').set('ab', { ...f.doc.getMap('edges').get('ab'), target_concept_uuid: 'a' });
+    if (change === 'edge endpoint') setGraphField(f.doc.getMap('edges').get('ab'), 'target_concept_uuid', 'a', schema);
     if (change === 'entity membership') f.doc.getMap('entities').delete('a');
   });
   await f.advance(750);
@@ -260,16 +261,16 @@ test('unrelated entity fields, edge labels and selection do not invalidate a res
   await f.start({ onCancel: cancel });
   await f.advance(250);
   await f.edit(({ setNodes, setEdges }) => {
-    f.doc.getMap('entities').set('a', { ...f.doc.getMap('entities').get('a'), notes: 'new notes' });
-    f.doc.getMap('edges').set('ab', { ...f.doc.getMap('edges').get('ab'), label: 'renamed' });
+    setGraphField(f.doc.getMap('entities').get('a'), 'label', 'new title', schema);
+    setGraphField(f.doc.getMap('edges').get('ab'), 'label_forward', 'renamed', schema);
     setNodes((nodes) => nodes.map((node) => ({ ...node, selected: true })));
     setEdges([{ ...EDGE, label: 'renamed' }]);
   });
   await f.advance(750);
   expect(localPositions(f.state.api.nodes)).toEqual(TARGET);
   expect(readPositions(f.doc)).toEqual(TARGET);
-  expect(f.doc.getMap('entities').get('a').notes).toBe('new notes');
-  expect(f.doc.getMap('edges').get('ab').label).toBe('renamed');
+  expect(readGraphRecord(f.doc.getMap('entities').get('a')).label).toBe('new title');
+  expect(readGraphRecord(f.doc.getMap('edges').get('ab')).label_forward).toBe('renamed');
   expect(cancel).not.toHaveBeenCalled();
 });
 

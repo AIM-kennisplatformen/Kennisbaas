@@ -1,10 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'jotai';
 import { YjsContext } from '../contexts/YjsContext';
-import { BookOpen, LogOut, RotateCcw, Settings, Shield, Users } from 'lucide-react';
+import { BookOpen, LogOut, Settings, Shield, Users } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import { Hint } from './Hint';
 import { listMyKnowledgebaseAccess } from '../utils/apiClient';
 import { enterKnowledgebase } from '../utils/kbEntry';
 import { getStoredUserSession } from '../utils/authSession';
@@ -62,7 +62,6 @@ function Avatar({
       data-username={name}
       data-color={color}
       aria-label={name}
-      title={name}
       className={[
         'flex items-center justify-center rounded-full text-xs font-semibold text-white shadow-sm',
         ring ? 'border-2 border-white' : '',
@@ -214,10 +213,10 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
       <table aria-label="Knowledge base and team choices" className="w-full table-fixed border-separate border-spacing-0">
         <thead>
           <tr className="border-b border-slate-200">
-            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium tracking-wide text-slate-400">
               Knowledge base
             </th>
-            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium tracking-wide text-slate-400">
               Team
             </th>
           </tr>
@@ -286,8 +285,6 @@ export function IdentityPanel({
   onManage,
   isAdmin = false,
   onLogout,
-  deleteConfirmSkipped = false,
-  onReenableDeleteConfirm,
 }) {
   const [switchOpen, setSwitchOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -327,6 +324,7 @@ export function IdentityPanel({
           data-testid="identity-kb-switch-trigger"
           className="flex items-stretch rounded-l-lg transition-colors duration-150 hover:bg-slate-200 focus-within:bg-slate-200 focus-within:ring-2 focus-within:ring-inset focus-within:ring-slate-400"
         >
+          <Hint label={kbName || 'No knowledge base'} detail="Switch knowledge base or team" side="bottom" sideOffset={8}>
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -335,7 +333,7 @@ export function IdentityPanel({
               aria-label={`Knowledge base: ${kbName || 'none selected'}. Open knowledge base and team switcher.`}
               className="flex flex-col items-start gap-px rounded-l-lg px-2.5 py-1.5 text-left outline-none"
             >
-              <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-[8px] font-medium tracking-wide text-slate-400">
                 Knowledge base
               </span>
               <span data-testid="team-badge" className="max-w-[10.5rem] truncate text-[11px] font-semibold text-slate-800">
@@ -343,6 +341,8 @@ export function IdentityPanel({
               </span>
             </button>
           </PopoverTrigger>
+          </Hint>
+          <Hint label={teamName || 'No team'} detail="Switch knowledge base or team" side="bottom" sideOffset={8}>
           <PopoverTrigger asChild>
             <button
               type="button"
@@ -350,7 +350,7 @@ export function IdentityPanel({
               aria-label={`Team: ${teamName || 'none selected'}. Open knowledge base and team switcher.`}
               className="flex flex-col items-start gap-px px-2.5 py-1.5 text-left outline-none"
             >
-              <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-[8px] font-medium tracking-wide text-slate-400">
                 Team
               </span>
               <span className="max-w-[9rem] truncate text-[11px] font-semibold text-slate-800">
@@ -358,6 +358,7 @@ export function IdentityPanel({
               </span>
             </button>
           </PopoverTrigger>
+          </Hint>
         </div>
         <PopoverContent
           align="end"
@@ -390,12 +391,12 @@ export function IdentityPanel({
             keeps its full click/hit area and focusability — only the inner
             avatar circle is enlarged and offset. */}
         <Popover open={logoutOpen} onOpenChange={setLogoutOpen}>
-          <Tooltip>
-            <TooltipTrigger asChild>
+          <Hint label={currentUser?.name || username} detail="Account menu" side="bottom" sideOffset={8}>
               <PopoverTrigger asChild>
                 <button
                   type="button"
                   data-testid="identity-self"
+                  aria-label={`Account menu for ${currentUser?.name || username}`}
                   className={[
                     'flex items-center justify-center px-2.5 py-1.5 hover:bg-slate-50',
                     hasOthers ? '' : 'rounded-r-lg',
@@ -414,11 +415,7 @@ export function IdentityPanel({
                   />
                 </button>
               </PopoverTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={8}>
-              {currentUser?.name || username}
-            </TooltipContent>
-          </Tooltip>
+          </Hint>
           <PopoverContent align="end" sideOffset={10} className="w-56 p-1" data-testid="identity-logout-popover">
             <button
               type="button"
@@ -472,20 +469,6 @@ export function IdentityPanel({
               <Settings className="size-4" />
               <span>Account settings</span>
             </button>
-            {deleteConfirmSkipped && (
-              <button
-                type="button"
-                data-testid="reenable-delete-confirm-button"
-                onClick={() => {
-                  setLogoutOpen(false);
-                  onReenableDeleteConfirm?.();
-                }}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <RotateCcw className="size-4" />
-                <span>Re-enable delete confirmation</span>
-              </button>
-            )}
             <button
               type="button"
               data-testid="identity-logout-button"
@@ -505,33 +488,39 @@ export function IdentityPanel({
         {hasOthers && (
           <div
             data-testid="identity-others"
+            role="group"
+            aria-label={`Also here: ${otherUsers.map((user) => user.name).join(', ')}`}
             className="flex items-center rounded-r-lg px-2.5 py-1.5"
           >
             <div className="flex items-center -space-x-1.5">
               {visibleOthers.map((user) => (
-                <Tooltip key={user.id}>
-                  <TooltipTrigger asChild>
-                    <div>
-                      <Avatar
-                        name={user.name}
-                        color={user.color}
-                        size={REMOTE_AVATAR_SIZE}
-                        testId="presence-avatar"
-                      />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={8}>
-                    {user.name}
-                  </TooltipContent>
-                </Tooltip>
+                <Hint key={user.id} label={user.name} side="bottom" sideOffset={8} pointerOnly>
+                  <div>
+                    <Avatar
+                      name={user.name}
+                      color={user.color}
+                      size={REMOTE_AVATAR_SIZE}
+                      testId="presence-avatar"
+                    />
+                  </div>
+                </Hint>
               ))}
               {overflow > 0 && (
+                <Hint
+                  label={`Also here: ${otherUsers.slice(MAX_VISIBLE_OTHERS).map((user) => user.name).join(', ')}`}
+                  side="bottom"
+                  sideOffset={8}
+                  pointerOnly
+                >
                 <div
                   data-testid="presence-overflow"
+                  role="img"
+                  aria-label={`${overflow} more: ${otherUsers.slice(MAX_VISIBLE_OTHERS).map((user) => user.name).join(', ')}`}
                   className="flex size-[21px] items-center justify-center rounded-full border-2 border-white bg-slate-700 text-[9px] font-semibold text-white shadow-sm"
                 >
                   +{overflow}
                 </div>
+                </Hint>
               )}
             </div>
           </div>

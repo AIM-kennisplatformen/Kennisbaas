@@ -1,0 +1,116 @@
+define
+entity activity_label_input;
+
+define
+attribute activity_label_input_id;
+
+define
+attribute activity_label_input_state_json;
+
+define
+attribute activity_label_support_json;
+
+define
+attribute activity_object_kind;
+
+define
+attribute activity_property;
+
+define
+attribute activity_room_generation;
+
+define
+activity_label_input_id value string;
+
+define
+activity_label_input_state_json value string;
+
+define
+activity_label_support_json value string;
+
+define
+activity_object_kind value string;
+
+define
+activity_property value string;
+
+define
+activity_room_generation value string;
+
+define
+activity_group owns activity_label_input_id;
+
+define
+activity_group owns activity_label_support_json;
+
+define
+activity_label_input owns activity_capture_id;
+
+define
+activity_label_input owns activity_expires_at;
+
+define
+activity_label_input owns activity_kb_id;
+
+define
+activity_label_input owns activity_label_input_id;
+
+define
+activity_label_input owns activity_label_input_state_json;
+
+define
+activity_label_input owns activity_latest_content_at;
+
+define
+activity_label_input owns activity_object_kind;
+
+define
+activity_label_input owns activity_property;
+
+define
+activity_label_input owns activity_room_generation;
+
+define
+activity_label_input owns activity_target_id;
+
+define
+activity_label_input owns activity_user_id;
+
+define
+activity_group owns activity_label_input_id @card(0..);
+
+define
+activity_group owns activity_label_support_json @card(0..1);
+
+define
+activity_label_input owns activity_capture_id @card(1..1);
+
+define
+activity_label_input owns activity_expires_at @card(1..1);
+
+define
+activity_label_input owns activity_kb_id @card(1..1);
+
+define
+activity_label_input owns activity_label_input_id @key;
+
+define
+activity_label_input owns activity_label_input_state_json @card(1..1);
+
+define
+activity_label_input owns activity_latest_content_at @card(1..1);
+
+define
+activity_label_input owns activity_object_kind @card(1..1);
+
+define
+activity_label_input owns activity_property @card(1..1);
+
+define
+activity_label_input owns activity_room_generation @card(1..1);
+
+define
+activity_label_input owns activity_target_id @card(1..1);
+
+define
+activity_label_input owns activity_user_id @card(1..1);

@@ -64,9 +64,7 @@ async function getAllYjsEdges(page: Page): Promise<Record<string, unknown>[]> {
     const edgesMap = ydoc.getMap('edges');
     const result: Record<string, unknown>[] = [];
     edgesMap.forEach((value: unknown, key: string) => {
-      const plain = typeof (value as { toJSON?: () => unknown })?.toJSON === 'function'
-        ? (value as { toJSON: () => Record<string, unknown> }).toJSON()
-        : value;
+      const plain = window.graphRecords.readGraphRecord(value);
       result.push({ ...(plain as Record<string, unknown>), arrow_uuid: key });
     });
     return result;
@@ -79,15 +77,10 @@ async function getAllYjsEntities(page: Page): Promise<Record<string, unknown>[]>
     const ydoc = window.ydoc;
     if (!ydoc) return [];
     const entitiesMap = ydoc.getMap('entities');
-    const entityIds = ydoc.getArray('entityIds').toArray();
     const result: Record<string, unknown>[] = [];
-    for (const id of entityIds) {
+    for (const [id, value] of entitiesMap.entries()) {
       const key = String(id);
-      const value = entitiesMap.get(key);
-      if (!value) continue;
-      const plain = typeof (value as { toJSON?: () => unknown })?.toJSON === 'function'
-        ? (value as { toJSON: () => Record<string, unknown> }).toJSON()
-        : value;
+      const plain = window.graphRecords.readGraphRecord(value);
       result.push({ ...(plain as Record<string, unknown>), concept_uuid: key });
     }
     return result;
@@ -114,9 +107,8 @@ async function getFirstEntityUuid(page: Page): Promise<string> {
     // @ts-expect-error - window.ydoc is exposed by the app
     const ydoc = window.ydoc;
     if (!ydoc) return null;
-    const entityIds = ydoc.getArray('entityIds').toArray();
-    if (entityIds.length === 0) return null;
-    return String(entityIds[0]);
+    const first = ydoc.getMap('entities').keys().next();
+    return first.done ? null : String(first.value);
   });
   if (!uuid) throw new Error('No entities found in Y.js document');
   return uuid;
@@ -133,9 +125,9 @@ async function setYjsEdgeField(
       // @ts-expect-error - window.ydoc is exposed by the app
       const edgesMap = window.ydoc.getMap('edges');
       const existing = edgesMap.get(uuid);
-      const plain = typeof existing?.toJSON === 'function' ? existing.toJSON() : existing;
-      if (plain) {
-        edgesMap.set(uuid, { ...plain, [field]: val });
+      if (!existing || !window.graphRecords.setGraphField(existing, field, val, window.graphSchema,
+        { expectedTypedScope: existing.get('typed') })) {
+        throw new Error(`Could not update ${field} on edge ${uuid}`);
       }
     },
     { uuid: edgeUuid, field: fieldName, val: value },
@@ -153,9 +145,9 @@ async function setYjsEntityField(
       // @ts-expect-error - window.ydoc is exposed by the app
       const entitiesMap = window.ydoc.getMap('entities');
       const existing = entitiesMap.get(uuid);
-      const plain = typeof existing?.toJSON === 'function' ? existing.toJSON() : existing;
-      if (plain) {
-        entitiesMap.set(uuid, { ...plain, [field]: val });
+      if (!existing || !window.graphRecords.setGraphField(existing, field, val, window.graphSchema,
+        { expectedTypedScope: existing.get('typed') })) {
+        throw new Error(`Could not update ${field} on entity ${uuid}`);
       }
     },
     { uuid: entityUuid, field: fieldName, val: value },
@@ -172,7 +164,7 @@ async function getYjsEdgeField(
       // @ts-expect-error - window.ydoc is exposed by the app
       const edgesMap = window.ydoc.getMap('edges');
       const existing = edgesMap.get(uuid);
-      const plain = typeof existing?.toJSON === 'function' ? existing.toJSON() : existing;
+      const plain = window.graphRecords.readGraphRecord(existing);
       return plain ? (plain as Record<string, unknown>)[field] : undefined;
     },
     { uuid: edgeUuid, field: fieldName },
@@ -189,7 +181,7 @@ async function getYjsEntityField(
       // @ts-expect-error - window.ydoc is exposed by the app
       const entitiesMap = window.ydoc.getMap('entities');
       const existing = entitiesMap.get(uuid);
-      const plain = typeof existing?.toJSON === 'function' ? existing.toJSON() : existing;
+      const plain = window.graphRecords.readGraphRecord(existing);
       return plain ? (plain as Record<string, unknown>)[field] : undefined;
     },
     { uuid: entityUuid, field: fieldName },
@@ -410,7 +402,7 @@ Then(
       // @ts-expect-error - window.ydoc is exposed by the app
       if (!window.ydoc) return 0;
       // @ts-expect-error - accessing Y.js API
-      return window.ydoc.getArray('entityIds').length;
+      return window.ydoc.getMap('entities').size;
     });
     expect(count).toBeGreaterThanOrEqual(minCount);
   },
