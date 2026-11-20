@@ -21,6 +21,20 @@
  */
 export const RELEASES = [
   {
+    version: '0.18',
+    date: '2026-11-20',
+    title: 'Undo, Changes, and easier layout',
+    changes: [
+      'Use **Undo** and **Redo** in the bottom toolbar to step through your own map edits. Wiki edits have their own history, so undoing while you write leaves the map alone.',
+      '`Delete` and `Backspace` remove concepts without a confirmation. **Undo** brings back the deleted concepts and their wiki text.',
+      'Open **Changes** to see recent saved edits, including moves, renames, and wiki activity. A dot on the tab tells you when someone else has made changes you have not seen.',
+      'Filter **Changes** by **Contributor** or **Change type**. The list keeps your place when you switch to **To-do**. Choose **New changes** to jump to the latest activity.',
+      'Open **Layout** to arrange only the selected cards. **Snap to grid** moves them to the nearest grid points even when the grid is hidden, and **Undo** puts them back.',
+      'Use the bottom toolbar to cut, copy, paste, or fit the map. Open **Help** beside it or press `?` for the manual and shortcuts.',
+      'Administrators can see who is editing and which knowledge bases they have open.',
+    ],
+  },
+  {
     version: '0.17',
     date: '2026-11-05',
     title: 'A manual, tooltips, and copy & paste',
