@@ -122,7 +122,7 @@ export function FloatingButtonBar({
               aria-disabled={isAnimating}
             >
               <Maximize className="w-4 h-4" />
-              <span>Fit Map</span>
+              <span>Fit map</span>
             </Button>
           </Hint>
           {onFcoseLayout && <Tooltip>

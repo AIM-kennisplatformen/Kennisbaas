@@ -54,7 +54,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-bottom',
             term: 'Bottom corners',
-            body: 'Bottom left, a line says whether your changes are saved. Bottom right, one bar groups **Cut**, **Copy**, **Paste**, **Undo** and **Redo**, and **Fit Map**. The round open-book **Help** button overlaps the bar and opens this manual. You can also press **?**.',
+            body: 'Bottom left, a line says whether your changes are saved. Bottom right, one bar groups **Cut**, **Copy**, **Paste**, **Undo** and **Redo**, and **Fit map**. The round open-book **Help** button overlaps the bar and opens this manual. You can also press **?**.',
           },
           {
             id: 'screen-help',
@@ -84,8 +84,8 @@ export const MANUAL_TABS = [
           },
           {
             id: 'fit-map',
-            term: 'Fit Map',
-            body: '**Fit Map** at the bottom right brings the whole map into view. It also closes the open concept and clears the selection.',
+            term: 'Fit map',
+            body: '**Fit map** at the bottom right brings the whole map into view. It also closes the open concept and clears the selection.',
             commands: ['view.fitMap'],
           },
           {
@@ -114,7 +114,7 @@ export const MANUAL_TABS = [
           {
             id: 'concept-add',
             term: 'Add',
-            body: 'Double-click empty canvas, or right-click it and choose **Add Concept**. Pick a type, then type the name. `Esc` in the type list keeps it untyped for now: a UFC, an Unidentified Flying Concept.',
+            body: 'Double-click empty canvas, or right-click it and choose **Add concept**. Pick a type, then type the name. `Esc` in the type list keeps it untyped for now: a UFC, an unidentified flying concept.',
           },
           {
             id: 'concept-types',
@@ -125,13 +125,13 @@ export const MANUAL_TABS = [
           {
             id: 'concept-rename',
             term: 'Rename',
-            body: 'Double-click the card, click the title in the panel (or press `Enter` on it), or right-click the card and choose **Edit Title**. `Enter`, `Tab` or clicking elsewhere keeps the new title; `Esc` puts the old one back, and in the panel it also closes the panel. Everyone sees the change as you type.',
+            body: 'Double-click the card, click the title in the panel (or press `Enter` on it), or right-click the card and choose **Edit title**. `Enter`, `Tab` or clicking elsewhere keeps the new title; `Esc` puts the old one back, and in the panel it also closes the panel. Everyone sees the change as you type.',
             commands: ['node.startRename'],
           },
           {
             id: 'concept-change-type',
             term: 'Change type',
-            body: 'Right-click the card and choose **Change Type**.',
+            body: 'Right-click the card and choose **Change type**.',
           },
           {
             id: 'concept-move',
@@ -141,7 +141,7 @@ export const MANUAL_TABS = [
           {
             id: 'concept-delete',
             term: 'Delete',
-            body: '`Backspace` or `Delete` removes the open concept, or right-click the card and choose **Delete Concept**. Its relations go with it, and links to it in other pages show it is gone. You are not asked first: `Mod+Z` brings the concept back with its relations and its wiki text.',
+            body: '`Backspace` or `Delete` removes the open concept, or right-click the card and choose **Delete concept**. Its relations go with it, and links to it in other pages show it is gone. You are not asked first: `Mod+Z` brings the concept back with its relations and its wiki text.',
             commands: ['node.delete'],
           },
           {
@@ -176,20 +176,20 @@ export const MANUAL_TABS = [
           {
             id: 'relation-label',
             term: 'Name a relation',
-            body: 'The name opens for typing right after you connect. Later, double-click the arrow, or right-click it and choose **Edit Label**. `Enter` keeps the name; `Esc` puts the old one back. A relation without a name shows `????`.',
+            body: 'The name opens for typing right after you connect. Later, double-click the arrow, or right-click it and choose **Edit label**. `Enter` keeps the name; `Esc` puts the old one back. A relation without a name shows `????`.',
             commands: ['edge.startEditLabel'],
           },
           {
             id: 'relation-direction',
             term: 'Direction',
-            body: 'The arrow shows how the name reads, for example “plays”. Right-click it and choose **Flip Direction** to turn the arrow around; it then shows the name for the other way, such as “played by”, and asks for one if it has none yet.',
+            body: 'The arrow shows how the name reads, for example “plays”. Right-click it and choose **Flip direction** to turn the arrow around; it then shows the name for the other way, such as “played by”, and asks for one if it has none yet.',
             figure: 'direction',
             commands: ['edge.flipDirection'],
           },
           {
             id: 'relation-delete',
             term: 'Delete a relation',
-            body: 'Right-click the arrow and choose **Delete Relation**. Links in the wiki that relied on it then show the relation is missing.',
+            body: 'Right-click the arrow and choose **Delete relation**. Links in the wiki that relied on it then show the relation is missing.',
             commands: ['edge.delete'],
           },
         ],
@@ -310,7 +310,7 @@ export const MANUAL_TABS = [
           {
             id: 'selection-layout',
             term: 'Arrange a selection',
-            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make columns**, **Make Circle** and **Make Network** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
+            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make columns**, **Make circle** and **Make network** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
           },
           {
             id: 'layout-rows-columns',
@@ -320,7 +320,7 @@ export const MANUAL_TABS = [
           {
             id: 'selected-layout-algorithms',
             term: 'Automatic arrangements',
-            body: '**Make Circle** arranges the selected concepts in a ring using AVSDF. **Make Network** uses fCoSE to arrange them around their relations. Both commands use only the selected concepts and the relations between them. Unselected concepts stay where they are.',
+            body: '**Make circle** arranges the selected concepts in a ring using AVSDF. **Make network** uses fCoSE to arrange them around their relations. Both commands use only the selected concepts and the relations between them. Unselected concepts stay where they are.',
           },
           {
             id: 'layout-transitions',
@@ -369,7 +369,7 @@ export const MANUAL_TABS = [
           {
             id: 'copy-menu',
             term: 'From the menu',
-            body: 'Right-click a selected card and **Copy**, **Cut**, **Duplicate** and **Delete** act on the whole selection; the menu says how many. On a card that is not selected they act on that card alone. Right-click empty canvas and choose **Paste Here** to paste at that spot; it stays greyed out until you have copied concepts.',
+            body: 'Right-click a selected card and **Copy**, **Cut**, **Duplicate** and **Delete** act on the whole selection; the menu says how many. On a card that is not selected they act on that card alone. Right-click empty canvas and choose **Paste here** to paste at that spot; it stays greyed out until you have copied concepts.',
           },
           {
             id: 'copy-toolbar',

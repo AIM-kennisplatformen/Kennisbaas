@@ -51,7 +51,7 @@ Feature: Dynamic zoom-out limit
     And I zoom out repeatedly with the mouse wheel
     Then the graph bounding box should occupy approximately 60% of the available viewport
 
-  Scenario: Fit Map is not clamped by a stale zoom-out minimum on a large graph
+  Scenario: Fit map is not clamped by a stale zoom-out minimum on a large graph
     Given the graph has been expanded with many widely spread nodes
     When I fit the map from the toolbar
     Then no node should be clipped by the viewport

@@ -587,22 +587,22 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await context.screen.getByTestId('rf__node-entity-a').click({ button: 'right' });
       await expect.element(context.screen.getByTestId('graph-context-menu')).toBeVisible();
     });
-    Then('it offers "Copy 2 Concepts", "Cut 2 Concepts", "Duplicate 2 Concepts" and "Delete 2 Concepts" with platform shortcut hints and no rename', () => {
+    Then('it offers "Copy 2 concepts", "Cut 2 concepts", "Duplicate 2 concepts" and "Delete 2 concepts" with platform shortcut hints and no rename', () => {
       expect([
-        ['context-menu-copy', 'Copy 2 Concepts', formatShortcut('C')],
-        ['context-menu-cut', 'Cut 2 Concepts', formatShortcut('X')],
-        ['context-menu-duplicate', 'Duplicate 2 Concepts', formatShortcut('D')],
-        ['context-menu-delete-concept', 'Delete 2 Concepts', DELETE_HINT],
+        ['context-menu-copy', 'Copy 2 concepts', formatShortcut('C')],
+        ['context-menu-cut', 'Cut 2 concepts', formatShortcut('X')],
+        ['context-menu-duplicate', 'Duplicate 2 concepts', formatShortcut('D')],
+        ['context-menu-delete-concept', 'Delete 2 concepts', DELETE_HINT],
       ].map(([testId]) => [testId, menuLabel(testId), menuHint(testId)])).toEqual([
-        ['context-menu-copy', 'Copy 2 Concepts', formatShortcut('C')],
-        ['context-menu-cut', 'Cut 2 Concepts', formatShortcut('X')],
-        ['context-menu-duplicate', 'Duplicate 2 Concepts', formatShortcut('D')],
-        ['context-menu-delete-concept', 'Delete 2 Concepts', DELETE_HINT],
+        ['context-menu-copy', 'Copy 2 concepts', formatShortcut('C')],
+        ['context-menu-cut', 'Cut 2 concepts', formatShortcut('X')],
+        ['context-menu-duplicate', 'Duplicate 2 concepts', formatShortcut('D')],
+        ['context-menu-delete-concept', 'Delete 2 concepts', DELETE_HINT],
       ]);
       expect(menuItem('context-menu-edit-title')).toBeNull();
       expect(menuItem('context-menu-copy').getAttribute('aria-keyshortcuts')).toBe(IS_MAC ? 'Meta+C' : 'Control+C');
     });
-    When('I choose "Delete 2 Concepts"', async () => {
+    When('I choose "Delete 2 concepts"', async () => {
       await context.screen.getByTestId('context-menu-delete-concept').click();
     });
     Then('both concepts and their relation "edge-a-b" are deleted', async () => {
@@ -620,13 +620,13 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await context.screen.getByTestId('rf__node-entity-a').click({ button: 'right' });
       await expect.element(context.screen.getByTestId('graph-context-menu')).toBeVisible();
     });
-    Then('it offers "Copy", "Cut", "Duplicate", "Edit Title" and "Delete Concept"', () => {
+    Then('it offers "Copy", "Cut", "Duplicate", "Edit title" and "Delete concept"', () => {
       expect(['context-menu-copy', 'context-menu-cut', 'context-menu-duplicate', 'context-menu-edit-title', 'context-menu-delete-concept']
-        .map(menuLabel)).toEqual(['Copy', 'Cut', 'Duplicate', 'Edit Title', 'Delete Concept']);
+        .map(menuLabel)).toEqual(['Copy', 'Cut', 'Duplicate', 'Edit title', 'Delete concept']);
     });
   });
 
-  Scenario('Paste Here pastes at the clicked point and waits for something to paste', ({ Given, When, Then }) => {
+  Scenario('Paste here pastes at the clicked point and waits for something to paste', ({ Given, When, Then }) => {
     let context;
     Given('a canvas where "The Neon Collective" is selected', async () => {
       context = await setup({ initialSelectedIds: ['entity-b'] });
@@ -634,12 +634,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     When('I open the canvas menu', async () => {
       await openCanvasMenu(context.screen);
     });
-    Then('"Paste Here" is disabled', async () => {
+    Then('"Paste here" is disabled', async () => {
       await expect.element(context.screen.getByTestId('context-menu-paste-here')).toHaveAttribute('aria-disabled', 'true');
       await userEvent.keyboard('{Escape}');
       await expect.element(context.screen.getByTestId('graph-context-menu')).not.toBeInTheDocument();
     });
-    When('I copy with the keyboard and choose "Paste Here" at a point on the canvas', async () => {
+    When('I copy with the keyboard and choose "Paste here" at a point on the canvas', async () => {
       context.size = nodeSize('entity-b');
       await userEvent.copy();
       context.transform = viewport();
@@ -676,7 +676,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       });
       graphClipboardStore.setCopy({ payload, ...serializeClipboardPayload(payload) });
     });
-    When('I choose "Paste Here" at a point on the canvas', async () => {
+    When('I choose "Paste here" at a point on the canvas', async () => {
       await openCanvasMenu(context.screen);
       await context.screen.getByTestId('context-menu-paste-here').click();
     });
@@ -760,7 +760,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
   });
 
-  Scenario('A cut whose clipboard write fails can still be put back with Paste Here', ({ Given, When, Then }) => {
+  Scenario('A cut whose clipboard write fails can still be put back with Paste here', ({ Given, When, Then }) => {
     let context;
     let writeSpy;
     Given('a canvas where the system clipboard refuses writes', async () => {
@@ -771,7 +771,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await context.screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
       await context.screen.getByTestId('context-menu-cut').click();
     });
-    Then('"entity-b" is gone and the message says to use Paste Here in this tab', async () => {
+    Then('"entity-b" is gone and the message says to use Paste here in this tab', async () => {
       await expect.poll(() => context.ydoc.getMap('entities').has('entity-b')).toBe(false);
       expect(writeSpy).toHaveBeenCalled();
       await expect.element(context.screen.getByTestId('graph-notice')).toHaveTextContent(CUT_IN_TAB_MESSAGE);
@@ -791,7 +791,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       expect(entities(context.ydoc)).toHaveLength(1);
     });
-    When('I choose "Paste Here" at a point on the canvas', async () => {
+    When('I choose "Paste here" at a point on the canvas', async () => {
       await openCanvasMenu(context.screen);
       await context.screen.getByTestId('context-menu-paste-here').click();
     });
@@ -819,7 +819,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     Then('a copy titled "Luna Rivers (copy)" is added', () => {
       expect(entities(context.ydoc).map(({ label }) => label).sort()).toEqual(['Luna Rivers', 'Luna Rivers (copy)']);
     });
-    When('I choose "Paste Here" at a point on the canvas', async () => {
+    When('I choose "Paste here" at a point on the canvas', async () => {
       await openCanvasMenu(context.screen);
       await context.screen.getByTestId('context-menu-paste-here').click();
     });
@@ -852,7 +852,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       );
       expect(entities(context.ydoc).map(({ concept_uuid: id }) => id)).toEqual(['entity-a']);
     });
-    When('there is room again and I choose "Paste Here" at a point on the canvas', async () => {
+    When('there is room again and I choose "Paste here" at a point on the canvas', async () => {
       context.ydoc.transact(() => {
         const edges = context.ydoc.getMap('edges');
         for (let index = 0; index < 9_999; index += 1) edges.delete(`filler-${index}`);
@@ -921,7 +921,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       expect(context.ydoc.getMap('entities').has('entity-b')).toBe(true);
       expect([...context.ydoc.getMap('edges').keys()].sort()).toEqual(['edge-a-b', 'edge-b-a']);
     });
-    When('I choose "Paste Here" at a point on the canvas', async () => {
+    When('I choose "Paste here" at a point on the canvas', async () => {
       await openCanvasMenu(context.screen);
       await context.screen.getByTestId('context-menu-paste-here').click();
     });
@@ -1040,7 +1040,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
   });
 
-  Scenario('A copy whose clipboard write fails stays available for Paste Here', ({ Given, When, Then, And }) => {
+  Scenario('A copy whose clipboard write fails stays available for Paste here', ({ Given, When, Then, And }) => {
     let context;
     let writeSpy;
     Given('a canvas where the system clipboard refuses writes', async () => {
@@ -1067,7 +1067,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       expect(entities(context.ydoc)).toHaveLength(2);
     });
-    And('I choose "Paste Here" at a point on the canvas', async () => {
+    And('I choose "Paste here" at a point on the canvas', async () => {
       await openCanvasMenu(context.screen);
       await context.screen.getByTestId('context-menu-paste-here').click();
     });

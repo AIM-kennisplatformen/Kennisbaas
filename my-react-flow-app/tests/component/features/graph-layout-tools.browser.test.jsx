@@ -121,8 +121,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I open the selection layout menu', () => menu().click());
     Then('every selection layout command is unavailable', async () => {
       const labels = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((item) => item.textContent.trim());
-      expect(labels).toContain('Make Circle');
-      expect(labels).toContain('Make Network');
+      expect(labels).toContain('Make circle');
+      expect(labels).toContain('Make network');
       expect(labels).not.toContain('Apply layout');
       expect(labels).toContain('Make columns');
       expect(labels).not.toContain('Make grid');
@@ -131,8 +131,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(screen.getByRole('menuitem', { name: 'Snap to grid', exact: true })).toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make row', exact: true })).toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make columns', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make Circle', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make Network', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make circle', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make network', exact: true })).toHaveAttribute('data-disabled');
     });
     When('I select one concept', async () => {
       await userEvent.keyboard('{Escape}');
@@ -145,8 +145,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(screen.getByRole('menuitem', { name: 'Snap to grid', exact: true })).not.toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make row', exact: true })).toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make columns', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make Circle', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make Network', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make circle', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make network', exact: true })).toHaveAttribute('data-disabled');
     });
   });
   ScenarioOutline('Arranging a selection preserves its members and is one undo step', ({ Given, When, Then, And }, values) => {
@@ -193,7 +193,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       for (const id of SELECTED) {
         expect(Number.isFinite(position(id).x) && Number.isFinite(position(id).y)).toBe(true);
       }
-      if (values.arrangement === 'Make Circle') {
+      if (values.arrangement === 'Make circle') {
         const byId = new Map(flow.getNodes().map((node) => [node.id, node]));
         const centers = SELECTED.map((id) => ({
           x: position(id).x + byId.get(id).measured.width / 2,

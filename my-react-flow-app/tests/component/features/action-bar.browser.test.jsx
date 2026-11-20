@@ -14,7 +14,7 @@ let activeControl;
 let restingFill;
 
 const control = (name) => name === 'fit'
-  ? screen.getByRole('button', { name: 'Fit Map', exact: true })
+  ? screen.getByRole('button', { name: 'Fit map', exact: true })
   : screen.getByTestId(name === 'help' ? 'help-button' : ['undo', 'redo'].includes(name) ? `${name}-button` : `clipboard-${name}-button`);
 
 async function renderBar(unavailable = false) {

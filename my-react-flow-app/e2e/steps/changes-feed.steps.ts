@@ -876,11 +876,11 @@ When('Alice flips an existing arrow through its real direction command', async (
     && typeof record.label_backward === 'string' && record.label_backward.trim() !== '');
   if (!state.directionArrow) throw new Error('The seed has no supported arrow with both directional labels');
   await state.alice.page.getByRole('button', { name: 'Close panel', exact: true }).click();
-  await state.alice.page.getByRole('button', { name: 'Fit Map', exact: true }).click();
+  await state.alice.page.getByRole('button', { name: 'Fit map', exact: true }).click();
   await state.alice.graphPage.waitForViewportStable();
   await observeSavedProperty(state, 'direction');
   await state.alice.graphPage.contextClickEdgeById(String(state.directionArrow.arrow_uuid));
-  await state.alice.page.getByRole('button', { name: 'Flip Direction', exact: true }).click();
+  await state.alice.page.getByRole('button', { name: 'Flip direction', exact: true }).click();
   state.receipt = await acceptKnowledgebaseDocument(state.alice.page, state.alice.kbSlug);
 });
 Then('Bob sees the saved direction without changed endpoints or labels', async ({ scenarioKey }) => {
@@ -899,7 +899,7 @@ When('Alice changes the original musician to a band through the type selector', 
   const state = stateFor(scenarioKey);
   await observeSavedProperty(state, 'type-change');
   await state.alice.graphPage.getNodeById(state.before.concept_uuid).click({ button: 'right' });
-  await state.alice.page.getByRole('button', { name: 'Change Type', exact: true }).click();
+  await state.alice.page.getByRole('button', { name: 'Change type', exact: true }).click();
   await expect(state.alice.page.getByTestId('type-selector-menu')).toBeVisible();
   await state.alice.page.getByTestId('tsm-type-band').click();
   await expect.poll(async () => (await getYjsEntity(state.alice.page, state.before.concept_uuid))?.type_name).toBe('band');
@@ -1053,7 +1053,7 @@ When('Alice completes a real two-concept selected drag and durably accepts it', 
   const second = await getYjsEntity(state.alice.page, String(nearest.concept_uuid));
   if (!second) throw new Error('The second selected concept is unavailable');
   state.selectedBefore = [state.before, second];
-  await state.alice.page.getByRole('button', { name: 'Fit Map', exact: true }).click();
+  await state.alice.page.getByRole('button', { name: 'Fit map', exact: true }).click();
   await state.alice.graphPage.waitForViewportStable();
   for (const before of state.selectedBefore) {
     await state.alice.graphPage.getNodeById(before.concept_uuid).getByTestId('node-drag-handle').click({ modifiers: ['Shift'] });

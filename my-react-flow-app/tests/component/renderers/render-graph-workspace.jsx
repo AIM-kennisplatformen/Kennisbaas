@@ -160,7 +160,7 @@ function UndoLayer({
     detailPanelWidth: coveringPanelWidth,
     layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
   });
-  // The real selection and detail panel, so the toolbar's Fit Map and Clean-up layout act on them as in App.
+  // The real selection and detail panel, so the toolbar's Fit map and Clean-up layout act on them as in App.
   const selectedNode = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
   const { dispatch } = useCommandDispatch({
     nodes, selectedNode, fitView, setNodes, clearCcn, setContextMenu, contextMenuOpenRef, history,

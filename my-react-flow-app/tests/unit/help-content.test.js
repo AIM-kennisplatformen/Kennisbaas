@@ -89,11 +89,11 @@ describe('release notes', () => {
 
 describe('inline markup', () => {
   it('splits interface names and key combinations from plain text', () => {
-    expect(parseInline('Press `Mod+K` or click **Fit Map**.')).toEqual([
+    expect(parseInline('Press `Mod+K` or click **Fit map**.')).toEqual([
       { type: 'text', value: 'Press ' },
       { type: 'keys', keys: ['Mod', 'K'] },
       { type: 'text', value: ' or click ' },
-      { type: 'ui', value: 'Fit Map' },
+      { type: 'ui', value: 'Fit map' },
       { type: 'text', value: '.' },
     ]);
   });
@@ -112,7 +112,7 @@ describe('inline markup', () => {
   });
 
   it('strips the markers for search and checks', () => {
-    expect(plainText('Press `Mod+K` or click **Fit Map**.')).toBe('Press Mod+K or click Fit Map.');
+    expect(plainText('Press `Mod+K` or click **Fit map**.')).toBe('Press Mod+K or click Fit map.');
   });
 
   it('writes a shortcut as markup', () => {

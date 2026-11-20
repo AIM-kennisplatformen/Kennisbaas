@@ -36,7 +36,7 @@ export const CMD_NODE_START_RENAME = 'node.startRename';
  */
 export const deleteNodeCommand = {
   id: CMD_NODE_DELETE,
-  label: 'Delete Concept',
+  label: 'Delete concept',
   category: 'node',
   skipWhenEditing: true,
 
@@ -71,7 +71,7 @@ export const deleteNodeCommand = {
  */
 export const startRenameNodeCommand = {
   id: CMD_NODE_START_RENAME,
-  label: 'Rename Concept',
+  label: 'Rename concept',
   category: 'node',
   skipWhenEditing: true,
 

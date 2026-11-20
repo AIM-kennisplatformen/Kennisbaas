@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('the ? key on real elements', () => {
   it('opens the manual from a button on the page', () => {
-    expect(shouldOpenHelp(press(mount('<div><button id="target">Fit Map</button></div>')))).toBe(true);
+    expect(shouldOpenHelp(press(mount('<div><button id="target">Fit map</button></div>')))).toBe(true);
   });
 
   it.each([

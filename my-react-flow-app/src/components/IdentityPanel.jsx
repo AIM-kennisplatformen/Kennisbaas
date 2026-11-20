@@ -213,10 +213,10 @@ function SwitchList({ currentKbSlug, currentTeamId, onEnter }) {
       <table aria-label="Knowledge base and team choices" className="w-full table-fixed border-separate border-spacing-0">
         <thead>
           <tr className="border-b border-slate-200">
-            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium tracking-wide text-slate-400">
               Knowledge base
             </th>
-            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium uppercase tracking-wide text-slate-400">
+            <th scope="col" className="w-1/2 px-2 pb-1.5 text-left text-[8px] font-medium tracking-wide text-slate-400">
               Team
             </th>
           </tr>
@@ -333,7 +333,7 @@ export function IdentityPanel({
               aria-label={`Knowledge base: ${kbName || 'none selected'}. Open knowledge base and team switcher.`}
               className="flex flex-col items-start gap-px rounded-l-lg px-2.5 py-1.5 text-left outline-none"
             >
-              <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-[8px] font-medium tracking-wide text-slate-400">
                 Knowledge base
               </span>
               <span data-testid="team-badge" className="max-w-[10.5rem] truncate text-[11px] font-semibold text-slate-800">
@@ -350,7 +350,7 @@ export function IdentityPanel({
               aria-label={`Team: ${teamName || 'none selected'}. Open knowledge base and team switcher.`}
               className="flex flex-col items-start gap-px px-2.5 py-1.5 text-left outline-none"
             >
-              <span className="text-[8px] font-medium uppercase tracking-wide text-slate-400">
+              <span className="text-[8px] font-medium tracking-wide text-slate-400">
                 Team
               </span>
               <span className="max-w-[9rem] truncate text-[11px] font-semibold text-slate-800">

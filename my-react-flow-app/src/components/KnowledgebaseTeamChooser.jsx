@@ -218,7 +218,6 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
                   style={{
                     fontSize: 13,
                     fontWeight: 600,
-                    textTransform: 'uppercase',
                     letterSpacing: 0.4,
                     color: '#6b7280',
                     margin: '0 0 8px',

@@ -178,7 +178,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('a tooltip says my team works in one domain and new concepts get it automatically', async () => {
       await expect.poll(() => visibleTooltip()?.textContent ?? '', { timeout: 250, interval: 10 })
-        .toContain('Your team works in one domain. New concepts get it once they have a type.');
+        .toContain('Your team uses one value for Domain. New concepts get it once they have a type.');
     });
   });
 
@@ -222,9 +222,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
       screen = await render(<MemoryRouter><FloatingButtonBar dispatch={() => {}} /></MemoryRouter>);
       await expect.element(screen.getByTestId('help-button')).toBeVisible();
     });
-    When('I press Tab until Fit Map has focus', async () => {
+    When('I press Tab until Fit map has focus', async () => {
       document.activeElement?.blur?.();
-      const fitMap = screen.getByRole('button', { name: 'Fit Map' }).element();
+      const fitMap = screen.getByRole('button', { name: 'Fit map' }).element();
       for (let presses = 0; presses < 5 && document.activeElement !== fitMap; presses += 1) {
         await userEvent.tab();
       }

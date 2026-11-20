@@ -75,9 +75,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
 
   Scenario('The editor hides the Clean-up layout button', ({ Given, Then }) => {
     Given('the editor\'s floating buttons are on screen', () => renderChrome());
-    Then('Clean-up layout is absent while Fit Map and help remain available', async () => {
+    Then('Clean-up layout is absent while Fit map and help remain available', async () => {
       expect(document.querySelector('[data-testid="cleanup-layout-button"]')).toBeNull();
-      await expect.element(screen.getByRole('button', { name: 'Fit Map', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('button', { name: 'Fit map', exact: true })).toBeVisible();
       await expect.element(screen.getByTestId('help-button')).toBeVisible();
     });
   });

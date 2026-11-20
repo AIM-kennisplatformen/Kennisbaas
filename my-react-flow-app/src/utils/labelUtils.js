@@ -1,11 +1,11 @@
 /**
- * Format a type_name for display: replace underscores with spaces.
+ * Format a type_name for display: replace underscores and capitalize the first letter.
  * @param {string} typeName - The raw type_name (e.g. "unidentified_flying_concept")
- * @returns {string} Formatted name (e.g. "unidentified flying concept")
+ * @returns {string} Formatted name (e.g. "Unidentified flying concept")
  */
 export function formatTypeName(typeName) {
   if (!typeName) return '';
-  return typeName.replace(/_/g, ' ');
+  return typeName[0].toUpperCase() + typeName.slice(1).replace(/_/g, ' ');
 }
 
 /**

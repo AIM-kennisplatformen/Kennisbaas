@@ -19,10 +19,10 @@ import { CLIPBOARD_SINK_ATTRIBUTE, isDialogOpen, keyTargetKind } from '../utils/
 
 export const UNREADABLE_CLIPBOARD_MESSAGE = 'The clipboard content could not be pasted.';
 export const CUT_TOO_LARGE_MESSAGE = 'These concepts are too large to move through the clipboard, so nothing was cut.';
-export const COPY_IN_TAB_MESSAGE = "Copied in this tab; the system clipboard wasn't available, so use Paste Here.";
+export const COPY_IN_TAB_MESSAGE = "Copied in this tab; the system clipboard wasn't available, so use Paste here.";
 export const COPY_FAILED_MESSAGE = 'The concepts could not be copied.';
 export const CUT_FAILED_MESSAGE = 'The concepts could not be cut.';
-export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste Here in this tab to put the concepts back.';
+export const CUT_IN_TAB_MESSAGE = 'Cut. The system clipboard was not available, so use Paste here in this tab to put the concepts back.';
 export const CUT_CHANGED_MESSAGE = 'These concepts changed while you were cutting them, so nothing was cut. Try again.';
 export const COPY_IMAGE_FAILED_MESSAGE = 'Copied concepts, but their image could not be copied.';
 export const CUT_IMAGE_FAILED_MESSAGE = 'Cut concepts, but their image could not be copied.';

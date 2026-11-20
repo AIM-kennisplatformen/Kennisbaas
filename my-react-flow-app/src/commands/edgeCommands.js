@@ -27,7 +27,7 @@ export const CMD_EDGE_START_EDIT_LABEL = 'edge.startEditLabel';
  */
 export const deleteEdgeCommand = {
   id: CMD_EDGE_DELETE,
-  label: 'Delete Relation',
+  label: 'Delete relation',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),
@@ -49,7 +49,7 @@ export const deleteEdgeCommand = {
  */
 export const flipEdgeDirectionCommand = {
   id: CMD_EDGE_FLIP_DIRECTION,
-  label: 'Flip Direction',
+  label: 'Flip direction',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),
@@ -85,7 +85,7 @@ export const flipEdgeDirectionCommand = {
  */
 export const startEditEdgeLabelCommand = {
   id: CMD_EDGE_START_EDIT_LABEL,
-  label: 'Edit Label',
+  label: 'Edit label',
   category: 'edge',
 
   canExecute: (_ctx, args) => Boolean(args?.edgeId),

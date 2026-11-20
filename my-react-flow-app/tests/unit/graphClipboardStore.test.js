@@ -187,7 +187,7 @@ describe('graphClipboardStore', () => {
     expect(store.getEntry()).toBeNull();
   });
 
-  it('mirrors a pasted payload for Paste Here and shares it with other tabs', () => {
+  it('mirrors a pasted payload for Paste here and shares it with other tabs', () => {
     const createChannel = createChannelNetwork();
     const tabA = createGraphClipboardStore({ createChannel });
     const tabB = createGraphClipboardStore({ createChannel });

@@ -53,7 +53,7 @@ export function SubsetTagControl({
         highlighted && 'rounded-sm ring-2 ring-blue-500 ring-offset-2',
       )}
     >
-      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400">
+      <span className="text-[10px] font-semibold tracking-[0.14em] text-stone-400">
         {label}
       </span>
       {selectedValues.map((selected) => {
@@ -81,14 +81,14 @@ export function SubsetTagControl({
           </span>
         );
         return readOnly ? (
-          <Hint key={selected} label={`Your team works in one ${label.toLowerCase()}. New concepts get it once they have a type.`} describes>
+          <Hint key={selected} label={`Your team uses one value for ${label}. New concepts get it once they have a type.`} describes>
             {tag}
           </Hint>
         ) : tag;
       })}
       {selectedValues.length === 0 && (
         <span className="text-xs text-stone-500">
-          Choose at least one {label.toLowerCase()} to finish this concept.
+          Choose at least one value for {label} to finish this concept.
         </span>
       )}
       {!readOnly && choices.length > 0 && (
@@ -104,7 +104,7 @@ export function SubsetTagControl({
           </PopoverTrigger>
           <PopoverContent className="w-64 p-0" align="start">
             <Command>
-              <CommandInput placeholder={`Find ${label.toLowerCase()}…`} />
+              <CommandInput placeholder={`Find ${label}…`} />
               <CommandList>
                 <CommandEmpty>No available values.</CommandEmpty>
                 {choices.map((choice) => {

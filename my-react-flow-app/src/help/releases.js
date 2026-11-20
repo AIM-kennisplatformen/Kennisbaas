@@ -23,11 +23,12 @@ export const RELEASES = [
   {
     version: '0.17',
     date: '2026-11-05',
-    title: 'a manual, tooltips, and copy & paste',
+    title: 'A manual, tooltips, and copy & paste',
     changes: [
       'A **?** button at the bottom right, or the `?` key, opens this manual. **Releases** shows what changed, and a small dot on **?** means there is something new.',
       'Point at a button without words and it says what it does, with its shortcut where it has one; buttons you reach with `Tab` say it too.',
       'Buttons in the management panels that act at once, such as **Revoke** and **Unassign**, say what they will do before you click.',
+      'Menus, form labels, and other controls now use sentence case. Names and titles you enter keep their original casing.',
       'When a panel or dialog closes, the button you return to no longer pops up a tooltip that takes your next `Esc`.',
       'Copy, cut and paste concepts with `Mod+C`, `Mod+X` and `Mod+V`, or from the right-click menu, which now acts on the whole selection. The relations between them and their wiki text come along, and pasted cards land under the pointer.',
       'A cut takes effect at once. The first paste in the same knowledge base, in the same tab and before you reload or close it, brings the concepts back with their relations and links; anywhere else a paste makes copies.',
@@ -35,14 +36,14 @@ export const RELEASES = [
       '`Delete` now also removes the selected concepts, after the same question as `Backspace`.',
       'Keys you press in a dialog, such as this manual, no longer act on the map behind it.',
       'The bottom toolbar has a **Snap grid** toggle with a dotted icon. Darker grid dots hide when zooming out brings them closer than 3 screen pixels, without turning snapping off. Dragging a selection onto the grid keeps its relative spacing.',
-      '**Layout** smoothly arranges selected cards into a row or a chosen number of columns, with 36-unit gaps. **Make columns** includes **1 column** instead of a separate column command. **Make Circle** and **Make Network** follow it directly. Unselected cards stay put, and each finished arrangement is one undo step; **Undo** during a transition cancels it without undoing earlier work.',
+      '**Layout** smoothly arranges selected cards into a row or a chosen number of columns, with 36-unit gaps. **Make columns** includes **1 column** instead of a separate column command. **Make circle** and **Make network** follow it directly. Unselected cards stay put, and each finished arrangement is one undo step; **Undo** during a transition cancels it without undoing earlier work.',
       'More prominent dashed snap lines align card borders and centers, with longer 6-pixel dashes and 3-pixel gaps. They appear and snap at the same 6-pixel distance, in the grid-dot color. Visible cards can supply guides up to 67% of the canvas size away along the guide. Guides also work on a whole selection, override the grid and release when you move the pointer farther.',
     ],
   },
   {
     version: '0.16',
     date: '2026-10-29',
-    title: 'saved means saved',
+    title: 'Saved means saved',
     changes: [
       'The status line confirms when your changes are safely stored, and at what time.',
       'Switching to another knowledge base first waits until your latest edits are saved. “Please wait a moment” covers the switch; if it fails, you can return to where you were.',
@@ -57,7 +58,7 @@ export const RELEASES = [
   {
     version: '0.15',
     date: '2026-09-25',
-    title: 'warm paper, and every panel by keyboard',
+    title: 'Warm paper, and every panel by keyboard',
     changes: [
       'Accepting a team invitation signs you in and takes you to your knowledge bases.',
       'Sign-in and management screens have a warm paper look with clear focus outlines.',
@@ -68,7 +69,7 @@ export const RELEASES = [
   {
     version: '0.14',
     date: '2026-09-06',
-    title: 'safe through a dropped connection',
+    title: 'Safe through a dropped connection',
     changes: [
       'When the connection drops, a countdown shows how long you can keep editing. After that, editing pauses until you are back online, so nothing is lost silently.',
       'A line at the bottom left tells you whether your changes are saved.',
@@ -77,7 +78,7 @@ export const RELEASES = [
   {
     version: '0.13',
     date: '2026-09-03',
-    title: 'a public view, steadier editing',
+    title: 'A public view, steadier editing',
     changes: [
       'Switching to another team in the same knowledge base takes effect straight away.',
       'Creating a concept from a wiki link works end to end: it gets its type, joins the to-do list, and the page you are writing stays open.',
@@ -88,7 +89,7 @@ export const RELEASES = [
   {
     version: '0.12',
     date: '2026-08-30',
-    title: 'domains, and a drawer for management',
+    title: 'Domains, and a drawer for management',
     changes: [
       'Teams, Knowledge bases, Users and your Account open in a drawer over the editor, with tabs. The browser’s Back returns to the previous tab.',
       'When your sign-in expires, a dialog asks you to sign in again and brings you back.',
@@ -114,7 +115,7 @@ export const RELEASES = [
   {
     version: '0.10',
     date: '2026-07-09',
-    title: 'accounts, teams and knowledge bases',
+    title: 'Accounts, teams and knowledge bases',
     changes: [
       'Sign in with your email address and password, and reset a forgotten password by email.',
       'Administrators add people by invitation; invitees choose their own password.',
@@ -129,7 +130,7 @@ export const RELEASES = [
   {
     version: '0.9',
     date: '2026-06-25',
-    title: 'deleting asks first',
+    title: 'Deleting asks first',
     changes: [
       '`Backspace` or `Delete` removes the open concept after you confirm, and the removal now survives a reload.',
     ],
@@ -146,7 +147,7 @@ export const RELEASES = [
   {
     version: '0.7',
     date: '2026-06-11',
-    title: 'a real writing tool',
+    title: 'A real writing tool',
     changes: [
       'Select text to format it: bold, italic, code, headings, lists, quotes and code blocks. `Mod+B`, `Mod+I` and the list shortcuts work too, and typing `- ` or `1. ` starts a list.',
       'Type `[[` to link a concept, with suggestions as you type. Choosing one also relates the two concepts if they were not related yet.',
@@ -160,13 +161,13 @@ export const RELEASES = [
   {
     version: '0.6',
     date: '2026-04-16',
-    title: 'build the map by hand',
+    title: 'Build the map by hand',
     changes: [
       'Double-click empty space to add a concept and pick its type; `Esc` keeps it untyped for now.',
       'Double-click a card to rename it where it is.',
-      'Right-click the canvas, a concept or a relation for what you can do there, including **Change Type** and **Flip Direction**.',
+      'Right-click the canvas, a concept or a relation for what you can do there, including **Change type** and **Flip direction**.',
       'Drag from the dots on a card’s edge to another card to relate them, or onto empty space to create a related concept in one go.',
-      'Name a relation right on its line. **Flip Direction** turns the arrow around and shows the label for the other way.',
+      'Name a relation right on its line. **Flip direction** turns the arrow around and shows the label for the other way.',
       '`Shift`-click or drag a box to select several concepts.',
       'A slowly moving red line circles concepts that are not finished.',
     ],
@@ -174,7 +175,7 @@ export const RELEASES = [
   {
     version: '0.5',
     date: '2026-04-13',
-    title: 'a new panel, and others in view',
+    title: 'A new panel, and others in view',
     changes: [
       'Avatars at the top right show who else is in the knowledge base.',
       'Wiki pages are saved in the knowledge base itself, and several people can write in the same page at once.',
@@ -187,7 +188,7 @@ export const RELEASES = [
   {
     version: '0.4',
     date: '2026-02-12',
-    title: 'editing together',
+    title: 'Editing together',
     changes: [
       'Several people can work in the same knowledge base at once. New concepts, edits and moved cards appear for everyone straight away.',
       'After a dropped connection the editor reconnects and catches up.',
@@ -196,9 +197,9 @@ export const RELEASES = [
   {
     version: '0.3',
     date: '2025-11-29',
-    title: 'what still needs work',
+    title: 'What still needs work',
     changes: [
-      '**Fit Map** brings the whole graph into view, and a layout menu offers several automatic arrangements.',
+      '**Fit map** brings the whole graph into view, and a layout menu offers several automatic arrangements.',
       'A to-do tab on the left lists concepts that are not finished; click one to open it with the missing field highlighted.',
       'Unfinished concepts show their title in a handwritten-style font.',
     ],
@@ -206,7 +207,7 @@ export const RELEASES = [
   {
     version: '0.2',
     date: '2025-10-31',
-    title: 'a page for every concept',
+    title: 'A page for every concept',
     changes: [
       'Click a concept to open its wiki page beside the map.',
       'Wiki links in a page take you to the concept they name.',
@@ -216,7 +217,7 @@ export const RELEASES = [
   {
     version: '0.1',
     date: '2025-10-24',
-    title: 'the graph on screen',
+    title: 'The graph on screen',
     changes: [
       'The knowledge graph is drawn as a map of cards and arrows.',
       'The map lays itself out, so related concepts end up near each other.',

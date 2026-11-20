@@ -40,7 +40,7 @@ Feature: Tooltips name controls and their shortcuts
 
   Scenario: Focus moved by code after a Tab opens no tooltip
     Given the editor's floating buttons are on screen
-    When I press Tab until Fit Map has focus
+    When I press Tab until Fit map has focus
     And the help button receives focus from code
     Then no tooltip is open for the help button
 

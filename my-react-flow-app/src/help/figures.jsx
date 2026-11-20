@@ -176,7 +176,7 @@ const DRAWINGS = {
       <Arrow x1={36} y1={48} x2={96} y2={48} head="start" />
       <rect x={48} y={43.5} width={36} height={8} rx={1.5} fill="#fff" fillOpacity={0.85} />
       <Label x={66} y={49.5} size={5}>played by</Label>
-      <Label x={66} y={33} size={4.4} color={C.muted}>Flip Direction</Label>
+      <Label x={66} y={33} size={4.4} color={C.muted}>Flip direction</Label>
     </>
   ),
 
@@ -251,7 +251,7 @@ const DRAWINGS = {
     <>
       <rect x={4} y={6} width={124} height={52} rx={4} fill={C.open} />
       <Label x={10} y={18} size={7} color={C.ink} anchor="start" weight={600}>Data catalogue</Label>
-      <Label x={10} y={33} size={4.4} color={C.muted} anchor="start" weight={600}>DOMAIN</Label>
+      <Label x={10} y={33} size={4.4} color={C.muted} anchor="start" weight={600}>Domain</Label>
       <rect x={34} y={27} width={50} height={9} rx={4.5} fill="#fff" fillOpacity={0.6} stroke="#d6d3d1" strokeWidth={0.6} />
       <Label x={55} y={33.2} size={4.4} color={C.inkSoft}>Data Quality</Label>
       <Label x={78} y={33.2} size={4.4} color={C.muted}>×</Label>
@@ -267,9 +267,9 @@ const DRAWINGS = {
   presence: () => (
     <>
       <rect x={3} y={18} width={126} height={26} rx={4} fill="#fff" stroke={C.slate} />
-      <Label x={7} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>KNOWLEDGE BASE</Label>
+      <Label x={7} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>Knowledge base</Label>
       <Label x={7} y={35} size={5.5} color={C.ink} anchor="start" weight={600}>Music</Label>
-      <Label x={47} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>TEAM</Label>
+      <Label x={47} y={26} size={4.4} color={C.muted} anchor="start" weight={600}>Team</Label>
       <Label x={47} y={35} size={5.5} color={C.ink} anchor="start" weight={600}>Curators</Label>
       <circle cx={84} cy={31} r={10.5} fill="#14b8a6" stroke="#fff" strokeWidth={1.4} />
       <Label x={84} y={33} size={6} color="#fff" weight={600}>Ad</Label>

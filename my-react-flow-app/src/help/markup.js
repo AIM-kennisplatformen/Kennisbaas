@@ -1,7 +1,7 @@
 /**
  * The small inline markup used in the manual and the release notes.
  *
- *   **Fit Map**   an interface name, printed in bold
+ *   **Fit map**   an interface name, printed in bold
  *   `Mod+K`       a key combination, printed as key chips (platform-aware)
  *   `[[`          anything between backticks that is not a key combination is
  *                 literal typed text, printed as code ("- ", "[[", "????")

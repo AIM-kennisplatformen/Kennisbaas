@@ -103,7 +103,8 @@ describe('validation and matching', () => {
 
 describe('labels, slugs, colors, URLs, and wiki fallbacks', () => {
   it('normalizes labels and allocates the first free suffix', () => {
-    expect(formatTypeName('unidentified_flying_concept')).toBe('unidentified flying concept');
+    expect(formatTypeName('unidentified_flying_concept')).toBe('Unidentified flying concept');
+    expect(formatTypeName('API_endpoint')).toBe('API endpoint');
     expect(ensureUniqueLabel('Name', [{ label: 'name' }, { label: 'Name (2)' }])).toBe('Name (3)');
   });
 

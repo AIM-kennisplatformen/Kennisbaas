@@ -45,7 +45,7 @@ Feature: Back-Navigation via Client-Side Routing
     And node "Luna Rivers" is the current central node
 
   # Regression: every command-layer CCN clear path must keep URL and CCN in sync
-  Scenario: Fit Map clears the central node route
+  Scenario: Fit map clears the central node route
     When I focus the node titled "Luna Rivers"
     And I fit the map from the toolbar
     Then the URL should match the canonical knowledgebase root route "/kb/:slug"

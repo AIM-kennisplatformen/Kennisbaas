@@ -102,8 +102,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
   });
 
-  Scenario('Context-menu Edit Title opens the same canvas rename input', ({ When, Then }) => {
-    When('I choose Edit Title for UUID "entity-a" from its visible context menu', async () => {
+  Scenario('Context-menu Edit title opens the same canvas rename input', ({ When, Then }) => {
+    When('I choose Edit title for UUID "entity-a" from its visible context menu', async () => {
       await node('entity-a').click({ button: 'right' });
       await screen.getByTestId('context-menu-edit-title').click();
     });

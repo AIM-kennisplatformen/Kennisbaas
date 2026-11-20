@@ -24,7 +24,7 @@ export const CMD_VIEW_ZOOM_TO_100 = 'view.zoomTo100';
  */
 export const closeDetailPanelCommand = {
   id: CMD_NAV_CLOSE_DETAIL_PANEL,
-  label: 'Close Detail Panel',
+  label: 'Close detail panel',
   category: 'navigation',
 
   canExecute: (ctx) => ctx.detailPanelOpen,
@@ -40,7 +40,7 @@ export const closeDetailPanelCommand = {
  */
 export const closeContextMenuCommand = {
   id: CMD_NAV_CLOSE_CONTEXT_MENU,
-  label: 'Close Context Menu',
+  label: 'Close context menu',
   category: 'navigation',
 
   canExecute: (ctx) => ctx.contextMenuOpen,
@@ -56,7 +56,7 @@ export const closeContextMenuCommand = {
  */
 export const closeTypeSelectorCommand = {
   id: CMD_NAV_CLOSE_TYPE_SELECTOR,
-  label: 'Close Type Selector',
+  label: 'Close type selector',
   category: 'navigation',
 
   canExecute: (ctx) => ctx.tsmOpen,
@@ -73,7 +73,7 @@ export const closeTypeSelectorCommand = {
  */
 export const deselectAllCommand = {
   id: CMD_NAV_DESELECT_ALL,
-  label: 'Deselect All',
+  label: 'Deselect all',
   category: 'navigation',
   skipWhenEditing: true,
 
@@ -91,7 +91,7 @@ export const deselectAllCommand = {
  */
 export const fitMapCommand = {
   id: CMD_VIEW_FIT_MAP,
-  label: 'Fit Map',
+  label: 'Fit map',
   category: 'view',
 
   execute: (ctx) => {

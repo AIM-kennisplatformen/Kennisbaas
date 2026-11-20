@@ -385,7 +385,7 @@ const changesHandle = () => screen.getByRole('button', { name: 'Changes', exact:
 const todoHandle = () => screen.getByRole('button', { name: /^(?:\d+ todos|Hide todo list)$/i });
 async function onlyChangesOpen() {
   await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).toBeVisible();
-  await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('heading', { name: 'Unfinished items', exact: true })).not.toBeInTheDocument();
   expect(screen.getByRole('complementary').elements()).toHaveLength(1);
   await expect.element(screen.getByRole('list', { name: 'Retained changes', exact: true })).toBeVisible();
 }
@@ -668,7 +668,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I switch to Todo from the window edge', () => todoHandle().click());
     Then('Todo replaces Changes while the Changes tab returns to the window edge', async () => {
-      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished items', exact: true })).toBeVisible();
       await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).not.toBeInTheDocument();
       await expect.poll(() => changesHandle().element().getBoundingClientRect().left).toBe(0);
       expect(screen.getByRole('complementary').elements()).toHaveLength(1);
@@ -772,7 +772,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given('Bob Jansen is viewing Music with unfinished concept Nina Simone', () => openWorkspace(true));
     When('I open Todo', () => todoHandle().click());
     Then('Nina Simone needs a wiki article in Todo', async () => {
-      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished items', exact: true })).toBeVisible();
       await expect.element(screen.getByRole('button', { name: 'Nina Simone', exact: true })).toBeVisible();
       await expect.element(screen.getByText('Does not have a wiki article yet', { exact: true })).toBeVisible();
     });
@@ -780,7 +780,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('only the Changes drawer panel is open', onlyChangesOpen);
     When('I switch back to Todo', () => todoHandle().click());
     Then('only the Todo drawer panel is open', async () => {
-      await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('heading', { name: 'Unfinished items', exact: true })).toBeVisible();
       await expect.element(screen.getByRole('heading', { name: 'Changes', exact: true })).not.toBeInTheDocument();
       expect(screen.getByRole('complementary').elements()).toHaveLength(1);
     });

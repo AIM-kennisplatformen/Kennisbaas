@@ -230,7 +230,7 @@ function mergeEntries(existing, incoming, missing = [], oldest = null) {
 
 function assertFeedScope(page, kbId) {
   if (page?.kb_id !== kbId || !Array.isArray(page.items) || page.items.some((entry) => entry.kb_id !== kbId)) {
-    throw new Error('The Changes response does not belong to this knowledgebase.');
+    throw new Error('The changes response does not belong to this knowledgebase.');
   }
 }
 
@@ -248,7 +248,7 @@ function assertFilterChoices(choices, kbId) {
       || typeof actor.name !== 'string' || !actor.name || typeof actor.avatar?.initials !== 'string' || typeof actor.avatar?.color !== 'string')
     || new Set(choices.contributors.map((actor) => actor.user_id)).size !== choices.contributors.length
     || choices.categories.some((category) => typeof category !== 'string' || !category.trim() || category.length > 128)) {
-    throw new Error('The Changes filter choices do not belong to this knowledgebase or are invalid.');
+    throw new Error('The changes filter choices do not belong to this knowledgebase or are invalid.');
   }
 }
 
@@ -350,7 +350,7 @@ export function ChangesPanel({ active, kbId, accountId, kbSlug, token, cache, sc
   const privateError = accessError?.owner === owner ? accessError : null;
   if (privateError) return (
     <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
-      <p>Could not load Changes.</p><p>{privateError.message}</p>
+      <p>Could not load changes.</p><p>{privateError.message}</p>
       <button type="button" onClick={() => { setAccessError(null); refreshChoices(); }} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
     </div>
   );
@@ -448,10 +448,10 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
       const page = await authedJson(`/knowledgebases/${encodeURIComponent(kbSlug)}/changes${suffix}`, { signal: controller.signal });
       if (!isCurrent()) return null;
       assertFeedScope(page, kbId);
-      if (page.next_cursor !== null && typeof page.next_cursor !== 'string') throw new Error('The Changes cursor is invalid.');
+      if (page.next_cursor !== null && typeof page.next_cursor !== 'string') throw new Error('The changes cursor is invalid.');
       if (after === null && !filterQuery && (page.head_snapshot?.account_id !== accountId
         || !Number.isSafeInteger(page.head_snapshot.latest_other_content_sequence) || page.head_snapshot.latest_other_content_sequence < 0)) {
-        throw new Error('The Changes head snapshot does not belong to this account or is invalid.');
+        throw new Error('The changes head snapshot does not belong to this account or is invalid.');
       }
       return page;
     };
@@ -469,7 +469,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
           const visited = new Set();
           while (boundary && page.next_cursor !== null
             && (page.items.length === 0 || compareEntries(page.items[page.items.length - 1], boundary) < 0)) {
-            if (visited.has(page.next_cursor)) throw new Error('The Changes cursor did not advance.');
+            if (visited.has(page.next_cursor)) throw new Error('The changes cursor did not advance.');
             visited.add(page.next_cursor);
             page = await readPage(page.next_cursor);
             if (!page) return;
@@ -485,7 +485,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
             if (!isCurrent()) return;
             assertFeedScope(known, kbId);
             if (!Array.isArray(known.missing_ids) || known.missing_ids.some((id) => !chunk.includes(id))
-              || known.items.some((entry) => !chunk.includes(entry.group_id))) throw new Error('The known Changes response is invalid.');
+              || known.items.some((entry) => !chunk.includes(entry.group_id))) throw new Error('The known changes response is invalid.');
             incoming.push(...known.items);
             missing.push(...known.missing_ids);
           }
@@ -605,7 +605,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
   if (current.status === 'error') return (
     <>{choicesAlert}
     <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
-      <p>Could not load Changes.</p>
+      <p>Could not load changes.</p>
       <p>{current.message}</p>
       <button type="button" onClick={() => requestPage(null)} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
     </div>
@@ -618,7 +618,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
       {choicesAlert}
       {current.refreshError && (
         <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
-          <p>Could not refresh Changes.</p>
+          <p>Could not refresh changes.</p>
           <p>{current.refreshError}</p>
           <button type="button" onClick={refresh} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
         </div>

@@ -172,7 +172,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject, on
           <div className="shrink-0 border-b border-gray-700 px-4 py-4 pr-10">
             <h2 id={`${headingId}-${tab}`} className="flex items-center gap-2 text-lg font-semibold">
               {tab === 'todo' ? <ListTodo aria-hidden="true" className="size-5" /> : <History aria-hidden="true" className="size-5" />}
-              {tab === 'todo' ? 'Unfinished Items' : 'Changes'}
+              {tab === 'todo' ? 'Unfinished items' : 'Changes'}
             </h2>
             {tab === 'todo' && <p className="mt-1 text-sm text-gray-400">
               {`${count} node${count !== 1 ? 's' : ''} need${count === 1 ? 's' : ''} attention`}
@@ -187,7 +187,7 @@ export function SharedDrawer({ onSelectNode, navigationTargets, onGoToObject, on
                 <TodoItem key={entity.concept_uuid} entity={entity} issues={issues} schema={schema} onClick={selectTodo} />
               )) : canRead ? accessError ? (
               <div role="alert" className="space-y-3 p-4 text-sm text-gray-200">
-                <p>Could not load Changes.</p><p>{accessError.message}</p>
+                <p>Could not load changes.</p><p>{accessError.message}</p>
                 <button type="button" onClick={retry} className="rounded border border-gray-500 px-3 py-2 hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-white">Try again</button>
               </div>
             ) : (

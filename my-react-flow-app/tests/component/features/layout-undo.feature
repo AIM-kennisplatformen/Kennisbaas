@@ -6,9 +6,9 @@ Feature: Undoing a layout as one step
   Background:
     Given the graph with "Luna Rivers" and "The Neon Collective" is open
 
-  Scenario: The Clean-up layout button is visible next to Fit Map and runs the layout
+  Scenario: The Clean-up layout button is visible next to Fit map and runs the layout
     Given "The Neon Collective" is selected and "Luna Rivers" is the open concept
-    Then the Clean-up layout button is visible and enabled, directly right of the Fit Map button
+    Then the Clean-up layout button is visible and enabled, directly right of the Fit map button
     When I click the Clean-up layout button
     Then both concepts end up at the places the layout calculated
     And the shared document holds those places

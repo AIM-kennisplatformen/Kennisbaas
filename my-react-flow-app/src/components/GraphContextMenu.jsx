@@ -28,7 +28,7 @@ const DELETE_SHORTCUT = IS_MAC
 const SEPARATOR = { separator: true };
 
 function countedLabel(verb, count) {
-  return count > 1 ? `${verb} ${count} Concepts` : verb;
+  return count > 1 ? `${verb} ${count} concepts` : verb;
 }
 
 /**
@@ -106,13 +106,13 @@ export function GraphContextMenu({
 
   const canvasItems = [
     {
-      label: 'Add Concept',
+      label: 'Add concept',
       icon: Plus,
       action: () => onAddNode(flowPosition),
     },
     ...(onPaste
       ? [{
-          label: 'Paste Here',
+          label: 'Paste here',
           testid: 'context-menu-paste-here',
           icon: ClipboardPaste,
           shortcut: modShortcut(SHORTCUTS.paste),
@@ -121,7 +121,7 @@ export function GraphContextMenu({
         }]
       : []),
     {
-      label: 'Fit Map',
+      label: 'Fit map',
       icon: Maximize,
       action: () => onFitMap(),
     },
@@ -176,13 +176,13 @@ export function GraphContextMenu({
     ...(targetCount === 1
       ? [
           {
-            label: 'Edit Title',
+            label: 'Edit title',
             testid: 'context-menu-edit-title',
             icon: Pencil,
             action: () => onEditTitle(nodeId),
           },
           {
-            label: 'Change Type',
+            label: 'Change type',
             testid: 'context-menu-change-type',
             icon: ArrowLeftRight,
             action: () => onChangeType(nodeId),
@@ -191,7 +191,7 @@ export function GraphContextMenu({
         ]
       : []),
     {
-      label: targetCount > 1 ? `Delete ${targetCount} Concepts` : 'Delete Concept',
+      label: targetCount > 1 ? `Delete ${targetCount} concepts` : 'Delete concept',
       testid: 'context-menu-delete-concept',
       icon: Trash2,
       destructive: true,
@@ -202,17 +202,17 @@ export function GraphContextMenu({
 
   const edgeItems = [
     {
-      label: 'Edit Label',
+      label: 'Edit label',
       icon: Pencil,
       action: () => onEditLabel(edgeId),
     },
     {
-      label: 'Flip Direction',
+      label: 'Flip direction',
       icon: ArrowLeftRight,
       action: () => onFlipDirection(edgeId),
     },
     {
-      label: 'Delete Relation',
+      label: 'Delete relation',
       icon: Trash2,
       destructive: true,
       action: () => onDeleteEdge(edgeId),

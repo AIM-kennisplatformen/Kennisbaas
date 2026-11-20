@@ -95,10 +95,10 @@ export function SelectionLayoutToolbar({ layoutTools }) {
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'avsdf' })}>
-                Make Circle
+                Make circle
               </MenubarItem>
               <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'fcose' })}>
-                Make Network
+                Make network
               </MenubarItem>
             </MenubarGroup>
           </MenubarContent>

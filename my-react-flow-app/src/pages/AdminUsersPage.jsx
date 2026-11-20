@@ -232,7 +232,7 @@ export function AdminUsersPage({ onClose, initialSelectedUserId = null, onSelect
           <div className="rounded-xl border border-[#ddd5c8] bg-[#f7f3ed] p-4" data-testid="admin-user-detail">
             <div className="font-medium text-stone-800">{selectedUser.name}</div>
             <div className="text-sm text-stone-600">{selectedUser.email}</div>
-            <div className="mt-2 text-xs uppercase tracking-wide text-stone-600">
+            <div className="mt-2 text-xs tracking-wide text-stone-600">
               {selectedUser.is_admin ? 'Administrator' : 'Member'}
             </div>
           </div>

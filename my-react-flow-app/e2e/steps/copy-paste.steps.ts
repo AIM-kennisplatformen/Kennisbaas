@@ -94,8 +94,8 @@ async function pointAtCanvas(session: UserSession): Promise<void> {
 }
 
 /**
- * Shift-click a card. After Fit Map a card can lie under the bottom-right
- * toolbar (undo, Fit Map, layout, help), where a click would press a button
+ * Shift-click a card. After Fit map a card can lie under the bottom-right
+ * toolbar (undo, Fit map, layout, help), where a click would press a button
  * instead: scrolling pans the canvas until the card's centre is on top.
  */
 async function shiftClickCard(session: UserSession, card: Locator): Promise<void> {
@@ -191,7 +191,7 @@ Then('TypeDB holds the remembered concept under its original UUID with its relat
 When('Alice copies the remembered concept together with the concept it links to and pastes them over the canvas', async ({ userSessions, scenarioKey }) => {
   const alice = sessionFor(userSessions, 'Alice');
   const { concept, linked } = remembered(stateFor(scenarioKey));
-  // Fit Map shows every card and clears the selection; then select both.
+  // Fit map shows every card and clears the selection; then select both.
   await alice.page.getByRole('button', { name: /fit map/i }).click();
   await alice.graphPage.waitForViewportStable();
   await shiftClickCard(alice, alice.graphPage.getNodeById(concept.uuid));

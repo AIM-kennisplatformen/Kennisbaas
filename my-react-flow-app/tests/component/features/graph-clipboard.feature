@@ -90,25 +90,25 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
   Scenario: The node menu acts on the whole selection with platform shortcut hints
     Given a canvas where "Luna Rivers" and "The Neon Collective" are selected
     When I open the node menu on "Luna Rivers"
-    Then it offers "Copy 2 Concepts", "Cut 2 Concepts", "Duplicate 2 Concepts" and "Delete 2 Concepts" with platform shortcut hints and no rename
-    When I choose "Delete 2 Concepts"
+    Then it offers "Copy 2 concepts", "Cut 2 concepts", "Duplicate 2 concepts" and "Delete 2 concepts" with platform shortcut hints and no rename
+    When I choose "Delete 2 concepts"
     Then both concepts and their relation "edge-a-b" are deleted
 
   Scenario: The node menu acts on the clicked concept when it is not selected
     Given a canvas with nothing selected
     When I open the node menu on "Luna Rivers"
-    Then it offers "Copy", "Cut", "Duplicate", "Edit Title" and "Delete Concept"
+    Then it offers "Copy", "Cut", "Duplicate", "Edit title" and "Delete concept"
 
-  Scenario: Paste Here pastes at the clicked point and waits for something to paste
+  Scenario: Paste here pastes at the clicked point and waits for something to paste
     Given a canvas where "The Neon Collective" is selected
     When I open the canvas menu
-    Then "Paste Here" is disabled
-    When I copy with the keyboard and choose "Paste Here" at a point on the canvas
+    Then "Paste here" is disabled
+    When I copy with the keyboard and choose "Paste here" at a point on the canvas
     Then the copy is centred on that point
 
   Scenario: A concept from another knowledgebase without a matching type becomes unidentified and I am told
     Given the clipboard holds an "album" concept "Kind of Blue" copied in another knowledgebase
-    When I choose "Paste Here" at a point on the canvas
+    When I choose "Paste here" at a point on the canvas
     Then "Kind of Blue" is pasted as an unidentified concept
     And the message names the type "album" as left out
 
@@ -137,13 +137,13 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I press Delete and then Backspace on the dialog's button
     Then both concepts and their relation "edge-a-b" still exist
 
-  Scenario: A cut whose clipboard write fails can still be put back with Paste Here
+  Scenario: A cut whose clipboard write fails can still be put back with Paste here
     Given a canvas where the system clipboard refuses writes
     When I cut "The Neon Collective" from its node menu
-    Then "entity-b" is gone and the message says to use Paste Here in this tab
+    Then "entity-b" is gone and the message says to use Paste here in this tab
     When I paste plain text with the keyboard over empty canvas
     Then no concept is added
-    When I choose "Paste Here" at a point on the canvas
+    When I choose "Paste here" at a point on the canvas
     Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
 
   Scenario: Pasting other concepts keeps a cut that never reached the system clipboard
@@ -151,7 +151,7 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I cut "The Neon Collective" from its node menu
     And I paste with the keyboard
     Then a copy titled "Luna Rivers (copy)" is added
-    When I choose "Paste Here" at a point on the canvas
+    When I choose "Paste here" at a point on the canvas
     Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
 
   Scenario: A paste of other concepts that does not fit keeps a cut that never reached the system clipboard
@@ -159,7 +159,7 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I cut "The Neon Collective" from its node menu
     And I paste with the keyboard while the knowledgebase is full
     Then nothing is pasted and the message explains the limit
-    When there is room again and I choose "Paste Here" at a point on the canvas
+    When there is room again and I choose "Paste here" at a point on the canvas
     Then "The Neon Collective" is back under UUID "entity-b" with its relation "edge-a-b"
 
   Scenario: A paste that could not be written keeps the cut for the next paste
@@ -173,7 +173,7 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     Given a canvas where a collaborator adds a relation to "The Neon Collective" while the system clipboard is written
     When I cut "The Neon Collective" from its node menu
     Then "entity-b" and the new relation are still there and the message says nothing was cut
-    When I choose "Paste Here" at a point on the canvas
+    When I choose "Paste here" at a point on the canvas
     Then a copy titled "The Neon Collective (copy)" is added
 
   Scenario: A cut that could not be pasted back is refused
@@ -196,12 +196,12 @@ Feature: Copy, cut, paste and duplicate concepts on the canvas
     When I paste with the keyboard over the middle of the canvas
     Then the canvas has not moved and the copy sits under the pointer
 
-  Scenario: A copy whose clipboard write fails stays available for Paste Here
+  Scenario: A copy whose clipboard write fails stays available for Paste here
     Given a canvas where the system clipboard refuses writes
     When I copy "The Neon Collective" from its node menu
     Then the message says the copy is only available in this tab
     When I paste plain text with the keyboard over empty canvas
-    And I choose "Paste Here" at a point on the canvas
+    And I choose "Paste here" at a point on the canvas
     Then a copy titled "The Neon Collective (copy)" is added
 
   Scenario: A copy that fails leaves the system clipboard as it was and says so

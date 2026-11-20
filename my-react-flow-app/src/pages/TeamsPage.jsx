@@ -420,7 +420,7 @@ export function TeamsPage({ session, onClose, initialSelectedTeamId = null, onSe
           >
             <h3
               id="teams-list-heading"
-              className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium uppercase tracking-wide text-stone-600"
+              className="border-b border-[#ddd5c8] px-4 py-3 text-xs font-medium tracking-wide text-stone-600"
             >
               Your teams
             </h3>

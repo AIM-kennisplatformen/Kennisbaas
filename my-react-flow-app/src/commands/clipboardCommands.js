@@ -65,7 +65,7 @@ export const duplicateNodesCommand = {
  */
 export const pasteNodesCommand = {
   id: CMD_NODE_PASTE,
-  label: 'Paste Here',
+  label: 'Paste here',
   category: 'node',
   skipWhenEditing: true,
   canExecute: (ctx) => Boolean(ctx.clipboard) && ctx.canMutate === true && ctx.clipboard.canPaste(),
@@ -80,7 +80,7 @@ export const pasteNodesCommand = {
  */
 export const selectAllNodesCommand = {
   id: CMD_NAV_SELECT_ALL,
-  label: 'Select All',
+  label: 'Select all',
   category: 'navigation',
   skipWhenEditing: true,
   canExecute: (ctx) => ctx.nodes.length > 0,

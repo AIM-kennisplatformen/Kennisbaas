@@ -40,8 +40,8 @@ Feature: Arranging selected concepts and snapping while dragging
 
     Examples:
       | arrangement  |
-      | Make Circle  |
-      | Make Network |
+      | Make circle  |
+      | Make network |
 
   Scenario: The grid toggle controls a canvas-anchored 12-unit grid
     Given three selected concepts and one unselected concept
@@ -128,8 +128,8 @@ Feature: Arranging selected concepts and snapping while dragging
       | Make row    |
       | 1 column    |
       | 2 columns   |
-      | Make Circle  |
-      | Make Network |
+      | Make circle  |
+      | Make network |
 
   Scenario: Undo cancels an unfinished arrangement without consuming an earlier step
     Given three selected concepts and one unselected concept

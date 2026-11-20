@@ -45,7 +45,7 @@ const trigger = (kind) => screen.getByTestId(`${kind}-trigger`);
 const BUTTON_NAMES = { undo: /^(Undo|Nothing to undo)/, redo: /^(Redo|Nothing to redo)/ };
 const button = (kind) => screen.getByRole('button', { name: BUTTON_NAMES[kind] });
 const layoutButton = () => screen.getByTestId('cleanup-layout-button');
-const fitButton = () => screen.getByRole('button', { name: 'Fit Map', exact: true });
+const fitButton = () => screen.getByRole('button', { name: 'Fit map', exact: true });
 // Disabled buttons keep focus, so they are `aria-disabled` rather than `disabled`.
 const expectDisabled = (kind) => expect.element(button(kind)).toHaveAttribute('aria-disabled', 'true');
 const expectEnabled = (kind) => expect.element(button(kind)).toHaveAttribute('aria-disabled', 'false');
@@ -217,13 +217,13 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     Given('the graph with "Luna Rivers" and "The Neon Collective" is open', () => openWorkspace());
   });
 
-  Scenario('The Clean-up layout button is visible next to Fit Map and runs the layout', ({ Given, Then, When, And }) => {
+  Scenario('The Clean-up layout button is visible next to Fit map and runs the layout', ({ Given, Then, When, And }) => {
     Given('"The Neon Collective" is selected and "Luna Rivers" is the open concept', async () => {
       await reopenWithNeonSelected();
       expect(selectedConceptIds()).toEqual(['entity-b']);
       expect(openConceptId()).toBe('entity-a');
     });
-    Then('the Clean-up layout button is visible and enabled, directly right of the Fit Map button', async () => {
+    Then('the Clean-up layout button is visible and enabled, directly right of the Fit map button', async () => {
       await expect.element(layoutButton()).toBeVisible();
       await expect.element(layoutButton()).toBeEnabled();
       const fit = fitButton().element().getBoundingClientRect();

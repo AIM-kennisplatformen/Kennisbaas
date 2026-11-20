@@ -271,10 +271,10 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     Given('the graph with "Luna Rivers" and "The Neon Collective" is open', () => openWorkspace());
   });
 
-  Scenario('The undo buttons sit at the bottom right, directly left of Fit Map', ({ Then, And }) => {
-    Then('the Undo and Redo buttons form one group directly left of the Fit Map button', () => {
+  Scenario('The undo buttons sit at the bottom right, directly left of Fit map', ({ Then, And }) => {
+    Then('the Undo and Redo buttons form one group directly left of the Fit map button', () => {
       const group = undoGroup().element().getBoundingClientRect();
-      const fit = screen.getByRole('button', { name: 'Fit Map', exact: true }).element().getBoundingClientRect();
+      const fit = screen.getByRole('button', { name: 'Fit map', exact: true }).element().getBoundingClientRect();
       expect(group.right).toBeLessThanOrEqual(fit.left);
       expect(fit.left - group.right).toBeLessThanOrEqual(16);
       expect(Math.abs((group.top + group.bottom) / 2 - (fit.top + fit.bottom) / 2)).toBeLessThanOrEqual(4);
@@ -286,8 +286,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
     And('that group is at the bottom right of the graph, apart from the identity panel', () => {
       const workspace = screen.getByTestId('graph-workspace').element().getBoundingClientRect();
-      // Clean-up layout sits directly right of Fit Map; the help button ends the bar, in the outer corner.
-      const fit = screen.getByRole('button', { name: 'Fit Map', exact: true }).element().getBoundingClientRect();
+      // Clean-up layout sits directly right of Fit map; the help button ends the bar, in the outer corner.
+      const fit = screen.getByRole('button', { name: 'Fit map', exact: true }).element().getBoundingClientRect();
       const layout = screen.getByTestId('cleanup-layout-button').element().getBoundingClientRect();
       expect(layout.left).toBeGreaterThanOrEqual(fit.right);
       expect(layout.left - fit.right).toBeLessThanOrEqual(16);

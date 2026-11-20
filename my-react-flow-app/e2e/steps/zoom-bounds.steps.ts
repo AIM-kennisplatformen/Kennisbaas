@@ -123,7 +123,7 @@ async function addSpreadNodes(
 async function zoomOutToLimit(page: Page): Promise<void> {
   const canvas = page.locator('.react-flow');
 
-  // New nodes are added directly into Y.js (bypassing the "Fit Map"/initial
+  // New nodes are added directly into Y.js (bypassing the "Fit map"/initial
   // `fitView` that only ran once, at mount, for the original seeded graph),
   // so the current viewport can be stale — centered on a smaller/older graph
   // — and might not even show the newly-added nodes. Center on the CURRENT

@@ -707,7 +707,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
         await expect.element(screen.getByRole('complementary')).not.toBeInTheDocument();
       } else {
         await screen.getByRole('button', { name: /^\d+ todos$/ }).click();
-        await expect.element(screen.getByRole('heading', { name: 'Unfinished Items', exact: true })).toBeVisible();
+        await expect.element(screen.getByRole('heading', { name: 'Unfinished items', exact: true })).toBeVisible();
       }
     });
     And('new activity arrives before I reopen Changes', async () => {
