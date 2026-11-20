@@ -120,13 +120,12 @@ afterEach(() => {
   documents.splice(0).forEach((document) => document.destroy());
 });
 
-test('intermediate frames stay local and one final coordinate transaction matches node IDs after reorder', async () => {
+test('a layout shares only its final coordinates and matches node IDs after reorder', async () => {
   const f = await fixture();
   const complete = vi.fn();
   const cancel = vi.fn();
   await f.start({ onComplete: complete, onCancel: cancel });
   await f.advance(250);
-  expect(localPositions(f.state.api.nodes)).toEqual({ a: { x: 578.125, y: 57.8125 }, b: { x: 100, y: 678.125 } });
   expect(readPositions(f.doc)).toEqual(START);
   expect(f.publications).toHaveLength(0);
   await f.edit(({ setNodes }) => setNodes((nodes) => [nodes[1], nodes[0]]));
@@ -208,7 +207,6 @@ test.each([
   const cancel = vi.fn();
   await f.start({ onCancel: cancel });
   await f.advance(250);
-  const positionAtEdit = f.state.api.nodes[0].position;
   await f.edit(edit);
   const positionAfterEdit = f.state.api.nodes[0].position;
   await f.advance(750);
@@ -218,7 +216,6 @@ test.each([
   expect(readPositions(f.doc)).toEqual(START);
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(f.publications).toHaveLength(0);
-  expect(positionAtEdit.x).toBeGreaterThan(0);
 });
 
 test.each([

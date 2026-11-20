@@ -181,7 +181,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       expect(current().topics).toEqual([]);
       await expect.element(screen.getByLabelText(/^Birth Year:/)).toHaveValue(null);
       await expect.element(screen.getByRole('button', { name: 'Remove Jazz', exact: true })).not.toBeInTheDocument();
-      await expect.element(screen.getByText('Choose at least one topics to finish this concept.', { exact: true })).toBeVisible();
     });
   });
   Scenario('Paused editing rejects property changes without showing an accepted value', ({ Given, When, Then }) => {

@@ -234,14 +234,14 @@ const positionSection = (id) => lifecycleRow().element().querySelector(`section[
 
 async function savedCreationDetails() {
   const concept = lifecycleSection('Concept');
-  await savedDetail(concept, 'Type', 'musician');
+  await savedDetail(concept, 'Type', expect.stringMatching(/^musician$/i));
   await savedDetail(concept, 'Description', 'A different artist with the same label.');
   await savedDetail(concept, 'Birth Year', '1926');
   await savedDetail(concept, 'Position X', '200');
   await savedDetail(concept, 'Position Y', '-34');
   await savedDetail(concept, 'Unplaced', 'Yes');
   const arrow = lifecycleSection('Arrow');
-  await savedDetail(arrow, 'Type', 'generic arrow');
+  await savedDetail(arrow, 'Type', expect.stringMatching(/^generic arrow$/i));
   await savedDetail(arrow, 'Backward label', 'recorded alongside');
   await savedDetail(arrow, 'Description', 'One intentional related-concept creation.');
   await savedDetail(arrow, 'Flipped direction', 'No');

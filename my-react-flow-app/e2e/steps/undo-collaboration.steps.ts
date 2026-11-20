@@ -431,8 +431,11 @@ Then(
     const row = session.page.locator(`[data-change-group-id="${entry.group_id}"]`);
     await expect(row).toHaveCount(1, POLL);
     await expect(row.getByText(contributorName, { exact: true })).toBeVisible();
-    const verb = category === 'creation' ? 'created' : 'deleted';
-    await expect(row.locator('button[aria-expanded]')).toHaveAccessibleName(new RegExp(`^${contributorName} ${verb} «`));
+    await expect(row.getByRole('img', { name: contributorName, exact: true })).toBeVisible();
+    await row.getByRole('button', { expanded: false }).click();
+    await expect(row.locator(`[data-change-target-id="${conceptId}"][data-object-kind="concept"]`)).toBeVisible();
+    // A dependent wiki can repeat the concept's title in a deletion group.
+    await expect(row.getByText(`« ${title} »`, { exact: true }).first()).toBeVisible();
   },
 );
 

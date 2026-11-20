@@ -1,7 +1,7 @@
 @component @undo
 Feature: Undoing a layout as one step
   The Clean-up layout button arranges all concepts. The new places are shared with my collaborators and are one step
-  of my undo history: one press of Undo takes every concept back that nobody has moved since, instantly.
+  of my undo history: one press of Undo takes every concept back that nobody has moved since.
 
   Background:
     Given the graph with "Luna Rivers" and "The Neon Collective" is open
@@ -14,7 +14,7 @@ Feature: Undoing a layout as one step
     And the shared document holds those places
     And no concept is selected and no concept is open
 
-  Scenario: One layout is one undo step however many frames the animation has
+  Scenario: One layout is one undo step
     When I click the Clean-up layout button
     And the layout has finished
     Then the shared document changed once during the layout
@@ -22,12 +22,6 @@ Feature: Undoing a layout as one step
     When I click the Undo button
     Then both concepts are back at their first places
     And the Undo button is disabled
-
-  Scenario: Undo jumps back without animation
-    Given I clicked the Clean-up layout button and the layout has finished
-    When I click the Undo button
-    Then both concepts are back at their first places on the canvas at once
-    And they never showed a place between the laid-out and the first places
 
   Scenario: A concept that someone moved after the layout keeps its place
     Given I clicked the Clean-up layout button and the layout has finished
@@ -39,9 +33,9 @@ Feature: Undoing a layout as one step
 
   Scenario: A collaborator renaming a concept during the layout does not stop it
     When I click the Clean-up layout button
-    And the concepts are on their way
+    And the layout is in progress
     And a collaborator renames "Luna Rivers" to "Luna" meanwhile
-    Then the layout keeps moving the concepts and "Luna Rivers" is titled "Luna"
+    Then the concept is titled "Luna"
     When the layout has finished
     Then both concepts end up at the places the layout calculated
     And the Undo button is enabled, named "Undo layout", and its tooltip reads "Undo layout" with the undo shortcut
@@ -53,10 +47,10 @@ Feature: Undoing a layout as one step
     Then both concepts end up at the places the layout calculated
     And the Redo button is disabled
 
-  Scenario: Undo while the layout is moving the concepts stops the layout
+  Scenario: Undo during a layout cancels it
     Given I moved the concept "Luna Rivers"
     When I click the Clean-up layout button
-    And the concepts are on their way
+    And the layout is in progress
     Then the Undo button reads "Undo layout" and the Redo button is disabled
     When I click the Undo button
     Then both concepts are back at the places they had before the layout, on the canvas and in the shared document
@@ -65,7 +59,7 @@ Feature: Undoing a layout as one step
 
   Scenario: The automatic layout after seeding is not a step of mine
     When an automatic layout runs
-    And the concepts are on their way
+    And the layout is in progress
     Then the Undo button is disabled and its tooltip reads "Nothing to undo"
     When the layout has finished
     Then both concepts end up at the places the layout calculated

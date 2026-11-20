@@ -271,13 +271,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     Given('the graph with "Luna Rivers" and "The Neon Collective" is open', () => openWorkspace());
   });
 
-  Scenario('The undo buttons sit at the bottom right, directly left of Fit map', ({ Then, And }) => {
-    Then('the Undo and Redo buttons form one group directly left of the Fit map button', () => {
+  Scenario('The undo buttons sit at the bottom right, before the layout controls', ({ Then, And }) => {
+    Then('Undo and Redo form one group to the left of the grid and selection layout controls', () => {
       const group = undoGroup().element().getBoundingClientRect();
-      const fit = screen.getByRole('button', { name: 'Fit map', exact: true }).element().getBoundingClientRect();
-      expect(group.right).toBeLessThanOrEqual(fit.left);
-      expect(fit.left - group.right).toBeLessThanOrEqual(16);
-      expect(Math.abs((group.top + group.bottom) / 2 - (fit.top + fit.bottom) / 2)).toBeLessThanOrEqual(4);
+      const layoutTools = screen.getByRole('group', { name: /grid and selection layout/i }).element().getBoundingClientRect();
+      expect(group.right).toBeLessThanOrEqual(layoutTools.left);
+      expect(Math.abs((group.top + group.bottom) / 2 - (layoutTools.top + layoutTools.bottom) / 2)).toBeLessThanOrEqual(4);
       const undo = button('undo').element().getBoundingClientRect();
       const redo = button('redo').element().getBoundingClientRect();
       expect(undo.right).toBeLessThanOrEqual(redo.left);

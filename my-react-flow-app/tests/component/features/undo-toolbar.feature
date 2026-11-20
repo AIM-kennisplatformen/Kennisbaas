@@ -6,8 +6,8 @@ Feature: Undo toolbar, shortcuts and feedback on the graph
   Background:
     Given the graph with "Luna Rivers" and "The Neon Collective" is open
 
-  Scenario: The undo buttons sit at the bottom right, directly left of Fit map
-    Then the Undo and Redo buttons form one group directly left of the Fit map button
+  Scenario: The undo buttons sit at the bottom right, before the layout controls
+    Then Undo and Redo form one group to the left of the grid and selection layout controls
     And that group is at the bottom right of the graph, apart from the identity panel
 
   Scenario: With nothing to undo or redo both buttons are disabled and say so

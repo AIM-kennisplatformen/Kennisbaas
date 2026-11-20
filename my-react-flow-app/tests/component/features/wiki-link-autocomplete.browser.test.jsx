@@ -138,10 +138,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     When('I type the wiki trigger query "Brand New Concept"', () => typeQuery('Brand New Concept'));
     And('I activate Create new', () => screen.getByTestId('wiki-link-autocomplete-create').click());
     Then('the type selector offers genre and Keep it untyped', async () => {
-      await expect.element(screen.getByTestId('type-selector-menu')).toBeVisible();
-      await expect.element(screen.getByTestId('tsm-type-genre')).toHaveTextContent('genre');
-      await expect.element(screen.getByTestId('tsm-type-unidentified_flying_concept'))
-        .toHaveTextContent('Keep it untyped for now');
+      const selector = screen.getByTestId('type-selector-menu');
+      await expect.element(selector.getByRole('option', { name: /^genre$/i })).toBeVisible();
+      await expect.element(selector.getByRole('option', { name: /keep it untyped/i })).toBeVisible();
     });
   });
 

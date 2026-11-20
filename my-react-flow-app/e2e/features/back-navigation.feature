@@ -54,18 +54,6 @@ Feature: Back-Navigation via Client-Side Routing
     Then the URL should match the canonical route "/kb/:slug/node/:conceptUuid" for node "Luna Rivers"
     And node "Luna Rivers" is the current central node
 
-  # Regression: cleanup layout closes the panel through command dispatch
-  # Disabled while the editor hides this control; re-enable when it is shown again.
-  @skip
-  Scenario: Clean-up layout clears the central node route
-    When I focus the node titled "Luna Rivers"
-    And I clean up the layout from the toolbar
-    Then the URL should match the canonical knowledgebase root route "/kb/:slug"
-    And no node is the current central node
-    When I press the browser back button
-    Then the URL should match the canonical route "/kb/:slug/node/:conceptUuid" for node "Luna Rivers"
-    And node "Luna Rivers" is the current central node
-
   # Regression: deleting the routed CCN must not leave a stale node URL
   Scenario: Deleting the routed central node returns to the knowledgebase root
     When I focus the node titled "Luna Rivers"

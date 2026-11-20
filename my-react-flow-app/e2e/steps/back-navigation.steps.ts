@@ -121,10 +121,6 @@ When('I fit the map from the toolbar', async ({ page }) => {
   await page.getByRole('button', { name: /fit map/i }).click();
 });
 
-When('I clean up the layout from the toolbar', async ({ page }) => {
-  await page.getByTestId('cleanup-layout-button').click();
-});
-
 When('I delete the current central node from the context menu', async ({ graphPage, page }) => {
   await rightClickCurrentCcn(graphPage);
   await page.getByTestId('context-menu-delete-concept').click();

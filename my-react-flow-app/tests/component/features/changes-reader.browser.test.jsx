@@ -2,7 +2,7 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { Provider, createStore } from 'jotai';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { SharedDrawer } from '@/components/SharedDrawer';
@@ -114,9 +114,10 @@ async function filterAccessDenied(current) {
   return new HttpResponse(null, { status: 403 });
 }
 function installHandlers() {
-  if (!fixture) return;
   const current = fixture;
-  mswWorker.use(
+  // The drawer stays mounted between Gherkin steps. Keep these routes as
+  // defaults so the shared afterEach reset never leaves its requests unmocked.
+  mswWorker.resetHandlers(
     http.get('*/auth/me', ({ request }) => {
       const account = current.accounts.get(request.headers.get('Authorization'));
       if (!account) return new HttpResponse(null, { status: 401 });
@@ -209,9 +210,6 @@ function installHandlers() {
     }),
   );
 }
-// Each executable Gherkin step is a test; the shared setup resets MSW after it.
-beforeEach(installHandlers);
-
 function enqueue(body, options) {
   const plan = responsePlan(body, options);
   fixture.pending.push(plan);
@@ -352,7 +350,6 @@ async function openLiveFixture() {
   await screen.rerender(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}>
     <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: 'reader-generation' }}><SharedDrawer /></YjsContext.Provider>
   </Provider></MemoryRouter>);
-  installHandlers();
 }
 function addNewHead() {
   const next = { ...liveRows()[0], group_id: 'reader-new-head', summary: 'Moved newest reader concept',
@@ -403,7 +400,6 @@ async function openFilterFixture(scrollable = false) {
   fixture.filterPageSize = scrollable ? 18 : 2;
   fixture.filterReads = 0;
   fixture.filterAllGates = [];
-  installHandlers();
 }
 async function chooseContributor(account = ALICE) {
   await contributorFilter().selectOptions(account.userId);
@@ -715,7 +711,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       const head = fixture.liveFeed.items[0];
       fixture.liveFeed.items[0] = { ...head, contributors: head.contributors.map((actor) => ({ ...actor,
         latest_content_at: head.latest_content_at, last_content_sequence: 40 })) };
-      installHandlers();
       await openReader();
     });
     Then('the restored reader retains its expanded older group and pixel offset', async () => {
@@ -738,7 +733,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await anchorPreserved();
     });
     When('I retry the refresh with newer activity available', async () => {
-      fixture.liveError = false; addNewHead(); installHandlers();
+      fixture.liveError = false; addNewHead();
       await screen.getByRole('button', { name: 'Try again', exact: true }).click();
     });
     Then('the same expanded group remains at the same visible pixel offset', () => anchorPreserved());
@@ -990,7 +985,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     And('I read an expanded older group partway through its visible row', readOlder);
     And('filter choices become temporarily unavailable on refresh', () => { fixture.filterChoiceError = true; fixture.provider.emit('synced', { state: true }); });
     Then('a filter choices error is visible alongside the same retained reading anchor', async () => { await filterOptionsError(); await anchorPreserved(); });
-    When('I retry the filter choices', async () => { fixture.filterChoiceError = false; installHandlers(); await screen.getByRole('button', { name: 'Retry filters', exact: true }).click(); });
+    When('I retry the filter choices', async () => { fixture.filterChoiceError = false; await screen.getByRole('button', { name: 'Retry filters', exact: true }).click(); });
     Then('available contributor choices return without losing the older reading anchor', async () => { await expect.element(screen.getByRole('button', { name: 'Retry filters', exact: true })).not.toBeInTheDocument(); await expect.element(contributorFilter()).toHaveValue(ALICE.userId); await anchorPreserved(); });
   });
 

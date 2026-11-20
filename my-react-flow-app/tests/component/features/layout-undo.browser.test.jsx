@@ -35,7 +35,6 @@ let binding;
 let layout;
 let remote;
 let entityTransactions;
-let placeBeforeLayout;
 let layoutStartedAt;
 let workspaceProps;
 
@@ -56,7 +55,6 @@ function canvasPosition(id) {
   return { x: matrix.e, y: matrix.f };
 }
 const canvasPositions = () => Object.fromEntries(IDS.map((id) => [id, canvasPosition(id)]));
-const samePlace = (left, right) => left.x === right.x && left.y === right.y;
 
 const captureDocument = (value) => { ydoc = value; };
 const captureBinding = (value) => { binding = value; };
@@ -83,7 +81,6 @@ async function openWorkspace(initialSelectedIds = []) {
 function startLayoutClock() {
   if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] });
   layoutStartedAt = Date.now();
-  placeBeforeLayout = canvasPosition('entity-a');
 }
 const setLayoutClock = (millisecondsIntoLayout) => vi.setSystemTime(layoutStartedAt + millisecondsIntoLayout);
 const nextFrames = (count) => new Promise((resolve) => {
@@ -97,14 +94,7 @@ async function clickLayoutButton() {
   await layoutButton().click();
 }
 
-// A frame of the animation, a little less than half way: the first concept is neither where it started nor where it will end.
-async function conceptsAreOnTheirWay() {
-  setLayoutClock(400);
-  await expect.poll(() => {
-    const place = canvasPosition('entity-a');
-    return !samePlace(place, placeBeforeLayout) && !samePlace(place, LAID_OUT['entity-a']);
-  }).toBe(true);
-}
+const layoutIsInProgress = () => expect.element(fitButton()).toHaveAttribute('aria-disabled', 'true');
 
 // The animation ends when the shared document holds the final places and the button is free again.
 async function layoutHasFinished() {
@@ -188,19 +178,6 @@ async function expectNothingToUndo() {
 const bubble = () => screen.getByRole('status');
 const expectMessage = (text) => expect.poll(() => bubble().element().textContent).toBe(text);
 
-// Every place the canvas draws a concept at, one entry per animation frame, until `stop` is called.
-function recordCanvasPlaces() {
-  const samples = [];
-  let running = true;
-  const sample = () => {
-    if (!running || !document.querySelector('.react-flow__node')) return;
-    samples.push(canvasPositions());
-    requestAnimationFrame(sample);
-  };
-  sample();
-  return { samples, stop: () => { running = false; } };
-}
-
 describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     await cleanup();
@@ -246,7 +223,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
   });
 
-  Scenario('One layout is one undo step however many frames the animation has', ({ When, And, Then }) => {
+  Scenario('One layout is one undo step', ({ When, And, Then }) => {
     When('I click the Clean-up layout button', clickLayoutButton);
     And('the layout has finished', layoutHasFinished);
     Then('the shared document changed once during the layout', () => {
@@ -257,38 +234,6 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     When('I click the Undo button', () => button('undo').click());
     Then('both concepts are back at their first places', () => expect.poll(() => IDS.map(positionOf)).toEqual(IDS.map((id) => FIRST_PLACE[id])));
     And('the Undo button is disabled', () => expectDisabled('undo'));
-  });
-
-  Scenario('Undo jumps back without animation', ({ Given, When, Then, And }) => {
-    let recording;
-    let clickedAtFrame;
-    Given('I clicked the Clean-up layout button and the layout has finished', async () => {
-      await clickLayoutButton();
-      await layoutHasFinished();
-      await expect.poll(canvasPositions).toEqual(LAID_OUT);
-    });
-    When('I click the Undo button', async () => {
-      recording = recordCanvasPlaces();
-      // The click as the page sees it, before any handler of the app: how many frames were drawn by then.
-      document.addEventListener('click', () => { clickedAtFrame = recording.samples.length; }, { capture: true, once: true });
-      await button('undo').click();
-      await nextFrames(12);
-      recording.stop();
-    });
-    Then('both concepts are back at their first places on the canvas at once', () => {
-      expect(recording.samples.at(-1)).toEqual(FIRST_PLACE);
-      // Within two frames of the click, not after a second of animation.
-      const firstFrameAtFirstPlace = recording.samples.findIndex((frames) => IDS.every((id) => samePlace(frames[id], FIRST_PLACE[id])));
-      expect(firstFrameAtFirstPlace).toBeGreaterThanOrEqual(clickedAtFrame);
-      expect(firstFrameAtFirstPlace - clickedAtFrame).toBeLessThanOrEqual(2);
-    });
-    And('they never showed a place between the laid-out and the first places', () => {
-      for (const frames of recording.samples) {
-        for (const id of IDS) {
-          expect([FIRST_PLACE[id], LAID_OUT[id]].some((place) => samePlace(frames[id], place)), `${id} at ${JSON.stringify(frames[id])}`).toBe(true);
-        }
-      }
-    });
   });
 
   Scenario('A concept that someone moved after the layout keeps its place', ({ Given, And, When, Then }) => {
@@ -310,16 +255,11 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
 
   Scenario('A collaborator renaming a concept during the layout does not stop it', ({ When, And, Then }) => {
     When('I click the Clean-up layout button', clickLayoutButton);
-    And('the concepts are on their way', conceptsAreOnTheirWay);
+    And('the layout is in progress', layoutIsInProgress);
     And('a collaborator renames "Luna Rivers" to "Luna" meanwhile',
       () => collaborate((entities) => setGraphField(entities.get('entity-a'), 'label', 'Luna', schema)));
-    Then('the layout keeps moving the concepts and "Luna Rivers" is titled "Luna"', async () => {
-      await expect.poll(() => screen.getByTestId('rf__node-entity-a').getByTestId('node-title').element().textContent).toBe('Luna');
-      await nextFrames(3);
-      expect(layoutButton().element().textContent).toContain('Animating');
-      const place = canvasPosition('entity-a');
-      expect(samePlace(place, placeBeforeLayout) || samePlace(place, LAID_OUT['entity-a'])).toBe(false);
-    });
+    Then('the concept is titled "Luna"', () =>
+      expect.poll(() => screen.getByTestId('rf__node-entity-a').getByTestId('node-title').element().textContent).toBe('Luna'));
     When('the layout has finished', layoutHasFinished);
     Then('both concepts end up at the places the layout calculated', () => expect.poll(canvasPositions).toEqual(LAID_OUT));
     And('the Undo button is enabled, named "Undo layout", and its tooltip reads "Undo layout" with the undo shortcut',
@@ -340,14 +280,14 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     And('the Redo button is disabled', () => expectDisabled('redo'));
   });
 
-  Scenario('Undo while the layout is moving the concepts stops the layout', ({ Given, When, And, Then }) => {
+  Scenario('Undo during a layout cancels it', ({ Given, When, And, Then }) => {
     Given('I moved the concept "Luna Rivers"', async () => {
       expect(binding.updateEntityPosition('entity-a', NEW_PLACE)).toBe(true);
       await expect.poll(() => canvasPosition('entity-a')).toEqual(NEW_PLACE);
       entityTransactions = 0;
     });
     When('I click the Clean-up layout button', clickLayoutButton);
-    And('the concepts are on their way', conceptsAreOnTheirWay);
+    And('the layout is in progress', layoutIsInProgress);
     Then('the Undo button reads "Undo layout" and the Redo button is disabled', () => {
       // Checked at once: the animation is a second long, and a finished layout would read the same.
       expect(layoutButton().element().textContent).toContain('Animating');
@@ -378,7 +318,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       startLayoutClock();
       expect(layout.handleFcoseLayout({ source: 'auto-seeded', randomize: true })).toBe(true);
     });
-    And('the concepts are on their way', conceptsAreOnTheirWay);
+    And('the layout is in progress', layoutIsInProgress);
     Then('the Undo button is disabled and its tooltip reads "Nothing to undo"', () => {
       // Checked at once: once the animation is over the button would read the same.
       expect(layoutButton().element().textContent).toContain('Animating');

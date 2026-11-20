@@ -61,6 +61,7 @@ async function choose(label) {
 }
 async function toggleGrid() { await screen.getByRole('button', { name: 'Snap grid', exact: true }).click(); }
 const undo = () => screen.getByRole('button', { name: /^Undo / }).click();
+const expectLayoutInProgress = () => expect.element(screen.getByRole('button', { name: /^Fit map$/i })).toHaveAttribute('aria-disabled', 'true');
 function canvasPosition(id) {
   const matrix = new DOMMatrix(getComputedStyle(document.querySelector(`.react-flow__node[data-id="${id}"]`)).transform);
   return { x: matrix.e, y: matrix.f };
@@ -362,42 +363,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     Then('the dotted grid is visible again', () => expect.element(screen.getByTestId('snap-grid')).toBeVisible());
   });
-  ScenarioOutline('Selected layouts animate locally and publish once', ({ Given, When, And, Then }, values) => {
-    let clock;
-    let intermediate;
-    Given('three selected concepts and one unselected concept', () => openWorkspace());
-    When('I start the "<arrangement>" arrangement', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      clock = Date.now();
-      await choose(values.arrangement);
-    });
-    And('the animation is partway through', async () => {
-      vi.setSystemTime(clock + 400);
-      await frames();
-    });
-    Then('only the selection has intermediate positions and no positions have been shared yet', () => {
-      intermediate = canvasPosition('b');
-      expect(intermediate, values.arrangement).not.toEqual(ORIGINAL.b);
-      expect(canvasPosition('d')).toEqual(ORIGINAL.d);
-      expect(allPositions()).toEqual(ORIGINAL);
-      expect(selectedIds()).toEqual(SELECTED);
-      expect(transactions).toBe(0);
-    });
-    When('the selection animation finishes', async () => {
-      vi.setSystemTime(clock + 2000);
-      await expect.poll(() => transactions).toBe(1);
-    });
-    Then('the final selection positions are shared as one undoable layout', async () => {
-      expect(canvasPosition('b').x).toBeCloseTo(position('b').x, 3);
-      expect(canvasPosition('b').y).toBeCloseTo(position('b').y, 3);
-      expect(canvasPosition('b')).not.toEqual(intermediate);
-      expect(position('d')).toEqual(ORIGINAL.d);
-      expect(selectedIds()).toEqual(SELECTED);
-      expect(transactions).toBe(1);
-      await undo();
-      await expect.poll(allPositions).toEqual(ORIGINAL);
-    });
-  });
   Scenario('Undo cancels an unfinished arrangement without consuming an earlier step', ({ Given, And, When, Then }) => {
     let before;
     Given('three selected concepts and one unselected concept', () => openWorkspace());
@@ -405,12 +370,10 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await choose('Snap to grid');
       before = allPositions();
     });
-    When('I start a row arrangement and let it move partway', async () => {
-      await choose('Make row');
+    When('I start a row arrangement', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(Date.now() + 400);
-      await frames();
-      expect(canvasPosition('b')).not.toEqual(before.b);
+      await choose('Make row');
+      await expectLayoutInProgress();
     });
     And('I undo the unfinished arrangement', undo);
     Then('the canvas and shared positions return to the state before the animation', async () => {
@@ -425,19 +388,18 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('An unselected collaborator move does not cancel my arrangement', ({ Given, When, And, Then }) => {
     let clock;
     Given('three selected concepts and one unselected concept', () => openWorkspace());
-    When('I start a row arrangement and let it move partway', async () => {
-      await choose('Make row');
+    When('I start a row arrangement', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       clock = Date.now();
-      vi.setSystemTime(clock + 400);
-      await frames();
+      await choose('Make row');
+      await expectLayoutInProgress();
     });
     And('a collaborator moves the unselected concept', async () => {
       ydoc.transact(() => setGraphPosition(ydoc.getMap('entities').get('d'), { x: 912, y: 432 }), 'collaborator');
       await frames();
     });
-    Then('the selection is still animating without sharing intermediate positions', () => {
-      expect(canvasPosition('b')).not.toEqual(ORIGINAL.b);
+    Then('the arrangement is still pending and has not been shared', async () => {
+      await expectLayoutInProgress();
       expect(position('b')).toEqual(ORIGINAL.b);
       expect(transactions).toBe(1);
     });

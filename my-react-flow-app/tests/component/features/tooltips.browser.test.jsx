@@ -158,23 +158,24 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
   Scenario('A read-only domain tag explains why it cannot be changed', ({ Given, When, Then }) => {
     Given('a concept\'s domain tag while my team works in one domain', async () => {
       screen = await render(
-        <SubsetTagControl
-          fieldName="domain"
-          label="Domain"
-          value={['Data Quality']}
-          assignedValues={['Data Quality']}
-          onChange={() => {}}
-        />,
+        <div className="fixed left-8 top-8">
+          <label>Concept title <input defaultValue="Luna Rivers" /></label>
+          <SubsetTagControl
+            fieldName="domain"
+            label="Domain"
+            value={['Data Quality']}
+            assignedValues={['Data Quality']}
+            onChange={() => {}}
+          />
+        </div>,
       );
       await expect.element(screen.getByText('Data Quality')).toBeVisible();
     });
     When('I reach the tag with the keyboard', async () => {
-      // Start inside the panel, as a person would. From a blurred test frame
-      // the first Tab did not count as keyboard focus in the browser runner.
-      screen.getByTestId('subset-control').element().focus();
+      // Enter the test frame through a real tab stop without scrolling the tag into view.
+      await screen.getByRole('textbox', { name: 'Concept title' }).click();
       await userEvent.tab();
-      expect(document.activeElement).not.toBe(document.body);
-      expect(document.activeElement?.textContent?.trim()).toBe('Data Quality');
+      await expect.element(screen.getByText('Data Quality', { exact: true })).toHaveFocus();
     });
     Then('a tooltip says my team works in one domain and new concepts get it automatically', async () => {
       await expect.poll(() => visibleTooltip()?.textContent ?? '', { timeout: 250, interval: 10 })

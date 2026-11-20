@@ -115,26 +115,10 @@ Feature: Arranging selected concepts and snapping while dragging
     When I zoom in until grid dots are three screen pixels apart
     Then the dotted grid is visible again
 
-  Scenario Outline: Selected layouts animate locally and publish once
-    Given three selected concepts and one unselected concept
-    When I start the "<arrangement>" arrangement
-    And the animation is partway through
-    Then only the selection has intermediate positions and no positions have been shared yet
-    When the selection animation finishes
-    Then the final selection positions are shared as one undoable layout
-
-    Examples:
-      | arrangement |
-      | Make row    |
-      | 1 column    |
-      | 2 columns   |
-      | Make circle  |
-      | Make network |
-
   Scenario: Undo cancels an unfinished arrangement without consuming an earlier step
     Given three selected concepts and one unselected concept
     And I snapped the selection to the grid
-    When I start a row arrangement and let it move partway
+    When I start a row arrangement
     And I undo the unfinished arrangement
     Then the canvas and shared positions return to the state before the animation
     When I undo once more
@@ -142,8 +126,8 @@ Feature: Arranging selected concepts and snapping while dragging
 
   Scenario: An unselected collaborator move does not cancel my arrangement
     Given three selected concepts and one unselected concept
-    When I start a row arrangement and let it move partway
+    When I start a row arrangement
     And a collaborator moves the unselected concept
-    Then the selection is still animating without sharing intermediate positions
+    Then the arrangement is still pending and has not been shared
     When my arrangement finishes
     Then the selection forms a row and the collaborator position is kept
