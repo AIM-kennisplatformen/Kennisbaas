@@ -158,7 +158,7 @@ function UndoLayer({
     sharedDrawerOpen,
     detailPanelOpen: coveringPanelWidth !== null,
     detailPanelWidth: coveringPanelWidth,
-    layoutRun,
+    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
   });
   // The real selection and detail panel, so the toolbar's Fit Map and Clean-up layout act on them as in App.
   const selectedNode = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
@@ -174,7 +174,7 @@ function UndoLayer({
       layoutTools={layoutTools}
       historyFeedback={feedback}
       onNotify={notify}
-      isAnimating={isAnimating}
+      isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
       onFcoseLayout={handleCleanupLayout}
     />
   );
@@ -225,6 +225,7 @@ function GraphWorkspaceBody({
   clipboardToolbar = false,
   kbSlug = 'music',
   children = null,
+  minZoom = 0.5,
   // Opt-in: App's window-level Escape listener.
   appKeyboard = false,
 }) {
@@ -629,7 +630,7 @@ function GraphWorkspaceBody({
   const [layoutAnimating, setLayoutAnimating] = useState(false);
   const [layoutDragging, setLayoutDragging] = useState(false);
   const layoutTools = useGraphLayoutTools({
-    ydoc, selectedCount: selectedIds.size, canUserMutate, isAnimating: layoutAnimating, isDragging: layoutDragging,
+    ydoc, nodes, edges, setNodes: setFlowNodes, selectedCount: selectedIds.size, canUserMutate, isAnimating: layoutAnimating, isDragging: layoutDragging,
     containerRef: layoutContainerRef, syncAllPositions, onMenuOpen: cancelPendingSelection,
   });
   const onLayoutNodesChange = (changes) => {
@@ -764,6 +765,7 @@ function GraphWorkspaceBody({
                 if (edgeId) deleteEdge(edgeId);
               }}
               fitView
+              minZoom={minZoom}
             >
               {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
             </ReactFlow>

@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { GRAPH_GRID_SIZE, arrangeSelectedNodes, snapPositionToGrid } from '../utils/graphLayoutGeometry';
 import { resolveSnapLines } from '../utils/graphSnapLines';
 import { getNodesFlowBounds } from '../utils/flowLayoutGeometry';
-import { claimLayout, completeLayoutClaim, releaseLayoutClaim } from '../utils/layoutClaim';
+import { claimLayout, completeLayoutClaim, ownsLayoutClaim, releaseLayoutClaim } from '../utils/layoutClaim';
 import { readGraphRecord } from '../yjs/graphRecords';
+import { createFcoseAnimation } from '../utils/fcoseAnimation';
 
 const EMPTY_LINES = Object.freeze([]);
 
@@ -37,16 +38,25 @@ function unionBounds(rectangles) {
 
 /** Shared canvas behavior. Drag corrections are local; the canvas publishes once on release. */
 export function useGraphLayoutTools({
-  ydoc, selectedCount, canUserMutate, isAnimating = false, isDragging = false,
+  ydoc, nodes, edges, setNodes, selectedCount, canUserMutate, isAnimating = false, isDragging = false,
   containerRef, syncAllPositions, onBusy, onMenuOpen,
 }) {
-  const { getNodes, getEdges, getViewport } = useReactFlow();
+  const { getNodes, getEdges, getViewport, setViewport } = useReactFlow();
   const [gridEnabled, setGridEnabled] = useState(false);
   const [guides, setGuides] = useState(null);
   const dragRef = useRef(null);
   const documentRef = useRef(ydoc);
   documentRef.current = ydoc;
-  const canArrange = canUserMutate && !isAnimating && !isDragging;
+  const graphRef = useRef({ nodes, edges });
+  graphRef.current = { nodes, edges };
+  const mutationAllowedRef = useRef(canUserMutate);
+  mutationAllowedRef.current = canUserMutate;
+  const animationRef = useRef(null);
+  const [selectionAnimation, setSelectionAnimation] = useState(null);
+  const [completionSequence, setCompletionSequence] = useState(0);
+  const selectionAnimating = selectionAnimation?.document === ydoc;
+  const stopSelectionAnimation = useCallback((reason = 'stopped') => animationRef.current?.cancel(reason), []);
+  const canArrange = canUserMutate && !isAnimating && !selectionAnimating && !isDragging;
 
   const toggleGrid = useCallback(() => setGridEnabled((enabled) => !enabled), []);
   const arrange = useCallback((options) => {
@@ -56,19 +66,74 @@ export function useGraphLayoutTools({
     if (selected.length < (options.type === 'snap' ? 1 : 2) || selected.some((node) => node.dragging)) return false;
     const claim = claimLayout(ydoc);
     if (!claim) { onBusy?.(); return false; }
+    let animating = false;
     try {
       const ids = new Set(selected.map((node) => String(node.id)));
       const edges = getEdges().filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target)));
       const positions = arrangeSelectedNodes(selected, edges, { ...options, gridEnabled });
-      if (syncAllPositions(positions, { kind: 'layout' }) === false) return false;
-      completeLayoutClaim(ydoc, claim);
+      if (options.type === 'snap') {
+        if (syncAllPositions(positions, { kind: 'layout' }) === false) return false;
+        completeLayoutClaim(ydoc, claim);
+        return true;
+      }
+      const includesNode = (node) => ids.has(String(node.id));
+      const includesEdge = (edge) => ids.has(String(edge.source)) && ids.has(String(edge.target));
+      const request = createFcoseAnimation({
+        getGraph: () => ({ nodes: graphRef.current.nodes.filter(includesNode), edges: graphRef.current.edges.filter(includesEdge) }),
+        getDocument: () => documentRef.current,
+        ydoc,
+        // The engine operates on the original selection; other nodes retain
+        // their exact objects and positions throughout every local frame.
+        setNodes: (update) => setNodes((current) => {
+          const scope = current.filter(includesNode);
+          const next = update(scope);
+          if (next === scope) return current;
+          const byId = new Map(next.map((node) => [String(node.id), node]));
+          return current.map((node) => byId.get(String(node.id)) ?? node);
+        }),
+        getViewport,
+        setViewport,
+        syncAllPositions,
+        options: {
+          source: 'selection-layout',
+          animateViewport: false,
+          expectedNodeIds: Array.from(ids),
+          isCurrent: () => documentRef.current === ydoc && mutationAllowedRef.current && ownsLayoutClaim(ydoc, claim),
+          onCancel: () => releaseLayoutClaim(ydoc, claim),
+          onComplete: () => completeLayoutClaim(ydoc, claim),
+        },
+        onFinish: () => {
+          if (animationRef.current !== request) return;
+          animationRef.current = null;
+          setSelectionAnimation(null);
+        },
+        onFinalFrame: () => setCompletionSequence((sequence) => sequence + 1),
+      });
+      animationRef.current = request;
+      setSelectionAnimation({ document: ydoc, request });
+      if (!request.check()) return false;
+      request.start(Object.fromEntries(positions.map(({ id, position }) => [id, position])), getViewport(),
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      animating = true;
       return true;
     } finally {
-      releaseLayoutClaim(ydoc, claim);
+      if (!animating) releaseLayoutClaim(ydoc, claim);
     }
-  }, [canArrange, getEdges, getNodes, gridEnabled, onBusy, onMenuOpen, syncAllPositions, ydoc]);
+  }, [canArrange, getEdges, getNodes, getViewport, gridEnabled, onBusy, onMenuOpen, setNodes, setViewport, syncAllPositions, ydoc]);
+
+  // Publish only after the final selected positions have reached the canvas.
+  useEffect(() => {
+    animationRef.current?.afterCommit();
+  }, [nodes, edges, ydoc, canUserMutate, selectionAnimation, completionSequence]);
+
+  useEffect(() => () => {
+    const request = animationRef.current;
+    animationRef.current = null;
+    request?.cancel('unmounted', false);
+  }, []);
 
   const beginDrag = useCallback((nodeId) => {
+    stopSelectionAnimation('drag-start');
     const nodes = getNodes();
     const primary = nodes.find((node) => String(node.id) === String(nodeId));
     const canvas = containerRef.current?.querySelector('.react-flow') ?? containerRef.current;
@@ -88,7 +153,7 @@ export function useGraphLayoutTools({
       size: { width: frame.width, height: frame.height }, positions: origins,
     };
     setGuides(null);
-  }, [containerRef, getNodes, getViewport, ydoc]);
+  }, [containerRef, getNodes, getViewport, stopSelectionAnimation, ydoc]);
 
   // Runs before the canvas's state updater, never from inside a replayable React updater.
   const adjustChanges = useCallback((changes) => {
@@ -159,6 +224,7 @@ export function useGraphLayoutTools({
   return {
     gridEnabled, toggleGrid, selectedCount, canArrange, arrange, onMenuOpen,
     beginDrag, adjustChanges, endDrag,
+    layoutRun: { isAnimating: selectionAnimating, stopAnimation: stopSelectionAnimation },
     lines: canUserMutate && guides?.document === ydoc ? guides.lines : EMPTY_LINES,
   };
 }

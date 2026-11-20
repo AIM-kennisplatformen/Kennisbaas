@@ -1,13 +1,10 @@
-import { applyAvsdfLayout, applyColaLayout, applyFcoseLayout } from './cytoscapeLayout';
+import { applyAvsdfLayout, applyFcoseLayout } from './cytoscapeLayout';
 
 export const GRAPH_GRID_SIZE = 12;
-export const GRAPH_LAYOUT_GAP = 24;
-export const GRID_COLUMN_OPTIONS = [2, 3, 4, 5, 10, 15, 20];
-export const LAYOUT_ALGORITHMS = [
-  { id: 'fcose', label: 'fCoSE' },
-  { id: 'cola', label: 'Cola' },
-  { id: 'avsdf', label: 'AVSDF' },
-];
+export const GRAPH_LAYOUT_GAP = 36;
+export const GRID_COLUMN_OPTIONS = [1, 2, 3, 4, 5, 10, 15, 20];
+
+const AUTOMATIC_LAYOUT_GAP = 24;
 
 export function snapPositionToGrid(position) {
   return {
@@ -33,12 +30,10 @@ function compareIds(a, b) {
 function algorithmPositions(nodes, edges, type) {
   if (type === 'fcose') return applyFcoseLayout(nodes, edges);
 
-  // These two existing adapters use centre coordinates and headless 1x1
+  // AVSDF uses centre coordinates and headless 1x1
   // dimensions. Reserve enough spacing for the real card footprints.
-  let maximumSide = 0;
   let maximumDiagonal = 0;
   const centered = nodes.map((node) => {
-    maximumSide = Math.max(maximumSide, node.measured.width, node.measured.height);
     maximumDiagonal = Math.max(maximumDiagonal, Math.hypot(node.measured.width, node.measured.height));
     return {
       ...node,
@@ -48,12 +43,7 @@ function algorithmPositions(nodes, edges, type) {
       },
     };
   });
-  const positions = type === 'cola'
-    ? applyColaLayout(centered, edges, {
-      nodeSpacing: maximumSide / 2 + GRAPH_LAYOUT_GAP / 2,
-      edgeLength: maximumDiagonal + GRAPH_LAYOUT_GAP,
-    })
-    : applyAvsdfLayout(centered, edges, { nodeSeparation: maximumDiagonal + GRAPH_LAYOUT_GAP });
+  const positions = applyAvsdfLayout(centered, edges, { nodeSeparation: maximumDiagonal + AUTOMATIC_LAYOUT_GAP });
   for (const node of nodes) {
     const position = positions[node.id];
     if (!position) throw new Error(`Layout ${type} omitted node ${node.id}`);
@@ -67,7 +57,7 @@ function algorithmPositions(nodes, edges, type) {
 
 /** Arrange only the supplied logical node footprints; never mutate the nodes. */
 export function arrangeSelectedNodes(nodes, edges, { type, columns = 2, gridEnabled = false }) {
-  if (!['snap', 'row', 'column', 'grid', 'fcose', 'cola', 'avsdf'].includes(type)) {
+  if (!['snap', 'row', 'grid', 'fcose', 'avsdf'].includes(type)) {
     throw new TypeError(`Unknown selection layout: ${type}`);
   }
   if (type === 'grid' && !GRID_COLUMN_OPTIONS.includes(columns)) {
@@ -95,7 +85,7 @@ export function arrangeSelectedNodes(nodes, edges, { type, columns = 2, gridEnab
     };
   });
   const positions = new Map();
-  if (type === 'row' || type === 'column' || type === 'grid') {
+  if (type === 'row' || type === 'grid') {
     const ordered = [...sized].sort(type === 'row'
       ? (a, b) => a.position.x - b.position.x || a.position.y - b.position.y || compareIds(a, b)
       : (a, b) => a.position.y - b.position.y || a.position.x - b.position.x || compareIds(a, b));
@@ -121,11 +111,9 @@ export function arrangeSelectedNodes(nodes, edges, { type, columns = 2, gridEnab
       });
     } else {
       let x = anchorX;
-      let y = anchorY;
       for (const node of ordered) {
-        positions.set(node.id, { x, y });
-        if (type === 'row') x += node.measured.width + GRAPH_LAYOUT_GAP;
-        else y += node.measured.height + GRAPH_LAYOUT_GAP;
+        positions.set(node.id, { x, y: anchorY });
+        x += node.measured.width + GRAPH_LAYOUT_GAP;
       }
     }
   } else if (sized.length === 1) {

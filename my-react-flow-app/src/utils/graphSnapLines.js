@@ -1,6 +1,6 @@
-const REVEAL_PIXELS = 6;
-const ATTRACTION_PIXELS = 3;
+const SNAP_PIXELS = 6;
 const PARALLEL_PIXELS = 5;
+const MAX_GUIDE_DISTANCE_FRACTION = 0.67;
 
 function validBounds(bounds) {
   return bounds != null
@@ -35,10 +35,15 @@ function addCandidates(candidates, axis, moving, source, distance, zoom) {
   for (const coordinate of sourceBorders) {
     for (const border of movingBorders) {
       const delta = coordinate - border;
-      if (Math.abs(delta) * zoom <= REVEAL_PIXELS) {
+      if (Math.abs(delta) * zoom <= SNAP_PIXELS) {
         candidates.push({ axis, coordinate, delta, distance, source });
       }
     }
+  }
+  const coordinate = source[axis] + source[dimension] / 2;
+  const delta = coordinate - moving[axis] - moving[dimension] / 2;
+  if (Math.abs(delta) * zoom <= SNAP_PIXELS) {
+    candidates.push({ axis, coordinate, delta, distance, source });
   }
 }
 
@@ -56,9 +61,9 @@ function survivingCandidates(candidates, zoom) {
 }
 
 /**
- * Resolve raw visible selection bounds against visible source borders.
+ * Resolve raw visible selection bounds against visible source borders and centres.
  * Coordinates and output segments are flow-space; every tolerance is screen-space.
- * `snapped` distinguishes an exact-border match from an axis with no attraction.
+ * `snapped` distinguishes an exact match from an axis with no attraction.
  */
 export function resolveSnapLines({ movingBounds, targets, viewport, size }) {
   const result = { offset: { x: 0, y: 0 }, snapped: { x: false, y: false }, lines: [] };
@@ -82,11 +87,11 @@ export function resolveSnapLines({ movingBounds, targets, viewport, size }) {
       || source.y + source.height <= visible.top || source.y >= visible.bottom) continue;
 
     const verticalDistance = intervalGap(movingBounds.y, movingBounds.y + movingBounds.height, source.y, source.y + source.height);
-    if (verticalDistance * zoom <= size.height / 2) {
+    if (verticalDistance * zoom <= size.height * MAX_GUIDE_DISTANCE_FRACTION) {
       addCandidates(candidates.x, 'x', movingBounds, source, verticalDistance, zoom);
     }
     const horizontalDistance = intervalGap(movingBounds.x, movingBounds.x + movingBounds.width, source.x, source.x + source.width);
-    if (horizontalDistance * zoom <= size.width / 2) {
+    if (horizontalDistance * zoom <= size.width * MAX_GUIDE_DISTANCE_FRACTION) {
       addCandidates(candidates.y, 'y', movingBounds, source, horizontalDistance, zoom);
     }
   }
@@ -98,7 +103,7 @@ export function resolveSnapLines({ movingBounds, targets, viewport, size }) {
     for (const candidate of surviving[axis]) {
       if (!closest || compareAttraction(candidate, closest) < 0) closest = candidate;
     }
-    if (closest && Math.abs(closest.delta) * zoom <= ATTRACTION_PIXELS) {
+    if (closest) {
       result.offset[axis] = closest.delta;
       result.snapped[axis] = true;
     }

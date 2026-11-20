@@ -636,7 +636,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const layoutNotifyRef = useRef(null);
   const notifyLayoutBusy = useCallback(() => layoutNotifyRef.current?.(LAYOUT_BUSY_MESSAGE), []);
   const layoutTools = useGraphLayoutTools({
-    ydoc, selectedCount, canUserMutate, isAnimating, isDragging: draggingNodeId !== null,
+    ydoc, nodes, edges: normalizedGraphEdges, setNodes, selectedCount, canUserMutate, isAnimating, isDragging: draggingNodeId !== null,
     containerRef: reactFlowContainerRef, syncAllPositions, onBusy: notifyLayoutBusy, onMenuOpen: cancelPendingSelection,
   });
   const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
@@ -1699,14 +1699,14 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelOpen: Boolean(selectedNode),
     detailPanelWidth,
     sharedDrawerOpen,
-    layoutRun,
+    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
   });
   layoutNotifyRef.current = notifyHistory;
 
   // --- Graph clipboard (copy, cut, paste, duplicate, select all) ---
   // The wiring lives in useCanvasClipboard, shared with the component-test
   // workspace; App only says how it stores selection and focus.
-  const canMutateGraph = canUserMutate && !isAnimating && draggingNodeId == null;
+  const canMutateGraph = canUserMutate && !isAnimating && !layoutTools.layoutRun.isAnimating && draggingNodeId == null;
   const detailPanelWidthRef = useRef(detailPanelWidth);
   detailPanelWidthRef.current = detailPanelWidth;
   const deleteFromContextMenuRef = useRef(null);
@@ -2407,7 +2407,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           clipboard={canvasClipboard.toolbar}
           layoutTools={layoutTools}
           identityPanel={identityPanel}
-          isAnimating={isAnimating}
+          isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
           history={history}
           historyFeedback={historyFeedback}
           onNotify={notifyHistory}

@@ -305,27 +305,32 @@ export const MANUAL_TABS = [
           {
             id: 'snap-grid',
             term: 'Show the grid',
-            body: '**Snap grid** in the bottom toolbar shows or hides a 12-unit grid. While it is on, moving cards snaps them to it. Turning it on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
+            body: '**Snap grid** in the bottom toolbar shows or hides dots at the intersections of a 12-unit grid. While it is on, moving cards snaps them to it. Zooming out hides dots once they are less than 3 screen pixels apart, without turning snapping off. Turning the grid on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
           },
           {
             id: 'selection-layout',
             term: 'Arrange a selection',
-            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make column**, **Make grid** and **Apply layout** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
+            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make columns**, **Make Circle** and **Make Network** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
           },
           {
             id: 'layout-rows-columns',
-            term: 'Rows, columns and grids',
-            body: 'A row follows the cards’ current left-to-right order; a column follows their top-to-bottom order. A grid follows their current reading order, with a choice of 2, 3, 4, 5, 10, 15 or 20 columns. Arrangements start at the selection’s top-left and leave 24 units between normal card borders. With the grid on, their final positions also snap to it.',
+            term: 'Rows and columns',
+            body: '**Make row** follows the cards’ current left-to-right order. **Make columns** follows their reading order and offers 1, 2, 3, 4, 5, 10, 15 or 20 columns; **1 column** stacks them top-to-bottom. Arrangements start at the selection’s top-left and leave 36 units between normal card borders. With the grid on, their final positions also snap to it.',
           },
           {
             id: 'selected-layout-algorithms',
             term: 'Automatic arrangements',
-            body: '**Apply layout** offers **fCoSE**, **Cola** and **AVSDF**. The calculation uses only the selected concepts and the relations between them. Unselected concepts stay where they are.',
+            body: '**Make Circle** arranges the selected concepts in a ring using AVSDF. **Make Network** uses fCoSE to arrange them around their relations. Both commands use only the selected concepts and the relations between them. Unselected concepts stay where they are.',
+          },
+          {
+            id: 'layout-transitions',
+            term: 'Animation and undo',
+            body: 'Row, column, circle and network arrangements animate into place. Others see the final arrangement, not the intermediate frames. **Undo** during a transition cancels it without touching earlier history. Devices set to reduced motion skip the transition.',
           },
           {
             id: 'border-snap-lines',
             term: 'Align while dragging',
-            body: 'Near another visible card’s border, a horizontal or vertical snap line appears within 6 screen pixels and attracts the dragged card within 3. Move the pointer farther to release it. A dragged selection aligns by its outer bounding box without changing its internal spacing. Snap lines take priority over the grid. Offscreen cards and cards more than half a canvas away along the line do not supply guides; nearly coincident guides keep the nearer source.',
+            body: 'Dashed guides align matching card borders or centers, appearing and snapping at the same distance: within 6 screen pixels. They use the grid-dot color with a stronger stroke, 6-pixel dashes and 3-pixel gaps. Move the pointer farther to release a snap. A dragged selection aligns by its outer bounds and center without changing its internal spacing. Guides override the grid. Only visible cards within 67% of the canvas size along the guide can supply one: height for vertical guides, width for horizontal guides. Nearly coincident guides keep the nearer source.',
           },
         ],
       },

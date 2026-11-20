@@ -131,7 +131,7 @@ export function createFcoseAnimation({
     detach();
     if (restorePresentation) {
       setNodes(restore);
-      if (sameViewport(getViewport(), lastViewport)) setViewport(initialViewport, { duration: 0 });
+      if (options.animateViewport !== false && sameViewport(getViewport(), lastViewport)) setViewport(initialViewport, { duration: 0 });
     }
     onFinish();
     options.onCancel?.({ source, reason });
@@ -139,6 +139,7 @@ export function createFcoseAnimation({
 
   function observeEntities(events) {
     for (const id of getChangedRecordIds(events, entitiesMap)) {
+      if (options.expectedNodeIds && !expectedNodeIds.has(String(id))) continue;
       const entity = readGraphRecord(entitiesMap.get(id));
       const baseline = authoritativePositions.get(String(id));
       if (!entity || !baseline || entity.position_x !== baseline.x || entity.position_y !== baseline.y) {
@@ -153,6 +154,9 @@ export function createFcoseAnimation({
       const edge = readGraphRecord(edgesMap.get(id));
       const baseline = authoritativeEdges.get(String(id));
       const endpoints = edge && edgeEndpoints(edge);
+      if (options.expectedNodeIds
+        && !baseline?.every((id) => expectedNodeIds.has(id))
+        && !endpoints?.every((id) => expectedNodeIds.has(id))) continue;
       if (!baseline || !endpoints || endpoints[0] !== baseline[0] || endpoints[1] !== baseline[1]) {
         cancel('topology-changed');
         return;
@@ -224,12 +228,14 @@ export function createFcoseAnimation({
         return samePosition(node.position, position) ? node : { ...node, position };
       });
     });
-    lastViewport = complete ? targetViewport : {
-      x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
-      y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
-      zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased,
-    };
-    setViewport(lastViewport, { duration: 0 });
+    if (options.animateViewport !== false) {
+      lastViewport = complete ? targetViewport : {
+        x: initialViewport.x + (targetViewport.x - initialViewport.x) * eased,
+        y: initialViewport.y + (targetViewport.y - initialViewport.y) * eased,
+        zoom: initialViewport.zoom + (targetViewport.zoom - initialViewport.zoom) * eased,
+      };
+      setViewport(lastViewport, { duration: 0 });
+    }
     if (complete) {
       finalPending = true;
       onFinalFrame();

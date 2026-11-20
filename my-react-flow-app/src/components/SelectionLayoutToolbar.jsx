@@ -1,6 +1,6 @@
-import { ChevronDown, Grid3X3, LayoutGrid } from 'lucide-react';
+import { ChevronDown, LayoutGrid } from 'lucide-react';
 
-import { GRID_COLUMN_OPTIONS, LAYOUT_ALGORITHMS } from '../utils/graphLayoutGeometry';
+import { GRID_COLUMN_OPTIONS } from '../utils/graphLayoutGeometry';
 import { Button } from './ui/button';
 import { Hint } from './Hint';
 import {
@@ -46,7 +46,11 @@ export function SelectionLayoutToolbar({ layoutTools }) {
           className="graph-action-button graph-action-icon"
           style={gridEnabled ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
         >
-          <Grid3X3 data-icon="inline-start" aria-hidden="true" />
+          <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" data-icon="inline-start" aria-hidden="true">
+            <circle cx="5" cy="5" r="1.5" /><circle cx="12" cy="5" r="1.5" /><circle cx="19" cy="5" r="1.5" />
+            <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
+            <circle cx="5" cy="19" r="1.5" /><circle cx="12" cy="19" r="1.5" /><circle cx="19" cy="19" r="1.5" />
+          </svg>
         </Button>
       </Hint>
       <Menubar
@@ -72,12 +76,9 @@ export function SelectionLayoutToolbar({ layoutTools }) {
               <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'row' })}>
                 Make row
               </MenubarItem>
-              <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'column' })}>
-                Make column
-              </MenubarItem>
               <MenubarSub>
                 <MenubarSubTrigger disabled={!canArrangeSelection} className="data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-                  Make grid
+                  Make columns
                 </MenubarSubTrigger>
                 <MenubarSubContent>
                   <MenubarGroup>
@@ -87,32 +88,19 @@ export function SelectionLayoutToolbar({ layoutTools }) {
                         disabled={!canArrangeSelection}
                         onSelect={() => arrange({ type: 'grid', columns })}
                       >
-                        {columns} columns
+                        {columns} {columns === 1 ? 'column' : 'columns'}
                       </MenubarItem>
                     ))}
                   </MenubarGroup>
                 </MenubarSubContent>
               </MenubarSub>
+              <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'avsdf' })}>
+                Make Circle
+              </MenubarItem>
+              <MenubarItem disabled={!canArrangeSelection} onSelect={() => arrange({ type: 'fcose' })}>
+                Make Network
+              </MenubarItem>
             </MenubarGroup>
-            <MenubarSeparator />
-            <MenubarSub>
-              <MenubarSubTrigger disabled={!canArrangeSelection} className="data-[disabled]:pointer-events-none data-[disabled]:opacity-50">
-                Apply layout
-              </MenubarSubTrigger>
-              <MenubarSubContent>
-                <MenubarGroup>
-                  {LAYOUT_ALGORITHMS.map((algorithm) => (
-                    <MenubarItem
-                      key={algorithm.id}
-                      disabled={!canArrangeSelection}
-                      onSelect={() => arrange({ type: algorithm.id })}
-                    >
-                      {algorithm.label}
-                    </MenubarItem>
-                  ))}
-                </MenubarGroup>
-              </MenubarSubContent>
-            </MenubarSub>
           </MenubarContent>
         </MenubarMenu>
       </Menubar>

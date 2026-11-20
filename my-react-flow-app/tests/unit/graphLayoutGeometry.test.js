@@ -16,18 +16,18 @@ describe('selection layout geometry', () => {
     const nodes = [node('c', 300, 50, 60), node('b', 100, 200, 96), node('a', 100, 80, 144)];
     const before = structuredClone(nodes);
     expect(arrangeSelectedNodes(nodes, [], { type: 'row' })).toEqual([
-      { id: 'c', position: { x: 388, y: 50 } },
-      { id: 'b', position: { x: 268, y: 50 } },
+      { id: 'c', position: { x: 412, y: 50 } },
+      { id: 'b', position: { x: 280, y: 50 } },
       { id: 'a', position: { x: 100, y: 50 } },
     ]);
     expect(nodes).toEqual(before);
   });
 
-  it('orders columns top-to-bottom with measured border-to-border gaps', () => {
+  it('orders a one-column arrangement top-to-bottom with measured border-to-border gaps', () => {
     const nodes = [node('c', 300, 50, 60, 48), node('b', 100, 200, 96, 72), node('a', 100, 50, 144, 60)];
-    expect(arrangeSelectedNodes(nodes, [], { type: 'column' })).toEqual([
-      { id: 'c', position: { x: 100, y: 134 } },
-      { id: 'b', position: { x: 100, y: 206 } },
+    expect(arrangeSelectedNodes(nodes, [], { type: 'grid', columns: 1 })).toEqual([
+      { id: 'c', position: { x: 100, y: 146 } },
+      { id: 'b', position: { x: 100, y: 230 } },
       { id: 'a', position: { x: 100, y: 50 } },
     ]);
   });
@@ -35,16 +35,16 @@ describe('selection layout geometry', () => {
   it('uses reading order and the maximum width per column and height per row in grids', () => {
     const nodes = [node('d', 0, 400, 60, 48), node('c', 400, 200, 72, 96), node('b', 300, 100, 48, 84), node('a', 0, 100, 120, 60)];
     expect(arrangeSelectedNodes(nodes, [], { type: 'grid', columns: 2 })).toEqual([
-      { id: 'd', position: { x: 144, y: 208 } },
-      { id: 'c', position: { x: 0, y: 208 } },
-      { id: 'b', position: { x: 144, y: 100 } },
+      { id: 'd', position: { x: 156, y: 220 } },
+      { id: 'c', position: { x: 0, y: 220 } },
+      { id: 'b', position: { x: 156, y: 100 } },
       { id: 'a', position: { x: 0, y: 100 } },
     ]);
   });
 
   it('breaks coincident-position ties by stable node identity rather than input order', () => {
     expect(arrangeSelectedNodes([node('b', 0, 0), node('a', 0, 0)], [], { type: 'row' })).toEqual([
-      { id: 'b', position: { x: 144, y: 0 } },
+      { id: 'b', position: { x: 156, y: 0 } },
       { id: 'a', position: { x: 0, y: 0 } },
     ]);
   });
@@ -58,22 +58,22 @@ describe('selection layout geometry', () => {
     ];
     expect(arrangeSelectedNodes(nodes, [], { type: 'row' })).toEqual([
       { id: 'a', position: { x: 0, y: 0 } },
-      { id: 'b', position: { x: 96, y: 0 } },
-      { id: 'c', position: { x: 216, y: 0 } },
-      { id: 'd', position: { x: 444, y: 0 } },
+      { id: 'b', position: { x: 108, y: 0 } },
+      { id: 'c', position: { x: 240, y: 0 } },
+      { id: 'd', position: { x: 480, y: 0 } },
     ]);
-    expect(arrangeSelectedNodes(nodes, [], { type: 'column' })[1]).toEqual({ id: 'b', position: { x: 0, y: 72 } });
+    expect(arrangeSelectedNodes(nodes, [], { type: 'grid', columns: 1 })[1]).toEqual({ id: 'b', position: { x: 0, y: 84 } });
   });
 
   it('snaps arranged positions only when grid snapping is enabled', () => {
     const nodes = [node('a', 41, 61), node('b', 200, 200)];
     expect(arrangeSelectedNodes(nodes, [], { type: 'row', gridEnabled: true })).toEqual([
       { id: 'a', position: { x: 36, y: 60 } },
-      { id: 'b', position: { x: 180, y: 60 } },
+      { id: 'b', position: { x: 192, y: 60 } },
     ]);
   });
 
-  it.each(['fcose', 'cola', 'avsdf'])('translates %s results to the original selection anchor', (type) => {
+  it.each(['fcose', 'avsdf'])('translates %s results to the original selection anchor', (type) => {
     const result = arrangeSelectedNodes(
       [node('a', 41, 61), node('b', 300, 120), node('c', 500, 300)],
       [{ id: 'ab', source: 'a', target: 'b' }, { id: 'bc', source: 'b', target: 'c' }],

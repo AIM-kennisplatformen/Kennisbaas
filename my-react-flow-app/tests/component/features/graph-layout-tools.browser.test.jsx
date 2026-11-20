@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
-import { readGraphRecord } from '@/yjs/graphRecords';
+import { readGraphRecord, setGraphPosition } from '@/yjs/graphRecords';
 
 const feature = await loadFeature('./graph-layout-tools.feature');
 const ENTITIES = [
@@ -43,7 +43,7 @@ async function openWorkspace(ids = SELECTED, entities = ENTITIES) {
   workspaceEntities = entities;
   await page.viewport(1280, 900);
   screen = await render(<GraphWorkspace initialEntities={entities} initialEdges={[]} initialSelectedIds={ids}
-    undoToolbar onDocumentReady={captureDocument}><Probe /></GraphWorkspace>);
+    undoToolbar minZoom={0.1} onDocumentReady={captureDocument}><Probe /></GraphWorkspace>);
   await expect.element(screen.getByTestId(`rf__node-${entities[0].concept_uuid}`)).toBeVisible();
   await expect.poll(() => flow?.getNodes().every((node) => node.measured?.width > 0)).toBe(true);
   await flow.setViewport({ x: 0, y: 0, zoom: 1 });
@@ -54,13 +54,17 @@ async function openWorkspace(ids = SELECTED, entities = ENTITIES) {
 const menu = () => screen.getByRole('menuitem', { name: 'Selection layout', exact: true });
 async function choose(label) {
   await menu().click();
-  if (/columns$/.test(label)) {
-    await screen.getByRole('menuitem', { name: 'Make grid', exact: true }).hover();
+  if (/^\d+ columns?$/.test(label)) {
+    await screen.getByRole('menuitem', { name: 'Make columns', exact: true }).hover();
   }
   await screen.getByRole('menuitem', { name: label, exact: true }).click();
 }
 async function toggleGrid() { await screen.getByRole('button', { name: 'Snap grid', exact: true }).click(); }
 const undo = () => screen.getByRole('button', { name: /^Undo / }).click();
+function canvasPosition(id) {
+  const matrix = new DOMMatrix(getComputedStyle(document.querySelector(`.react-flow__node[data-id="${id}"]`)).transform);
+  return { x: matrix.e, y: matrix.f };
+}
 function dispatchMouse(target, type, x, y, buttons = 1) {
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, buttons, clientX: x, clientY: y }));
 }
@@ -109,17 +113,26 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     if (pointer) dispatchMouse(window, 'mouseup', pointer.x, pointer.y, 0);
     await cleanup();
+    vi.useRealTimers();
     screen = null; ydoc = null; flow = null; pointer = null; guideDx = null;
   });
   Scenario('Layout choices require enough selected concepts', ({ Given, When, Then }) => {
     Given('the layout workspace has no selected concepts', () => openWorkspace([]));
     When('I open the selection layout menu', () => menu().click());
     Then('every selection layout command is unavailable', async () => {
+      const labels = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((item) => item.textContent.trim());
+      expect(labels).toContain('Make Circle');
+      expect(labels).toContain('Make Network');
+      expect(labels).not.toContain('Apply layout');
+      expect(labels).toContain('Make columns');
+      expect(labels).not.toContain('Make grid');
+      expect(labels).not.toContain('Make column');
+      expect(document.querySelectorAll('[role="menu"] [role="separator"]')).toHaveLength(1);
       await expect.element(screen.getByRole('menuitem', { name: 'Snap to grid', exact: true })).toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make row', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make column', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Make grid', exact: true })).toHaveAttribute('data-disabled');
-      await expect.element(screen.getByRole('menuitem', { name: 'Apply layout', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make columns', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make Circle', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make Network', exact: true })).toHaveAttribute('data-disabled');
     });
     When('I select one concept', async () => {
       await userEvent.keyboard('{Escape}');
@@ -131,26 +144,29 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('only Snap to grid is available', async () => {
       await expect.element(screen.getByRole('menuitem', { name: 'Snap to grid', exact: true })).not.toHaveAttribute('data-disabled');
       await expect.element(screen.getByRole('menuitem', { name: 'Make row', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make columns', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make Circle', exact: true })).toHaveAttribute('data-disabled');
+      await expect.element(screen.getByRole('menuitem', { name: 'Make Network', exact: true })).toHaveAttribute('data-disabled');
     });
   });
   ScenarioOutline('Arranging a selection preserves its members and is one undo step', ({ Given, When, Then, And }, values) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
     When('I choose "<arrangement>" from the layout menu', () => choose(values.arrangement));
-    Then('the selected concepts form "<shape>" with 24-unit gaps', async () => {
+    Then('the selected concepts form "<shape>" with 36-unit gaps', async () => {
       await expect.poll(() => position('b')).not.toEqual(ORIGINAL.b);
       const byId = new Map(flow.getNodes().map((node) => [node.id, node]));
       const width = (id) => byId.get(id).measured.width;
       const height = (id) => byId.get(id).measured.height;
       if (values.shape === 'row') {
         expect(position('a')).toEqual({ x: 41, y: 61 });
-        expect(position('b')).toEqual({ x: 41 + width('a') + 24, y: 61 });
-        expect(position('c')).toEqual({ x: 41 + width('a') + width('b') + 48, y: 61 });
+        expect(position('b')).toEqual({ x: 41 + width('a') + 36, y: 61 });
+        expect(position('c')).toEqual({ x: 41 + width('a') + width('b') + 72, y: 61 });
       } else if (values.shape === 'column') {
-        expect(position('c')).toEqual({ x: 41, y: 61 + height('a') + 24 });
-        expect(position('b')).toEqual({ x: 41, y: 61 + height('a') + height('c') + 48 });
+        expect(position('c')).toEqual({ x: 41, y: 61 + height('a') + 36 });
+        expect(position('b')).toEqual({ x: 41, y: 61 + height('a') + height('c') + 72 });
       } else {
-        expect(position('c')).toEqual({ x: 41 + Math.max(width('a'), width('b')) + 24, y: 61 });
-        expect(position('b')).toEqual({ x: 41, y: 61 + Math.max(height('a'), height('c')) + 24 });
+        expect(position('c')).toEqual({ x: 41 + Math.max(width('a'), width('b')) + 36, y: 61 });
+        expect(position('b')).toEqual({ x: 41, y: 61 + Math.max(height('a'), height('c')) + 36 });
       }
       expect(transactions).toBe(1);
     });
@@ -169,16 +185,25 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     And('that concept remains selected', () => expect(selectedIds()).toEqual(['a']));
   });
-  ScenarioOutline('Every existing layout algorithm works on the selection only', ({ Given, When, Then, And }, values) => {
+  ScenarioOutline('Circle and network commands work on the selection only', ({ Given, When, Then, And }, values) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
-    When('I apply the "<algorithm>" layout to the selection', async () => {
-      await menu().click();
-      await screen.getByRole('menuitem', { name: 'Apply layout', exact: true }).hover();
-      await screen.getByRole('menuitem', { name: values.algorithm, exact: true }).click();
-    });
-    Then('selected concepts have new finite positions', () => {
+    When('I choose "<arrangement>" from the layout menu', () => choose(values.arrangement));
+    Then('selected concepts form the requested arrangement', async () => {
+      await expect.poll(() => transactions).toBe(1);
       for (const id of SELECTED) {
         expect(Number.isFinite(position(id).x) && Number.isFinite(position(id).y)).toBe(true);
+      }
+      if (values.arrangement === 'Make Circle') {
+        const byId = new Map(flow.getNodes().map((node) => [node.id, node]));
+        const centers = SELECTED.map((id) => ({
+          x: position(id).x + byId.get(id).measured.width / 2,
+          y: position(id).y + byId.get(id).measured.height / 2,
+        }));
+        const ab = Math.hypot(centers[0].x - centers[1].x, centers[0].y - centers[1].y);
+        const bc = Math.hypot(centers[1].x - centers[2].x, centers[1].y - centers[2].y);
+        const ca = Math.hypot(centers[2].x - centers[0].x, centers[2].y - centers[0].y);
+        expect(bc).toBeCloseTo(ab, 2);
+        expect(ca).toBeCloseTo(ab, 2);
       }
       expect(SELECTED.some((id) => JSON.stringify(position(id)) !== JSON.stringify(ORIGINAL[id]))).toBe(true);
       expect(transactions).toBe(1);
@@ -193,13 +218,16 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('The grid toggle controls a canvas-anchored 12-unit grid', ({ Given, When, Then }) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
     When('I turn on the grid', toggleGrid);
-    Then('a 12-unit line grid is visible and no concept has moved', async () => {
+    Then('a 12-unit dotted grid is visible and no concept has moved', async () => {
       await expect.element(screen.getByRole('button', { name: 'Snap grid', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await expect.element(screen.getByTestId('snap-grid')).toBeVisible();
+      const pattern = screen.getByTestId('snap-grid').element().querySelector('pattern');
+      expect(pattern.querySelector('circle')).not.toBeNull();
+      expect(pattern.querySelector('path')).toBeNull();
       expect(allPositions()).toEqual(ORIGINAL);
     });
     When('I turn off the grid', toggleGrid);
-    Then('the line grid is hidden', () => expect.element(screen.getByTestId('snap-grid')).not.toBeInTheDocument());
+    Then('the dotted grid is hidden', () => expect.element(screen.getByTestId('snap-grid')).not.toBeInTheDocument());
   });
   Scenario('Normal card dimensions are multiples of twelve', ({ Given, Then }) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
@@ -235,24 +263,22 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   Scenario('A visible border guide attracts a dragged node and releases it', ({ Given, When, Then }) => {
     Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
     When('I drag within six screen pixels of the target border', () => nearBorder(5));
-    Then('a vertical snap line appears without attracting the concept yet', () => {
+    Then('a vertical snap line appears and the concept snaps to it immediately', () => {
       expect(xGuides().length).toBeGreaterThan(0);
-      expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeGreaterThan(3);
+      expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeLessThan(1);
     });
-    When('I drag within three screen pixels of that border', () => nearBorder(2));
-    Then('the concept snaps to the target border', () => expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeLessThan(1));
     When('I move the pointer beyond the snapping distance', () => nearBorder(-10));
     Then('the concept leaves the border', () => expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeGreaterThan(3));
   });
   Scenario('Snap lines override the enabled grid', ({ Given, And, When, Then }) => {
     Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
     And('I turn on the grid', toggleGrid);
-    When('I drag within three screen pixels of that border', () => nearBorder(2));
+    When('I drag within six screen pixels of that border', () => nearBorder(5));
     Then('the concept snaps to the target border', () => expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeLessThan(1));
   });
   Scenario('Alignment uses the outer bounds of a dragged selection', ({ Given, When, Then }) => {
     Given('a dragged selection and a nearby visible alignment target', () => guideWorkspace(true));
-    When('I drag within three screen pixels of that border', () => nearBorder(2));
+    When('I drag within six screen pixels of that border', () => nearBorder(5));
     Then('the selection bounding box snaps to the border without changing its internal spacing', () => {
       expect(Math.abs(movingBounds().left - guideTarget)).toBeLessThan(1);
       const nodes = new Map(flow.getNodes().map((node) => [node.id, node]));
@@ -262,7 +288,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   });
   Scenario('Hidden and distant concepts do not provide snap lines', ({ Given, When, Then }) => {
     Given('a dragged concept with only offscreen or distant alignment targets', () => guideWorkspace(false, true));
-    When('I drag within three screen pixels of those borders', () => nearBorder(2));
+    When('I drag within six screen pixels of those borders', () => nearBorder(5));
     Then('no snap lines appear and no border attraction occurs', () => {
       expect(xGuides()).toEqual([]);
       expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeGreaterThan(1);
@@ -288,6 +314,142 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.poll(() => position('a')).toEqual({ x: 48, y: 60 });
       await undo();
       await expect.poll(allPositions).toEqual(ORIGINAL);
+    });
+  });
+  ScenarioOutline('Snap lines align concept centers on either axis', ({ Given, When, Then }, values) => {
+    Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
+    When('I drag close to the "<axis>" center alignment', async () => {
+      await startDrag('a');
+      const source = card('b').getBoundingClientRect();
+      const moving = card('a').getBoundingClientRect();
+      if (values.axis === 'vertical') await moveDrag(source.left + source.width / 2 - moving.left - moving.width / 2 - 2, 0);
+      else await moveDrag(0, source.top + source.height / 2 - moving.top - moving.height / 2 - 2);
+    });
+    Then('the concept centers share the "<axis>" coordinate', () => {
+      const source = card('b').getBoundingClientRect();
+      const moving = card('a').getBoundingClientRect();
+      const difference = values.axis === 'vertical'
+        ? source.left + source.width / 2 - moving.left - moving.width / 2
+        : source.top + source.height / 2 - moving.top - moving.height / 2;
+      expect(Math.abs(difference)).toBeLessThan(1);
+    });
+  });
+  Scenario('Dashed snap lines use the grid-dot color', ({ Given, And, When, Then }) => {
+    Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
+    And('I turn on the grid', toggleGrid);
+    When('I drag within six screen pixels of that border', () => nearBorder(5));
+    Then('the visible guide has six-pixel dashes and three-pixel gaps in the grid-dot color', () => {
+      const guide = xGuides()[0];
+      expect(guide).toBeDefined();
+      const dot = screen.getByTestId('snap-grid').element().querySelector('pattern circle');
+      expect(dot).not.toBeNull();
+      expect(getComputedStyle(guide).stroke).toBe(getComputedStyle(dot).fill);
+      expect(getComputedStyle(guide).strokeDasharray.replace(/\s/g, '')).toBe('6px,3px');
+    });
+  });
+  Scenario('Dense grid dots hide without turning off snapping', ({ Given, And, When, Then }) => {
+    Given('three selected concepts and one unselected concept', () => openWorkspace());
+    And('I turn on the grid', toggleGrid);
+    When('I zoom out until grid dots are less than three screen pixels apart', async () => {
+      await flow.setViewport({ x: 0, y: 0, zoom: 0.24 });
+    });
+    Then('the dots are hidden but the grid toggle stays on', async () => {
+      await expect.element(screen.getByTestId('snap-grid')).not.toBeInTheDocument();
+      await expect.element(screen.getByRole('button', { name: 'Snap grid', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    });
+    When('I zoom in until grid dots are three screen pixels apart', async () => {
+      await flow.setViewport({ x: 0, y: 0, zoom: 0.25 });
+    });
+    Then('the dotted grid is visible again', () => expect.element(screen.getByTestId('snap-grid')).toBeVisible());
+  });
+  ScenarioOutline('Selected layouts animate locally and publish once', ({ Given, When, And, Then }, values) => {
+    let clock;
+    let intermediate;
+    Given('three selected concepts and one unselected concept', () => openWorkspace());
+    When('I start the "<arrangement>" arrangement', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      clock = Date.now();
+      await choose(values.arrangement);
+    });
+    And('the animation is partway through', async () => {
+      vi.setSystemTime(clock + 400);
+      await frames();
+    });
+    Then('only the selection has intermediate positions and no positions have been shared yet', () => {
+      intermediate = canvasPosition('b');
+      expect(intermediate, values.arrangement).not.toEqual(ORIGINAL.b);
+      expect(canvasPosition('d')).toEqual(ORIGINAL.d);
+      expect(allPositions()).toEqual(ORIGINAL);
+      expect(selectedIds()).toEqual(SELECTED);
+      expect(transactions).toBe(0);
+    });
+    When('the selection animation finishes', async () => {
+      vi.setSystemTime(clock + 2000);
+      await expect.poll(() => transactions).toBe(1);
+    });
+    Then('the final selection positions are shared as one undoable layout', async () => {
+      expect(canvasPosition('b').x).toBeCloseTo(position('b').x, 3);
+      expect(canvasPosition('b').y).toBeCloseTo(position('b').y, 3);
+      expect(canvasPosition('b')).not.toEqual(intermediate);
+      expect(position('d')).toEqual(ORIGINAL.d);
+      expect(selectedIds()).toEqual(SELECTED);
+      expect(transactions).toBe(1);
+      await undo();
+      await expect.poll(allPositions).toEqual(ORIGINAL);
+    });
+  });
+  Scenario('Undo cancels an unfinished arrangement without consuming an earlier step', ({ Given, And, When, Then }) => {
+    let before;
+    Given('three selected concepts and one unselected concept', () => openWorkspace());
+    And('I snapped the selection to the grid', async () => {
+      await choose('Snap to grid');
+      before = allPositions();
+    });
+    When('I start a row arrangement and let it move partway', async () => {
+      await choose('Make row');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + 400);
+      await frames();
+      expect(canvasPosition('b')).not.toEqual(before.b);
+    });
+    And('I undo the unfinished arrangement', undo);
+    Then('the canvas and shared positions return to the state before the animation', async () => {
+      await expect.poll(() => canvasPosition('b')).toEqual(before.b);
+      expect(allPositions()).toEqual(before);
+      expect(transactions).toBe(1);
+      expect(selectedIds()).toEqual(SELECTED);
+    });
+    When('I undo once more', undo);
+    Then('the earlier snap is undone', () => expect.poll(allPositions).toEqual(ORIGINAL));
+  });
+  Scenario('An unselected collaborator move does not cancel my arrangement', ({ Given, When, And, Then }) => {
+    let clock;
+    Given('three selected concepts and one unselected concept', () => openWorkspace());
+    When('I start a row arrangement and let it move partway', async () => {
+      await choose('Make row');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      clock = Date.now();
+      vi.setSystemTime(clock + 400);
+      await frames();
+    });
+    And('a collaborator moves the unselected concept', async () => {
+      ydoc.transact(() => setGraphPosition(ydoc.getMap('entities').get('d'), { x: 912, y: 432 }), 'collaborator');
+      await frames();
+    });
+    Then('the selection is still animating without sharing intermediate positions', () => {
+      expect(canvasPosition('b')).not.toEqual(ORIGINAL.b);
+      expect(position('b')).toEqual(ORIGINAL.b);
+      expect(transactions).toBe(1);
+    });
+    When('my arrangement finishes', async () => {
+      vi.setSystemTime(clock + 2000);
+      await expect.poll(() => transactions, { timeout: 2000 }).toBe(2);
+    });
+    Then('the selection forms a row and the collaborator position is kept', () => {
+      expect(position('b').y).toBe(61);
+      expect(position('c').y).toBe(61);
+      expect(position('d')).toEqual({ x: 912, y: 432 });
+      expect(selectedIds()).toEqual(SELECTED);
     });
   });
 });

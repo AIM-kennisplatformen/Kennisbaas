@@ -34,9 +34,9 @@ export const RELEASES = [
       '`Mod+D` duplicates the selection and `Mod+A` selects every card on the map. A pasted concept gets “(copy)” only when its title is already taken, and pasting into another knowledge base says what it had to leave out.',
       '`Delete` now also removes the selected concepts, after the same question as `Backspace`.',
       'Keys you press in a dialog, such as this manual, no longer act on the map behind it.',
-      'The bottom toolbar now has a **Snap grid** toggle. Cards have normal sizes in multiples of 12, and dragging a selection onto the grid keeps its relative spacing.',
-      '**Layout** snaps selected cards to the grid or arranges them into a row, column or a grid with your choice of columns. **Apply layout** offers three automatic arrangements for the selection; unselected cards stay put and each arrangement can be undone at once.',
-      'Snap lines help align card borders while dragging. They also work on a whole selection, take priority over the grid and release when you move the pointer farther.',
+      'The bottom toolbar has a **Snap grid** toggle with a dotted icon. Darker grid dots hide when zooming out brings them closer than 3 screen pixels, without turning snapping off. Dragging a selection onto the grid keeps its relative spacing.',
+      '**Layout** smoothly arranges selected cards into a row or a chosen number of columns, with 36-unit gaps. **Make columns** includes **1 column** instead of a separate column command. **Make Circle** and **Make Network** follow it directly. Unselected cards stay put, and each finished arrangement is one undo step; **Undo** during a transition cancels it without undoing earlier work.',
+      'More prominent dashed snap lines align card borders and centers, with longer 6-pixel dashes and 3-pixel gaps. They appear and snap at the same 6-pixel distance, in the grid-dot color. Visible cards can supply guides up to 67% of the canvas size away along the guide. Guides also work on a whole selection, override the grid and release when you move the pointer farther.',
     ],
   },
   {
