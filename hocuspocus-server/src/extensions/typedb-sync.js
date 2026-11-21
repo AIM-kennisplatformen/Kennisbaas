@@ -408,9 +408,12 @@ export function captureDocumentChanges(document) {
     wiki_serialization_ms: performance.now() - wikiStartedAt };
 }
 
-export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnapshot, onTiming, maxPendingAcceptances = 32 } = {}) {
+export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnapshot, onTiming, maxPendingAcceptances = 32, assertWritable = () => {} } = {}) {
   if (!journalCoordinator) throw new Error('journalCoordinator is required');
   return function acceptDocumentChanges(documentName, document) {
+    let generation;
+    try { generation = assertWritable(documentName); }
+    catch (error) { return Promise.reject(error); }
     if (document.__graphLoadFailed || !document.__journalCheckpoint) {
       return Promise.reject(Object.assign(new Error('Graph data is unavailable'), { code: 'GRAPH_LOAD_FAILED' }));
     }
@@ -435,6 +438,7 @@ export function createDocumentChangeAcceptor({ journalCoordinator, onMemorySnaps
     document.__pendingAcceptanceCount = (document.__pendingAcceptanceCount ?? 0) + 1;
     const previous = document.__acceptPromise ?? Promise.resolve();
     const acceptance = previous.catch(() => undefined).then(async () => {
+      assertWritable(documentName, generation);
       const receipt = await journalCoordinator.accept(getKnowledgebaseSlug(documentName), captured.checkpoint, captured.changes);
       for (const [kind, current] of [
         ['concepts', document.__dirtyConceptVersions],
@@ -576,6 +580,7 @@ export function createTypeDBSyncExtension({
   onMemorySnapshot,
   onTiming,
   assertWritable = () => {},
+  assertAcceptWritable = () => {},
   closeConnections = defaultCloseConnections,
   logError = console.error,
   storeRetryDelayMs = 1_000,
@@ -583,7 +588,9 @@ export function createTypeDBSyncExtension({
   if (!backendClient) {
     throw new Error('backendClient is required');
   }
-  const acceptDocumentChanges = createDocumentChangeAcceptor({ journalCoordinator, onMemorySnapshot, onTiming });
+  const acceptDocumentChanges = createDocumentChangeAcceptor({
+    journalCoordinator, onMemorySnapshot, onTiming, assertWritable: assertAcceptWritable,
+  });
   const retryDelayMs = Number.isFinite(storeRetryDelayMs) && storeRetryDelayMs >= 0
     ? storeRetryDelayMs
     : 1_000;
@@ -646,7 +653,7 @@ export function createTypeDBSyncExtension({
     async onLoadDocument({ document, documentName }) {
       const loadStartedAt = Date.now();
       onMemorySnapshot?.('load:start', { documentName, document });
-      assertWritable(documentName);
+      const generation = assertWritable(documentName);
       const kbSlug = getKnowledgebaseSlug(documentName);
       let templates = new Map();
 
@@ -658,9 +665,11 @@ export function createTypeDBSyncExtension({
         );
       }
 
+      assertWritable(documentName, generation);
       const templateFor = makeTemplateResolver(templates);
       try {
         const graph = await journalCoordinator.recover(kbSlug);
+        assertWritable(documentName, generation);
         if (!graph || !Array.isArray(graph.concepts) || !Array.isArray(graph.arrows)) {
           document.__graphLoadInvalid = true;
           throw new Error('Structured graph response must contain concepts and arrows arrays');
@@ -691,6 +700,7 @@ export function createTypeDBSyncExtension({
             );
           }
           await hydrateWikiRoots(document, kbSlug, graph.concepts);
+          assertWritable(documentName, generation);
         } else if (document.__loadState === 'missing') {
           console.log(
             `[TypeDB Sync] No structured graph found for knowledgebase "${kbSlug}"; seed fallback remains enabled`,
@@ -711,6 +721,7 @@ export function createTypeDBSyncExtension({
         setImmediate(() => closeConnections(document, GRAPH_UNAVAILABLE_CLOSE_EVENT));
       }
 
+      assertWritable(documentName, generation);
       trackDocumentChanges(document);
 
       if (!document.__wikiProjectionManager) {
@@ -728,6 +739,7 @@ export function createTypeDBSyncExtension({
     // A client that reaches a graph-load-failed room is sent away. Normal
     // generation validation happens synchronously in the runtime before sync.
     async connected({ documentName, document, instance }) {
+      assertWritable(documentName);
       const room = document ?? instance?.documents?.get?.(documentName);
       if (!room) {
         return;

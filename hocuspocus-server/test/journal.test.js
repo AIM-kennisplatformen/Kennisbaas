@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
+import { Readable } from 'node:stream';
+import * as Y from 'yjs';
+import { createRuntime } from '../src/runtime.js';
 import { createJournalCoordinator } from '../src/journal-coordinator.js';
 
 const checkpoint = { kb_id: 'kb-id', data_epoch: 'epoch-1', applied_sequence: 0, applied_batch_id: null };
@@ -358,4 +361,219 @@ test('a delayed duplicate release cannot unfence a newer maintenance operation',
   await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
   await journal.release('kb-id', 'current-owner', 'demand');
   assert.equal((await journal.accept('demand', checkpoint, coordinate)).accepted_sequence, 1);
+});
+
+const backupOwner = '96e2b0ab-767e-4bb4-bde4-192089702b4f';
+const otherBackupOwner = '05b435c9-a511-4787-8413-8b48649a410b';
+
+test('backup projection timeout keeps new accepts fenced until the exact owner releases', async (t) => {
+  const projectionStarted = Promise.withResolvers();
+  const releaseProjection = Promise.withResolvers();
+  const { open } = await fixture(t, { backendClient: {
+    applyDelta: async (_slug, batch) => {
+      projectionStarted.resolve();
+      await releaseProjection.promise;
+      return { ...checkpoint, applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
+    },
+  } });
+  const journal = open();
+  await journal.accept('demand', checkpoint, coordinate);
+  await projectionStarted.promise;
+  await assert.rejects(journal.acquireBackup(backupOwner, { timeoutMs: 25 }), { code: 'TIMEOUT' });
+  await assert.rejects(journal.checkBackup(backupOwner));
+  await assert.rejects(journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate), /maintenance/i);
+  await assert.rejects(journal.recover('music'), /maintenance/i);
+  await assert.rejects(journal.releaseBackup(otherBackupOwner), /ownership/i);
+  await journal.releaseBackup(backupOwner);
+  releaseProjection.resolve();
+  await journal.waitForApplied('kb-id', 'epoch-1', 1);
+  assert.equal((await journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate)).accepted_sequence, 1);
+  await assert.rejects(journal.acquireBackup(backupOwner), /released|cancelled/i);
+});
+
+test('backup ownership drains every stream, checks without regranting, and excludes stream maintenance', async (t) => {
+  const { open, path } = await fixture(t, { backendClient: {
+    applyDelta: async (_slug, batch) => ({ ...checkpoint, kb_id: batch.kb_id,
+      applied_sequence: batch.sequence, applied_batch_id: batch.batch_id }),
+  } });
+  const journal = open();
+  const demand = journal.accept('demand', checkpoint, coordinate);
+  const music = journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate);
+  const acquisition = journal.acquireBackup(backupOwner);
+  await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
+  await assert.rejects(journal.acquire('demand', 'kb-id', 'stream-owner'), /maintenance/i);
+  await Promise.all([demand, music]);
+  await assert.rejects(journal.release('kb-id', 'unused-owner', 'demand'), /maintenance/i);
+  assert.deepEqual(await acquisition, { ownership_id: backupOwner });
+  assert.deepEqual(await journal.checkBackup(backupOwner), { ownership_id: backupOwner });
+  await assert.rejects(journal.checkBackup(otherBackupOwner), /ownership/i);
+  const db = new DatabaseSync(path);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM streams WHERE accepted_sequence != applied_sequence').get().count, 0);
+  db.close();
+  await journal.releaseBackup(backupOwner);
+  await journal.releaseBackup(backupOwner);
+  await assert.rejects(journal.checkBackup(backupOwner), /ownership/i);
+  await journal.acquire('demand', 'kb-id', 'stream-owner');
+  await assert.rejects(journal.acquireBackup(otherBackupOwner), /maintenance/i);
+  await journal.release('kb-id', 'stream-owner', 'demand');
+});
+
+test('backup release cancels an in-flight recovery and no delayed acquire can regrant its owner', async (t) => {
+  const snapshotStarted = Promise.withResolvers();
+  const releaseSnapshot = Promise.withResolvers();
+  const { open } = await fixture(t, { backendClient: {
+    fetchGraph: async () => {
+      snapshotStarted.resolve();
+      await releaseSnapshot.promise;
+      return { concepts: [], arrows: [], checkpoint };
+    },
+  } });
+  const journal = open();
+  const recovery = journal.recover('demand');
+  const failedRecovery = assert.rejects(recovery, /maintenance/i);
+  await snapshotStarted.promise;
+  const acquisition = journal.acquireBackup(backupOwner);
+  const failedAcquisition = assert.rejects(acquisition, /released|cancelled/i);
+  const release = journal.releaseBackup(backupOwner);
+  releaseSnapshot.resolve();
+  await Promise.all([failedRecovery, failedAcquisition, release]);
+  await assert.rejects(journal.acquireBackup(backupOwner), /released|cancelled/i);
+  await assert.rejects(journal.checkBackup(backupOwner), /ownership/i);
+  assert.equal((await journal.recover('demand')).accepted_sequence, 0);
+  await journal.releaseBackup(otherBackupOwner);
+  await assert.rejects(journal.acquireBackup(otherBackupOwner), /released|cancelled/i);
+});
+
+test('backup refuses a persisted per-stream lease after coordinator restart', async (t) => {
+  const { open } = await fixture(t);
+  const first = open();
+  await first.acquire('demand', 'kb-id', 'stream-owner');
+  await first.close();
+  const journal = open();
+  await assert.rejects(journal.acquireBackup(backupOwner), /maintenance/i);
+  await journal.release('kb-id', 'stream-owner', 'demand');
+  assert.deepEqual(await journal.acquireBackup(otherBackupOwner), { ownership_id: otherBackupOwner });
+  await journal.releaseBackup(otherBackupOwner);
+});
+
+async function backupRuntimeFixture(t, options = {}) {
+  const { open } = await fixture(t);
+  const journal = open();
+  const captured = {};
+  const hocuspocus = {
+    documents: new Map(), getConnectionsCount: () => 0,
+    openDirectConnection: async () => { throw new Error('Unexpected room load'); },
+  };
+  const runtime = createRuntime({
+    journalCoordinator: journal,
+    backendClient: { fetchConceptTemplates: async () => ({ concept_types: [] }) },
+    verifyToken: async () => ({ kb_slug: 'demand', username: 'alice' }),
+    serviceToken: 'backup-secret', roomIdleMaxWarmDocuments: 2,
+    serverFactory: (configuration) => {
+      captured.configuration = configuration;
+      return { hocuspocus, destroy: async () => {} };
+    },
+    httpServerFactory: (handler) => {
+      captured.handler = handler;
+      return { listening: false };
+    },
+    ...options,
+  });
+  t.after(() => runtime.close());
+  const request = async (action, ownershipId = backupOwner, authorization = 'Bearer backup-secret', extra = {}) => {
+    const incoming = Readable.from([Buffer.from(JSON.stringify({ ownership_id: ownershipId, ...extra }))]);
+    Object.assign(incoming, { url: action.startsWith('/') ? action : `/backup-maintenance/${action}`, method: 'POST', headers: { authorization } });
+    let status;
+    let body;
+    await captured.handler(incoming, {
+      writeHead: (value) => { status = value; },
+      end: (value) => { body = JSON.parse(value); },
+    });
+    return { status, body };
+  };
+  return { ...captured, journal, request };
+}
+
+test('backup HTTP controls require service authentication and exact UUID ownership', async (t) => {
+  const { request } = await backupRuntimeFixture(t);
+  assert.equal((await request('acquire', backupOwner, '')).status, 401);
+  assert.equal((await request('acquire', 'not-a-uuid')).status, 400);
+  assert.deepEqual(await request('acquire'), { status: 200, body: { status: 'ok', ownership_id: backupOwner } });
+  assert.deepEqual(await request('check'), { status: 200, body: { status: 'ok', ownership_id: backupOwner } });
+  assert.equal((await request('release', otherBackupOwner)).status, 503);
+  assert.equal((await request('check')).status, 200);
+  assert.equal((await request('release')).status, 200);
+  assert.equal((await request('release')).status, 200);
+  assert.equal((await request('check')).status, 503);
+  assert.equal((await request('acquire')).status, 503);
+});
+
+test('backup fences loaded sync and store callbacks and authentication already awaiting verification', async (t) => {
+  const verificationStarted = Promise.withResolvers();
+  const verification = Promise.withResolvers();
+  const { configuration, request } = await backupRuntimeFixture(t, {
+    verifyToken: async () => {
+      verificationStarted.resolve();
+      return await verification.promise;
+    },
+  });
+  const authentication = configuration.onAuthenticate({
+    token: 'user-token', documentName: 'kb-demand', connectionConfig: {},
+    requestParameters: new URLSearchParams(), socketId: 'pending-auth',
+  });
+  const failedAuthentication = assert.rejects(authentication, { code: 'MAINTENANCE_IN_PROGRESS' });
+  await verificationStarted.promise;
+  assert.equal((await request('acquire')).status, 200);
+  assert.throws(() => configuration.beforeSync({ documentName: 'kb-demand' }), { code: 'MAINTENANCE_IN_PROGRESS' });
+  const extension = configuration.extensions[0];
+  await assert.rejects(extension.acceptDocumentChanges('kb-demand', {}), { code: 'MAINTENANCE_IN_PROGRESS' });
+  await assert.rejects(extension.connected({ documentName: 'kb-demand' }), { code: 'MAINTENANCE_IN_PROGRESS' });
+  await assert.rejects(configuration.connected({ documentName: 'kb-demand' }), { code: 'MAINTENANCE_IN_PROGRESS' });
+  assert.equal((await request('release')).status, 200);
+  verification.resolve({ kb_slug: 'demand', username: 'alice' });
+  await failedAuthentication;
+});
+
+test('an asynchronous room load cannot resume hydration after the backup owner releases', async (t) => {
+  const templatesStarted = Promise.withResolvers();
+  const templates = Promise.withResolvers();
+  const { configuration, request } = await backupRuntimeFixture(t, {
+    backendClient: { fetchConceptTemplates: async () => {
+      templatesStarted.resolve();
+      return await templates.promise;
+    } },
+  });
+  const document = new Y.Doc();
+  t.after(() => document.destroy());
+  const loading = configuration.extensions[0].onLoadDocument({ documentName: 'kb-demand', document });
+  const failedLoad = assert.rejects(loading, { code: 'MAINTENANCE_IN_PROGRESS' });
+  await templatesStarted.promise;
+  assert.equal((await request('acquire')).status, 200);
+  assert.equal((await request('release')).status, 200);
+  templates.resolve({ concept_types: [] });
+  await failedLoad;
+  assert.equal(document.getMap('entities').size, 0);
+  assert.equal(document.__journalCheckpoint, undefined);
+});
+
+test('backup HTTP acquisition refuses stream maintenance before its SQLite lease exists', async (t) => {
+  const { journal, request } = await backupRuntimeFixture(t);
+  const leaseRead = Promise.withResolvers();
+  const releaseLeaseRead = Promise.withResolvers();
+  const leases = journal.leases;
+  journal.leases = async () => {
+    leaseRead.resolve();
+    await releaseLeaseRead.promise;
+    return await leases();
+  };
+  const streamAcquisition = request('/maintenance/kb-demand/acquire', 'stream-owner', 'Bearer backup-secret', { kb_id: 'kb-id' });
+  await leaseRead.promise;
+  assert.equal((await request('acquire')).status, 503);
+  releaseLeaseRead.resolve();
+  assert.equal((await streamAcquisition).status, 200);
+  journal.leases = leases;
+  assert.equal((await request('acquire')).status, 503);
+  assert.equal((await request('/maintenance/kb-demand/release', 'stream-owner', 'Bearer backup-secret', { kb_id: 'kb-id' })).status, 200);
+  assert.equal((await request('acquire')).status, 200);
+  assert.equal((await request('release')).status, 200);
 });

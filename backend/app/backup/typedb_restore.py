@@ -71,22 +71,34 @@ def read_archive(archive: Path, directory: Path) -> tuple[dict, Path]:
         raise RestoreError(f"{archive.name} is not a readable backup archive: {exc}") from exc
     if manifest.get("format") != ARCHIVE_FORMAT:
         raise RestoreError(f"{archive.name} has unknown format {manifest.get('format')!r}")
-    for entry in manifest["databases"]:
+    validate_database_exports(manifest, directory)
+    return manifest, directory
+
+
+def validate_database_exports(manifest: dict, directory: Path) -> set[str]:
+    entries = manifest.get("databases")
+    if not isinstance(entries, list) or not entries:
+        raise RestoreError("invalid database inventory")
+    names: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise RestoreError("unexpected database manifest entry")
         # File names come from the archive: accept only the exact names the
         # backup writes, so no entry can point outside the unpacked directory.
         name = entry.get("name", "")
         if (
-            not _DATABASE_NAME.match(name)
+            not isinstance(name, str) or not _DATABASE_NAME.fullmatch(name)
+            or name in names
             or entry.get("schema_file") != f"{name}.schema.typeql"
             or entry.get("data_file") != f"{name}.data.typedb"
         ):
-            raise RestoreError(f"{archive.name} has an unexpected manifest entry: {name!r}")
-    for entry in manifest["databases"]:
+            raise RestoreError("unexpected database manifest entry")
+        names.add(name)
         for kind in ("schema", "data"):
             file = directory / entry[f"{kind}_file"]
-            if not file.is_file() or sha256_file(file) != entry[f"{kind}_sha256"]:
+            if not file.is_file() or sha256_file(file) != entry.get(f"{kind}_sha256"):
                 raise RestoreError(f"checksum mismatch for {entry[f'{kind}_file']}: the archive is damaged")
-    return manifest, directory
+    return names
 
 
 def select_databases(manifest: dict, names: list[str] | None) -> list[dict]:

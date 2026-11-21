@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from type_bridge_core import VersionError
 
 from app.config import get_settings
+from app.backup.write_fence import WriteFenceMiddleware, application_lifespan_gate
 
 from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
@@ -26,8 +27,7 @@ from app.services.user_registry import user_registry_service
 logger = logging.getLogger(__name__)
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
+def _initialize_registry() -> None:
     # First-admin bootstrap (AC-7): ensure the users-registry database/schema
     # exist and create the env-configured admin when the registry is empty.
     # TypeDB may not be reachable yet at startup, so failures are logged and the
@@ -59,8 +59,15 @@ async def lifespan(_: FastAPI):
             exc_info=True,
         )
 
-    yield
-    typedb_service.close()
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    with application_lifespan_gate():
+        _initialize_registry()
+    try:
+        yield
+    finally:
+        typedb_service.close()
 
 
 settings = get_settings()
@@ -130,3 +137,6 @@ app = CORSMiddleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Keep the fence outside CORS too, including preflight short-circuit responses.
+app = WriteFenceMiddleware(app)

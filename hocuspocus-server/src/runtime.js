@@ -83,8 +83,11 @@ export function createRuntime({
   });
   const maintenanceDocuments = new Set();
   const maintenanceOwnership = new Map();
-  const assertWritable = (documentName) => {
+  const assertBackupWritable = (_documentName, generation) => journal.assertBackupWritable?.(generation);
+  const assertWritable = (documentName, generation) => {
+    const currentGeneration = assertBackupWritable(documentName, generation);
     if (maintenanceDocuments.has(documentName)) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+    return currentGeneration;
   };
   let memoryDiagnostics = null;
   let roomRegistry = null;
@@ -155,6 +158,7 @@ export function createRuntime({
     backendClient,
     journalCoordinator: journal,
     assertWritable,
+    assertAcceptWritable: assertBackupWritable,
     onTiming: (event, details) => console.log(`[PERSISTENCE] ${JSON.stringify({ event, ...details })}`),
     onMemorySnapshot: logMemorySnapshot,
   });
@@ -185,7 +189,7 @@ export function createRuntime({
       socketId,
     }) {
       let auth;
-      assertWritable(documentName);
+      const generationAtAuthentication = assertWritable(documentName);
       try {
         auth = await verifyToken(token, documentName);
       } catch {
@@ -194,6 +198,7 @@ export function createRuntime({
         error.reason = 'AUTHENTICATION_FAILED';
         throw error;
       }
+      assertWritable(documentName, generationAtAuthentication);
       const generation = requestParameters?.get('roomGeneration');
       roomRegistry.authenticate(documentName, generation, socketId);
       connectionConfig.readOnly = false;
@@ -219,6 +224,7 @@ export function createRuntime({
     },
 
     async connected({ context, documentName, instance, socketId, connection }) {
+      const generationAtConnection = assertWritable(documentName);
       const registeredDocument = instance.documents.get(documentName);
       if (context?.roomGeneration) {
         await roomRegistry.connected({
@@ -229,6 +235,7 @@ export function createRuntime({
           connection,
         });
       }
+      assertWritable(documentName, generationAtConnection);
       // The library hook chain defers callbacks. Install the public callback
       // directly so the ordered stateless frame captures before later updates.
       connection?.onStatelessCallback?.(onStateless);
@@ -249,7 +256,7 @@ export function createRuntime({
       const loadStartedAt = Date.now();
       memoryDiagnostics?.snapshot('seed-check:start', { documentName, document });
       const kbSlug = getKnowledgebaseSlug(documentName);
-      assertWritable(documentName);
+      const generationAtLoad = assertWritable(documentName);
       // An unreadable graph is not an empty one. Seeding here would hand the
       // room demo content and the next successful store would write it over
       // whatever is actually stored for this knowledgebase.
@@ -281,6 +288,7 @@ export function createRuntime({
           schemaName = null;
         }
       }
+      assertWritable(documentName, generationAtLoad);
 
       const seed = schemaName ? seedDataBySchema.get(schemaName) : null;
       if (!seed) {
@@ -292,9 +300,12 @@ export function createRuntime({
         return document;
       }
 
+      assertWritable(documentName, generationAtLoad);
       populateYDocFromGraph(document, seed.entities, seed.edges, null, 'typedb:seed');
       await hydrateWikiRoots(document, kbSlug, seed.wikis, 'typedb:seed');
+      assertWritable(documentName, generationAtLoad);
       await acceptRevision({ documentName, document });
+      assertWritable(documentName, generationAtLoad);
       memoryDiagnostics?.snapshot('seed-check:complete', {
         documentName,
         document,
@@ -359,6 +370,7 @@ export function createRuntime({
   });
 
   async function acquireMaintenance(documentName, kbId, ownershipId) {
+    assertBackupWritable(documentName);
     for (const [otherKbId, ownership] of maintenanceOwnership) {
       if (ownership.ownership_id === ownershipId && otherKbId !== kbId) {
         throw acceptanceError('MAINTENANCE_OWNERSHIP_MISMATCH');
@@ -430,13 +442,21 @@ export function createRuntime({
     acquireMaintenance,
     releaseMaintenance,
     maintenanceOwnership,
+    acquireBackupMaintenance: (ownershipId) => {
+      if (maintenanceOwnership.size || maintenanceDocuments.size) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+      return journal.acquireBackup(ownershipId, { timeoutMs: storeSettleTimeoutMs });
+    },
+    checkBackupMaintenance: (ownershipId) => journal.checkBackup(ownershipId, { timeoutMs: storeSettleTimeoutMs }),
+    releaseBackupMaintenance: (ownershipId) => journal.releaseBackup(ownershipId),
     flushDeadlineMs: storeSettleTimeoutMs,
     verifyToken,
     openRoom: async (documentName, auth) => {
-      assertWritable(documentName);
-      return roomRegistry.openForStartup(documentName, {
+      const generation = assertWritable(documentName);
+      const room = await roomRegistry.openForStartup(documentName, {
         user: { name: auth.username, kbSlug: auth.kb_slug }, auth,
       });
+      assertWritable(documentName, generation);
+      return room;
     },
     evictRoom: (documentName, options = {}) => roomRegistry.evict(documentName, {
       reason: options.reason ?? 'explicit',

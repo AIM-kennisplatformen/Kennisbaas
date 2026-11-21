@@ -64,6 +64,7 @@ export function createControlRequestHandler({
   acceptDocumentChanges, journalCoordinator,
   flushDeadlineMs = ROOM_STORE_SETTLE_TIMEOUT_MS, openRoom = null, evictRoom = null, roomRecords = null,
   acquireMaintenance, releaseMaintenance, maintenanceOwnership,
+  acquireBackupMaintenance, checkBackupMaintenance, releaseBackupMaintenance,
 }) {
   if (!documents || typeof documents.get !== 'function') throw new Error('documents map is required');
   if (typeof isReady !== 'function') throw new Error('isReady must be a function');
@@ -124,6 +125,25 @@ export function createControlRequestHandler({
         writeJson(response, 503, { status: 'error', documentName,
           errorCode: error?.code === 'GRAPH_LOAD_FAILED' ? 'GRAPH_LOAD_FAILED' : 'STARTUP_STATUS_UNAVAILABLE' });
       }
+      return;
+    }
+
+    const backupMatch = url.pathname.match(/^\/backup-maintenance\/(acquire|check|release)$/);
+    if (backupMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      let payload;
+      try {
+        payload = await readJsonBody(request);
+        if (typeof payload.ownership_id !== 'string'
+          || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.ownership_id)) {
+          throw acceptanceError('INVALID_REQUEST');
+        }
+      } catch { writeJson(response, 400, { errorCode: 'INVALID_REQUEST' }); return; }
+      try {
+        const operation = { acquire: acquireBackupMaintenance, check: checkBackupMaintenance, release: releaseBackupMaintenance }[backupMatch[1]];
+        const result = await operation(payload.ownership_id);
+        writeJson(response, 200, { status: 'ok', ownership_id: payload.ownership_id, ...result });
+      } catch (error) { operationFailure(response, error); }
       return;
     }
 

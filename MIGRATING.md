@@ -160,6 +160,12 @@ The implementation is in
    include `-f docker-compose.yml` before `exec`. The example assumes a running
    backend container with the new code and writers already quiesced. It does not
    drain collaboration, run a backfill, or approve destructive operations.
+   For the standalone paired-backup deployment, replace `docker compose`
+   with the `scripts/full-backup PROJECT /absolute/private.env compose`
+   wrapper. It shares the backup/restore lock. For multi-command upgrades,
+   stop the timer and wait for an active backup to finish before the first
+   operation; keep the timer off until verification is complete. See the
+   [standalone runbook](README.md#standalone-paired-backup).
 5. Run `migration verify --environment <name>` with a temporary environment manifest
    for every target, then check the changed behavior and preserved application data.
 6. Restart backend and collaboration services with matching code, reconnect clients,

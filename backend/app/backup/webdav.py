@@ -128,6 +128,15 @@ class WebDavClient:
                 names.append(PurePosixPath(path).name)
         return sorted(names)
 
+    def move(self, source: str, destination: str) -> None:
+        """Publish a staged object without replacing an existing archive."""
+        response = self._request("MOVE", source, headers={
+            "Destination": str(self._client.base_url.join(_url(destination))),
+            "Overwrite": "F",
+        })
+        if response.status_code != 201:
+            raise _error("MOVE", source, response)
+
     def delete(self, remote_path: str) -> None:
         response = self._request("DELETE", remote_path)
         if response.status_code not in _OK | {404}:

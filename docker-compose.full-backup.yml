@@ -1,0 +1,57 @@
+# Standalone paired backup overlay. Always select base + server + this file
+# explicitly through scripts/full-backup. Regular `up` excludes full-backup.
+services:
+  backup:
+    profiles: [legacy-typedb-backup]
+
+  backend:
+    environment:
+      FULL_BACKUP_LOCK_DIR: /backup-lock
+      FULL_BACKUP_RELEASE: "${FULL_BACKUP_RELEASE:?Set the deployed release identifier}"
+      HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
+      REGISTRY_DATABASE_NAME: "${REGISTRY_DATABASE_NAME:-auth_registry_kb}"
+      TYPEDB_DATABASE_PREFIX: "${TYPEDB_DATABASE_PREFIX:-}"
+      TYPEDB_USERNAME: "${TYPEDB_USERNAME:-admin}"
+      TYPEDB_PASSWORD: "${TYPEDB_PASSWORD:-password}"
+    volumes:
+      - backup-lock:/backup-lock
+
+  hocuspocus:
+    environment:
+      FULL_BACKUP_RELEASE: "${FULL_BACKUP_RELEASE:?Set the deployed release identifier}"
+
+  full-backup:
+    profiles: [full-backup]
+    # Share the backend's built image, rather than a separately drifting tag.
+    image: "${COMPOSE_PROJECT_NAME:?Set an explicit Compose project}-backend"
+    pull_policy: never
+    command: [python, -m, app.backup.full_backup, backup]
+    init: true
+    restart: "no"
+    stop_grace_period: 5m
+    environment:
+      PATH: /app/.venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+      TYPEDB_HOST: typedb
+      TYPEDB_PORT: "1729"
+      TYPEDB_USERNAME: "${TYPEDB_USERNAME:-admin}"
+      TYPEDB_PASSWORD: "${TYPEDB_PASSWORD:-password}"
+      REGISTRY_DATABASE_NAME: "${REGISTRY_DATABASE_NAME:-auth_registry_kb}"
+      TYPEDB_DATABASE_PREFIX: "${TYPEDB_DATABASE_PREFIX:-}"
+      HOCUSPOCUS_CONTROL_URL: http://hocuspocus:1235
+      HOCUSPOCUS_SERVICE_TOKEN: "${HOCUSPOCUS_SERVICE_TOKEN:?Set a shared HOCUSPOCUS_SERVICE_TOKEN}"
+      FULL_BACKUP_RELEASE: "${FULL_BACKUP_RELEASE:?Set the deployed release identifier}"
+      FULL_BACKUP_LOCK_DIR: /backup-lock
+      BACKUP_FENCE_TIMEOUT_SECONDS: "${BACKUP_FENCE_TIMEOUT_SECONDS:-90}"
+      JOURNAL_PATH: /backup-journal/journal.sqlite
+      RESEARCH_DRIVE_URL: "${RESEARCH_DRIVE_URL:-}"
+      RESEARCH_DRIVE_USER: "${RESEARCH_DRIVE_USER:-}"
+      RESEARCH_DRIVE_PASSWORD: "${RESEARCH_DRIVE_PASSWORD:-}"
+      RESEARCH_DRIVE_FOLDER: "${RESEARCH_DRIVE_FOLDER:-}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-30}"
+      BACKUP_MONTHLY_KEEP: "${BACKUP_MONTHLY_KEEP:-12}"
+    volumes:
+      - collaboration-journal:/backup-journal
+      - backup-lock:/backup-lock
+
+volumes:
+  backup-lock:

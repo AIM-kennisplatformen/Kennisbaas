@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+import { ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
 
 function overlaySnapshot(snapshot, tail) {
   const concepts = new Map(snapshot.concepts.map((value) => [value.concept_uuid, { ...value }]));
@@ -38,6 +39,10 @@ export function createJournalCoordinator({
   const timers = new Map();
   const maintenance = new Map();
   const accepting = new Map();
+  const recovering = new Set();
+  const releasedBackupOwners = new Set();
+  let backupOwnership = null;
+  let backupGeneration = 0;
   const waiters = new Set();
   let nextId = 0;
   let closed = false;
@@ -88,7 +93,7 @@ export function createJournalCoordinator({
   }
   function kick(kbId, epoch) {
     const key = streamKey(kbId, epoch);
-    if (closing || pumps.has(key)) return;
+    if (closing || backupOwnership?.settling || pumps.has(key)) return;
     if (timers.has(key)) { clearTimeout(timers.get(key)); timers.delete(key); }
     const pump = (async () => {
       while (!closing) {
@@ -111,8 +116,7 @@ export function createJournalCoordinator({
         signalApplied(kbId, epoch, receipt.applied_sequence);
       }
     })();
-    pumps.set(key, pump);
-    void pump.catch((error) => {
+    const settlement = pump.catch((error) => {
       onTiming('projection-failed', { kb_id: kbId, data_epoch: epoch, error_code: error.code ?? 'PROJECTION_FAILED' });
       if (!closing) {
         const timer = setTimeout(() => { timers.delete(key); kick(kbId, epoch); }, retryMs);
@@ -120,6 +124,7 @@ export function createJournalCoordinator({
         timers.set(key, timer);
       }
     }).finally(() => { pumps.delete(key); });
+    pumps.set(key, settlement);
   }
   const startup = call('leases').then(async (leases) => {
     for (const lease of leases) maintenance.set(lease.ownership_id, { slug: lease.slug, kbId: lease.kb_id });
@@ -139,7 +144,7 @@ export function createJournalCoordinator({
       waiter.resolve = resolveWait;
       waiter.reject = reject;
       waiters.add(waiter);
-      timer = setTimeout(() => reject(new Error('TypeDB application deadline exceeded')), timeoutMs);
+      timer = setTimeout(() => reject(backupError('TIMEOUT')), timeoutMs);
     });
     try {
       if ((await status(kbId, epoch)).applied_sequence >= sequence) waiter.resolve();
@@ -147,35 +152,107 @@ export function createJournalCoordinator({
       await promise;
     } finally { clearTimeout(timer); waiters.delete(waiter); }
   }
+  function backupError(code) {
+    return Object.assign(new Error(code), { code });
+  }
+  function validateBackupOwner(ownershipId) {
+    if (typeof ownershipId !== 'string'
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ownershipId)) {
+      throw backupError('INVALID_REQUEST');
+    }
+  }
+  function assertBackupWritable(generation = backupGeneration) {
+    if (backupOwnership || generation !== backupGeneration) throw backupError('MAINTENANCE_IN_PROGRESS');
+    return backupGeneration;
+  }
+  function assertBackupOwner(ownership) {
+    if (ownership.cancelled || backupOwnership !== ownership) throw backupError('MAINTENANCE_OWNERSHIP_RELEASED');
+    if (closing) throw new Error('Journal is closing');
+    if (fatalError) throw fatalError;
+  }
+  async function withinBackupDeadline(promise, deadline) {
+    let timer;
+    try {
+      const result = await Promise.race([
+        promise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(backupError('TIMEOUT')), Math.max(0, deadline - Date.now()));
+        }),
+      ]);
+      if (Date.now() >= deadline) throw backupError('TIMEOUT');
+      return result;
+    } finally { clearTimeout(timer); }
+  }
+  async function drainBackup(ownership, deadline) {
+    const wait = async (promise) => {
+      const result = await withinBackupDeadline(promise, deadline);
+      assertBackupOwner(ownership);
+      return result;
+    };
+    await wait(startup);
+    if (maintenance.size || (await wait(call('leases'))).length) {
+      if (backupOwnership === ownership) backupOwnership = null;
+      throw backupError('MAINTENANCE_IN_PROGRESS');
+    }
+    await wait(Promise.allSettled([
+      ...[...accepting.values()].flatMap((active) => [...active]), ...recovering,
+    ]));
+    const streams = await wait(call('pending'));
+    await wait(Promise.all(streams.map((stream) => waitForApplied(
+      stream.kb_id, stream.data_epoch, stream.accepted_sequence,
+      { timeoutMs: Math.max(1, deadline - Date.now()) },
+    ))));
+    ownership.settling = true;
+    while (pumps.size) await wait(Promise.allSettled([...pumps.values()]));
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+    await wait(call('backup-settle'));
+    ownership.drained = true;
+    return { ownership_id: ownership.id };
+  }
   function assertWritable(slug, kbId) {
     if (closing) throw new Error('Journal is closing');
+    assertBackupWritable();
     if ([...maintenance.values()].some((lease) => lease.slug === slug || lease.kbId === kbId)) {
       throw new Error('Knowledgebase maintenance owns this stream');
     }
   }
 
   return {
-    async recover(slug) {
-      assertWritable(slug);
-      const started = performance.now();
-      await call('pin', { slug });
-      const pinMs = performance.now() - started;
+    recover(slug) {
+      let generation;
       try {
-        const snapshotStarted = performance.now();
-        const snapshot = await backendClient.fetchGraph(slug);
-        const snapshotMs = performance.now() - snapshotStarted;
-        assertWritable(slug, snapshot.checkpoint?.kb_id);
-        const recovered = await call('recover', { slug, checkpoint: snapshot.checkpoint });
-        const replayStarted = performance.now();
-        const values = overlaySnapshot(snapshot, recovered.tail);
-        kick(recovered.kb_id, recovered.data_epoch);
-        onTiming('recovery', { kb_id: recovered.kb_id, batches: recovered.tail.length, pin_ms: pinMs, snapshot_ms: snapshotMs,
-          journal_read_ms: replayStarted - snapshotStarted - snapshotMs, replay_ms: performance.now() - replayStarted,
-          duration_ms: performance.now() - started });
-        return { ...values, checkpoint: snapshot.checkpoint, accepted_sequence: recovered.accepted_sequence };
-      } finally {
-        await call('unpin', { slug });
-      }
+        assertWritable(slug);
+        generation = backupGeneration;
+      } catch (error) { return Promise.reject(error); }
+      const recovery = (async () => {
+        const started = performance.now();
+        await call('pin', { slug });
+        const pinMs = performance.now() - started;
+        try {
+          assertBackupWritable(generation);
+          const snapshotStarted = performance.now();
+          const snapshot = await backendClient.fetchGraph(slug);
+          const snapshotMs = performance.now() - snapshotStarted;
+          assertBackupWritable(generation);
+          assertWritable(slug, snapshot.checkpoint?.kb_id);
+          const recovered = await call('recover', { slug, checkpoint: snapshot.checkpoint });
+          assertBackupWritable(generation);
+          const replayStarted = performance.now();
+          const values = overlaySnapshot(snapshot, recovered.tail);
+          kick(recovered.kb_id, recovered.data_epoch);
+          onTiming('recovery', { kb_id: recovered.kb_id, batches: recovered.tail.length, pin_ms: pinMs, snapshot_ms: snapshotMs,
+            journal_read_ms: replayStarted - snapshotStarted - snapshotMs, replay_ms: performance.now() - replayStarted,
+            duration_ms: performance.now() - started });
+          return { ...values, checkpoint: snapshot.checkpoint, accepted_sequence: recovered.accepted_sequence };
+        } finally {
+          await call('unpin', { slug });
+          assertBackupWritable(generation);
+        }
+      })();
+      recovering.add(recovery);
+      void recovery.finally(() => { recovering.delete(recovery); }).catch(() => {});
+      return recovery;
     },
     accept(slug, checkpoint, changes) {
       try { assertWritable(slug, checkpoint.kb_id); } catch (error) { return Promise.reject(error); }
@@ -199,6 +276,47 @@ export function createJournalCoordinator({
     },
     status,
     waitForApplied,
+    assertBackupWritable,
+    acquireBackup(ownershipId, { timeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS } = {}) {
+      try {
+        validateBackupOwner(ownershipId);
+        if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw backupError('INVALID_REQUEST');
+        if (releasedBackupOwners.has(ownershipId)) throw backupError('MAINTENANCE_OWNERSHIP_RELEASED');
+        if (backupOwnership) {
+          if (backupOwnership.id !== ownershipId || backupOwnership.cancelled) throw backupError('MAINTENANCE_OWNERSHIP_MISMATCH');
+          return backupOwnership.promise;
+        }
+        if (maintenance.size) throw backupError('MAINTENANCE_IN_PROGRESS');
+        if (closing) throw new Error('Journal is closing');
+        const ownership = { id: ownershipId, settling: false, drained: false, cancelled: false, promise: null };
+        backupOwnership = ownership;
+        backupGeneration += 1;
+        ownership.promise = drainBackup(ownership, Date.now() + timeoutMs);
+        return ownership.promise;
+      } catch (error) { return Promise.reject(error); }
+    },
+    async checkBackup(ownershipId, { timeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS } = {}) {
+      validateBackupOwner(ownershipId);
+      const ownership = backupOwnership;
+      if (!ownership || ownership.id !== ownershipId || ownership.cancelled) throw backupError('MAINTENANCE_OWNERSHIP_MISMATCH');
+      const deadline = Date.now() + timeoutMs;
+      await withinBackupDeadline(ownership.promise, deadline);
+      assertBackupOwner(ownership);
+      if (!ownership.drained || accepting.size || recovering.size || pumps.size || timers.size) throw backupError('MAINTENANCE_NOT_DRAINED');
+      await withinBackupDeadline(call('backup-settle'), deadline);
+      assertBackupOwner(ownership);
+      return { ownership_id: ownershipId };
+    },
+    async releaseBackup(ownershipId) {
+      validateBackupOwner(ownershipId);
+      const ownership = backupOwnership;
+      if (ownership && ownership.id !== ownershipId) throw backupError('MAINTENANCE_OWNERSHIP_MISMATCH');
+      releasedBackupOwners.add(ownershipId);
+      if (!ownership) return;
+      ownership.cancelled = true;
+      await ownership.promise.catch(() => {});
+      if (backupOwnership === ownership) backupOwnership = null;
+    },
     async leases() {
       await startup;
       return await call('leases');
@@ -206,6 +324,7 @@ export function createJournalCoordinator({
     async acquire(slug, kbId, ownershipId) {
       if (typeof ownershipId !== 'string' || !ownershipId) throw new Error('Maintenance ownership ID is required');
       if (closing) throw new Error('Journal is closing');
+      assertBackupWritable();
       const previous = maintenance.get(ownershipId);
       if ((previous && (previous.slug !== slug || previous.kbId !== kbId))
         || [...maintenance.entries()].some(([id, lease]) => id !== ownershipId && (lease.slug === slug || lease.kbId === kbId))) {
@@ -232,7 +351,9 @@ export function createJournalCoordinator({
     },
     async release(kbId, ownershipId, slug) {
       if (!slug || !kbId || !ownershipId) throw new Error('Exact maintenance ownership is required');
+      assertBackupWritable();
       await startup;
+      assertBackupWritable();
       await call('release', { kb_id: kbId, ownership_id: ownershipId, slug });
       maintenance.delete(ownershipId);
     },

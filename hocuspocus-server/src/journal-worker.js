@@ -233,6 +233,15 @@ function execute(op, args) {
         return null;
       } catch (error) { rollbackAndThrow(error); }
     }
+    case 'backup-settle': {
+      if (recoveryPins.size || db.prepare('SELECT 1 FROM maintenance LIMIT 1').get()
+        || db.prepare('SELECT 1 FROM streams WHERE accepted_sequence>applied_sequence LIMIT 1').get()) {
+        throw Object.assign(new Error('Backup maintenance is not drained'), { code: 'MAINTENANCE_NOT_DRAINED' });
+      }
+      const result = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+      if (result.busy) throw Object.assign(new Error('Backup SQLite checkpoint is busy'), { code: 'MAINTENANCE_NOT_DRAINED' });
+      return null;
+    }
     case 'close': db.close(); return null;
     default: throw new Error(`Unknown journal operation: ${op}`);
   }

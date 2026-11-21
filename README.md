@@ -391,6 +391,149 @@ docker compose exec typedb sh -c 'grep "open files" /proc/1/limits; ls /proc/1/f
 
 #### Backups
 
+For a standalone Compose installation, use the paired backup below. The
+TypeDB-only job is retained for legacy archives and is not a substitute for
+the paired backup.
+
+##### Standalone paired backup
+
+`scripts/full-backup` uses the named Compose project and exactly
+`docker-compose.yml`, `docker-compose.server.yml`, and
+`docker-compose.full-backup.yml`. Use those files for the running stack as
+well. The backup requires one backend, one Hocuspocus, and one TypeDB on the
+same Docker host. It briefly rejects application requests and collaboration
+updates on both new and existing WebSocket connections. It lets already
+accepted collaboration edits reach TypeDB, closes the projection write gate,
+then exports TypeDB and snapshots SQLite using the [SQLite backup API](https://sqlite.org/backup.html).
+The backend and collaboration server resume before compression and upload.
+
+The archive includes the registry, knowledgebases, TypeBridge migration
+journals (`__tbv2_journal`), and Hocuspocus `journal.sqlite`. Its manifest
+records the release, exact TypeDB server version, database names, stream
+identities, batch IDs and sequences, and SHA-256 checksums. Readback compares
+the archive SHA-256 before publication and again before pruning. Retention
+applies only to `kennisbaas-full-*.tar.gz`: 30 days plus the first archive in
+each of the last 12 calendar months, including the current month, in UTC.
+
+On the Docker host, create an owner-only env file (mode `0600`) with the server
+settings and the following additions. Use the exact deployed release ID and a
+password-protected WebDAV share in a dedicated folder. The share must allow
+read, create, and MOVE; pruning also needs delete permission. An upload-only
+share does not work, even with retention disabled. Single-quote values with
+literal `$` in Compose env files. Do not print the env file, rendered Compose
+configuration, or share URL.
+
+```dotenv
+FULL_BACKUP_RELEASE=<deployed-revision-or-immutable-release-id>
+RESEARCH_DRIVE_URL='<private HTTPS WebDAV URL>'
+RESEARCH_DRIVE_USER=anonymous
+RESEARCH_DRIVE_PASSWORD='<share password>'
+RESEARCH_DRIVE_FOLDER=
+BACKUP_RETENTION_DAYS=30
+BACKUP_MONTHLY_KEEP=12
+```
+
+Manual run, from the release directory. A Linux host needs Python 3 and the
+Docker Compose plugin. Use the same project, config, and host lock owner for
+all operations. The one-shot service uses the backend image. Build the
+application from the same release before scheduling the job:
+
+```bash
+job() { ./scripts/full-backup kennisbaas /etc/kennisbaas/full-backup.env "$@"; }
+job compose build backend hocuspocus frontend
+job compose up -d --wait typedb backend hocuspocus frontend
+job backup
+```
+
+Use `job compose` for standalone deploys and migrations, including one-shot
+database jobs. It holds the same per-project host lock as `backup` and
+`restore`. Do not bypass it with direct Docker commands, a second scheduler,
+external TypeDB writers, or a deployment on another Docker host. For an
+upgrade spanning multiple commands, stop the timer first and wait for any
+already-running backup to finish. Take a paired backup before the upgrade.
+Keep writers quiesced per [the migration runbook](MIGRATING.md#applying-migrations),
+then restart the timer after checking the upgraded deployment. Standalone
+and legacy jobs must not be scheduled for the same deployment.
+
+Install the [systemd service and timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+after checking the project name and paths in `deploy/systemd/`. The timer runs
+daily at 03:00 UTC and catches up a missed run after downtime:
+
+```bash
+sudo install -m 0644 deploy/systemd/kennisbaas-full-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start kennisbaas-full-backup.service
+sudo systemctl enable --now kennisbaas-full-backup.timer
+systemctl list-timers kennisbaas-full-backup.timer
+sudo journalctl -u kennisbaas-full-backup.service -n 100
+```
+
+##### Restoring a pair
+
+Use a **new project with fresh TypeDB and collaboration-journal volumes**, a
+separate private server env file with non-conflicting ports, and the exact
+release, TypeDB version, registry name and database prefix in the backup.
+Disable example seeding. Leave the backend and Hocuspocus stopped. Use the
+same release's runner and point its WebDAV config at the backup folder:
+
+```bash
+recovery() { ./scripts/full-backup kennisbaas-recovery /etc/kennisbaas/recovery.env "$@"; }
+recovery compose build backend hocuspocus frontend
+recovery compose up -d --wait typedb
+recovery restore --from-drive latest
+# Instead, use the exact full-backup name or a local archive:
+# recovery restore --from-drive kennisbaas-full-<stamp>-<id>.tar.gz
+# recovery restore /absolute/path/to/kennisbaas-full-<stamp>-<id>.tar.gz
+# Only after a successful, verified restore:
+recovery compose up -d --wait backend hocuspocus frontend
+```
+
+Restore verifies the archive before importing, refuses any existing TypeDB
+database or journal files, and compares the imported TypeDB checkpoints with
+SQLite before installing the journal. It does not start application writers.
+Sign in, read an existing wiki, and save a new collaborative edit before
+switching traffic. Registry state also rolls back: review the restored accounts
+and access grants. The private deployment env and TypeDB server settings are
+not in the backup; retain them separately.
+
+##### Recovering from a failed job
+
+- Drain timeout, an active migration lease, a lost fence, or checkpoint
+  disagreement means no new archive. Check Hocuspocus projection and TypeDB
+  health. Do not delete either journal or bypass the fence to force a backup.
+- Normally the job releases its own collaboration fence even on failure.
+  After a kill or uncertain release, inspect the unit and check for a surviving
+  one-shot container. If the unit is inactive but its one-shot is still live,
+  stop that exact container before retrying:
+
+  ```bash
+  systemctl status kennisbaas-full-backup.service
+  docker ps -a --filter label=com.docker.compose.project=kennisbaas \
+    --filter label=com.docker.compose.service=full-backup
+  # If the old one-shot is still running and the unit is inactive:
+  docker stop --time 300 <old-full-backup-container-id>
+  ```
+
+  Use the exact `owner=` UUID from the job log: `job release <owner-uuid>`.
+  Never remove lock files or release ownership from a different maintenance
+  operation. Fix the original failure, then run `job backup` again.
+- If upload, MOVE, or readback fails, the run does not prune older backups.
+  A `.part` file is not a backup. On an ambiguous server failure, inspect
+  only that run's object and retry the job. If retention alone fails, the log
+  says the new archive was verified; older objects may have been only partly
+  pruned.
+- A failed import or post-import verification may leave data in the recovery
+  project. Leave its writers stopped and retry in another fresh project with
+  fresh volumes. Do not continue with a partially restored pair.
+
+To rehearse on two disposable Compose projects with a local WebDAV server,
+run `node scripts/prove-full-backup.mjs`. This does not contact Research
+Drive. It holds back a real accepted edit, runs backup and restore, and
+checks sign-in, wiki reads and collaboration after restore.
+
+##### Legacy TypeDB-only backup
+
+
 The `backup` Compose service exports every TypeDB database with TypeDB's own
 export and uploads one archive to SURF Research Drive over WebDAV. The export
 covers the registry (users, teams), every knowledgebase, and each
@@ -466,7 +609,7 @@ docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup  
 docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup --output-dir /tmp/out   # local only
 ```
 
-##### Restoring
+##### Legacy TypeDB-only restore
 
 `app.backup.typedb_restore` imports an archive's databases into TypeDB. It
 verifies every checksum first, refuses to overwrite an existing database, and

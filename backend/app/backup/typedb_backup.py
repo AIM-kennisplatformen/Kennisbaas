@@ -25,7 +25,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -108,11 +108,15 @@ def archive_created_at(name: str) -> datetime | None:
     match = _ARCHIVE.match(name)
     if not match:
         return None
-    return datetime.strptime(match.group(1), _STAMP).replace(tzinfo=UTC)
+    try:
+        return datetime.strptime(match.group(1), _STAMP).replace(tzinfo=UTC)
+    except ValueError:
+        return None
 
 
 def expired_archives(
-    names: Iterable[str], now: datetime, *, retention_days: int, monthly_keep: int
+    names: Iterable[str], now: datetime, *, retention_days: int, monthly_keep: int,
+    created_at: Callable[[str], datetime | None] = archive_created_at,
 ) -> list[str]:
     """Return this tool's archives that fall outside both retention rules.
 
@@ -126,7 +130,7 @@ def expired_archives(
 
     if retention_days == 0:
         return []
-    archives = sorted((created, name) for name in names if (created := archive_created_at(name)))
+    archives = sorted((created, name) for name in set(names) if (created := created_at(name)))
     cutoff = now - timedelta(days=retention_days)
     current_month = now.year * 12 + now.month
     first_of_month: dict[int, str] = {}
