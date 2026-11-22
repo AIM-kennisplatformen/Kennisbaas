@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from pydantic import AwareDatetime, Field, field_validator
 from type_bridge.crud.formatting import format_value
 
+from app.backup.write_fence import application_background_gate
 from app.models.changes import (
     ActivityActor, ActivityInput, ActivityValue, CapturedAction, ContentInput, GraphAction,
     GraphFieldChange, GraphRecordChange, LabelContribution, LabelGroupSupport, LabelInputCancel,
@@ -1261,10 +1262,12 @@ class ChangesRetentionWorker:
     def _run(self) -> None:
         while not self._stop.is_set():
             try:
-                sweep_expired(
-                    knowledgebases=self.knowledgebases, typedb=self.typedb,
-                    clock=self.clock, stop_event=self._stop,
-                )
+                with application_background_gate() as acquired:
+                    if acquired:
+                        sweep_expired(
+                            knowledgebases=self.knowledgebases, typedb=self.typedb,
+                            clock=self.clock, stop_event=self._stop,
+                        )
             except Exception:
                 logger.exception("Changes retention could not enumerate registered knowledgebases")
             if self._stop.wait(self.interval_seconds):

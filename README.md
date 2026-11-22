@@ -432,6 +432,282 @@ running stack:
 docker compose exec typedb sh -c 'grep "open files" /proc/1/limits; ls /proc/1/fd | wc -l'
 ```
 
+#### Backups
+
+For a standalone Compose installation, use the paired backup below. The
+TypeDB-only job is retained for legacy archives and is not a substitute for
+the paired backup.
+
+##### Standalone paired backup
+
+`scripts/full-backup` uses the named Compose project and
+`docker-compose.yml`, `docker-compose.server.yml`, and
+`docker-compose.full-backup.yml`. Set `FULL_BACKUP_COMPOSE_OVERLAY` to an absolute
+owner-only deployment overlay when the running stack also pins images, ports,
+or existing volume names. That overlay is loaded last; use the same file for
+deployment and backup. The backup requires one backend, one Hocuspocus, and one
+TypeDB on the same Docker host. It briefly rejects application requests and collaboration
+updates on both new and existing WebSocket connections, and defers background
+Changes-retention sweeps. It drains any running retention sweep and accepted
+collaboration edits, closes the projection write gate, then exports TypeDB
+and snapshots SQLite using the [SQLite backup API](https://sqlite.org/backup.html).
+The backend and collaboration server resume before compression and upload.
+
+The archive includes the registry, knowledgebases, TypeBridge migration
+journals (`__tbv2_journal`), and Hocuspocus `journal.sqlite`. Its manifest
+records the release, exact TypeDB server version, database names, stream
+identities, batch IDs and sequences, and SHA-256 checksums. Readback compares
+the archive SHA-256 before publication and again before pruning. Retention
+applies only to `kennisbaas-full-*.tar.gz`: 30 days plus the first archive in
+each of the last 12 calendar months, including the current month, in UTC.
+
+Backups may use explicitly configured external data volumes inherited from an
+earlier deployment. The runner checks the running services' actual writable
+mounts and refuses any additional live container with write access to those
+volumes. It does not rename volumes or change their ownership labels.
+Restore still requires fresh, project-owned volumes. Do not run another
+deployment or external writer against the selected volumes during a backup.
+
+On the Docker host, create an owner-only env file (mode `0600`) with the server
+settings and the following additions. Use the exact deployed release ID and a
+password-protected WebDAV share in a dedicated folder. The share must allow
+read, create, and MOVE; pruning also needs delete permission. An upload-only
+share does not work, even with retention disabled. Single-quote values with
+literal `$` in Compose env files. Do not print the env file, rendered Compose
+configuration, or share URL.
+
+```dotenv
+FULL_BACKUP_RELEASE=<deployed-revision-or-immutable-release-id>
+RESEARCH_DRIVE_URL='<private HTTPS WebDAV URL>'
+RESEARCH_DRIVE_USER=anonymous
+RESEARCH_DRIVE_PASSWORD='<share password>'
+RESEARCH_DRIVE_FOLDER=
+BACKUP_RETENTION_DAYS=30
+BACKUP_MONTHLY_KEEP=12
+```
+
+Manual run, from the release directory. A Linux host needs Python 3 and the
+Docker Compose plugin. Use the same project, config, and host lock owner for
+all operations. The one-shot service uses the backend image. Build the
+application from the same release before scheduling the job:
+
+```bash
+job() { ./scripts/full-backup kennisbaas /etc/kennisbaas/full-backup.env "$@"; }
+job compose build backend hocuspocus frontend
+job compose up -d --wait typedb backend hocuspocus frontend
+job backup
+```
+
+Use `job compose` for standalone deploys and migrations, including one-shot
+database jobs. It holds the same per-project host lock as `backup` and
+`restore`. Do not bypass it with direct Docker commands, a second scheduler,
+external TypeDB writers, or a deployment on another Docker host. For an
+upgrade spanning multiple commands, stop the timer first and wait for any
+already-running backup to finish. Take a paired backup before the upgrade.
+Keep writers quiesced per [the migration runbook](MIGRATING.md#applying-migrations),
+then restart the timer after checking the upgraded deployment. Standalone
+and legacy jobs must not be scheduled for the same deployment.
+
+Install the [systemd service and timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+after checking the project name and paths in `deploy/systemd/`. The timer runs
+daily at 03:00 UTC and catches up a missed run after downtime:
+
+```bash
+sudo install -m 0644 deploy/systemd/kennisbaas-full-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start kennisbaas-full-backup.service
+sudo systemctl enable --now kennisbaas-full-backup.timer
+systemctl list-timers kennisbaas-full-backup.timer
+sudo journalctl -u kennisbaas-full-backup.service -n 100
+```
+
+##### Restoring a pair
+
+Use a **new project with fresh TypeDB and collaboration-journal volumes**, a
+separate private server env file with non-conflicting ports, and the exact
+release, TypeDB version, registry name and database prefix in the backup.
+Disable example seeding. Leave the backend and Hocuspocus stopped. Use the
+same release's runner and point its WebDAV config at the backup folder:
+
+```bash
+recovery() { ./scripts/full-backup kennisbaas-recovery /etc/kennisbaas/recovery.env "$@"; }
+recovery compose build backend hocuspocus frontend
+recovery compose up -d --wait typedb
+recovery restore --from-drive latest
+# Instead, use the exact full-backup name or a local archive:
+# recovery restore --from-drive kennisbaas-full-<stamp>-<id>.tar.gz
+# recovery restore /absolute/path/to/kennisbaas-full-<stamp>-<id>.tar.gz
+# Only after a successful, verified restore:
+recovery compose up -d --wait backend hocuspocus frontend
+```
+
+Restore verifies the archive before importing, refuses any existing TypeDB
+database or journal files, and compares the imported TypeDB checkpoints with
+SQLite before installing the journal. It does not start application writers.
+Sign in, read an existing wiki, and save a new collaborative edit before
+switching traffic. Registry state also rolls back: review the restored accounts
+and access grants. The private deployment env and TypeDB server settings are
+not in the backup; retain them separately.
+
+##### Recovering from a failed job
+
+- Drain timeout, an active migration lease, a lost fence, or checkpoint
+  disagreement means no new archive. Check Hocuspocus projection and TypeDB
+  health. Do not delete either journal or bypass the fence to force a backup.
+- Normally the job releases its own collaboration fence even on failure.
+  After a kill or uncertain release, inspect the unit and check for a surviving
+  one-shot container. If the unit is inactive but its one-shot is still live,
+  stop that exact container before retrying:
+
+  ```bash
+  systemctl status kennisbaas-full-backup.service
+  docker ps -a --filter label=com.docker.compose.project=kennisbaas \
+    --filter label=com.docker.compose.service=full-backup
+  # If the old one-shot is still running and the unit is inactive:
+  docker stop --time 300 <old-full-backup-container-id>
+  ```
+
+  Use the exact `owner=` UUID from the job log: `job release <owner-uuid>`.
+  Never remove lock files or release ownership from a different maintenance
+  operation. Fix the original failure, then run `job backup` again.
+- If upload, MOVE, or readback fails, the run does not prune older backups.
+  A `.part` file is not a backup. On an ambiguous server failure, inspect
+  only that run's object and retry the job. If retention alone fails, the log
+  says the new archive was verified; older objects may have been only partly
+  pruned.
+- A failed import or post-import verification may leave data in the recovery
+  project. Leave its writers stopped and retry in another fresh project with
+  fresh volumes. Do not continue with a partially restored pair.
+
+To rehearse on two disposable Compose projects with a local WebDAV server,
+run `node scripts/prove-full-backup.mjs`. This does not contact Research
+Drive. It holds back a real accepted edit, runs backup and restore, and
+checks sign-in, wiki reads and collaboration after restore.
+
+##### Legacy TypeDB-only backup
+
+
+The `backup` Compose service exports every TypeDB database with TypeDB's own
+export and uploads one archive to SURF Research Drive over WebDAV. The export
+covers the registry (users, teams), every knowledgebase, and each
+`__tbv2_journal` companion. Each archive,
+`kennisbaas-typedb-<UTC timestamp>.tar.gz`, holds per database the schema as
+TypeQL (`<db>.schema.typeql`), the data as `<db>.data.typedb`, and a
+`manifest.json` with SHA-256 checksums and the TypeDB server version. The
+Hocuspocus collaboration journal is not included; see "Restoring" below for
+what that means.
+
+Every archive is a full, self-contained export; there are no incremental
+archives. Retention keeps the archives of the last 30 days. It also keeps the
+first archive of each of the last 12 calendar months (UTC). Damage noticed
+after a month still has a good version to go back to: about 42 archives in
+all.
+
+The service idles. A Dokploy schedule runs the export. In the Dokploy app:
+
+1. In **Environment**, set the Research Drive credentials. Use a
+   password-protected public link to a dedicated folder, with upload, edit
+   and delete permissions. Delete permission is needed to prune old archives.
+   Its password then opens only that folder. Put the password in single
+   quotes: Compose expands `$` in unquoted or double-quoted values, so
+   `p$ss` would silently become `p`.
+
+   ```
+   RESEARCH_DRIVE_URL=https://han.data.surf.nl/public.php/dav/files/<share token>/
+   RESEARCH_DRIVE_USER=anonymous
+   RESEARCH_DRIVE_PASSWORD='<share password>'
+   # Empty: the root of the share.
+   RESEARCH_DRIVE_FOLDER=
+   # 0 keeps everything, for upload-only shares.
+   BACKUP_RETENTION_DAYS=30
+   # First archive of each of the last 12 months.
+   BACKUP_MONTHLY_KEEP=12
+   ```
+
+   An account WebDAV password also works, with
+   `RESEARCH_DRIVE_URL=https://han.data.surf.nl/remote.php/webdav/` and the
+   user name shown when you create the password. It opens the whole account,
+   so prefer the share.
+2. In **Schedules**, add a compose job: service `backup`, cron `0 3 * * *`
+   (03:00 in the server's time zone), command
+   `uv run --no-sync python -m app.backup.typedb_backup`. Run it once by hand
+   and check its log and the share.
+
+A run retries a failed upload once and checks the stored size before deleting
+anything. Old archives are deleted only after that check. Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Archive stored; expired archives removed |
+| 1 | Nothing stored, nothing deleted: export, upload or size check failed, or TypeDB returned no databases |
+| 2 | Configuration missing or invalid |
+| 3 | Archive stored, but removing old archives failed |
+
+Watch the schedule's log. An expired share link, a full quota or a deleted
+schedule shows up only there.
+
+The share's delete permission also lets a compromised host delete the
+archives. Keep the Nextcloud trash and file versions of the share owner
+enabled; they are the fallback. A restore's `latest` ignores archive names
+dated in the future, so a planted file cannot become the newest backup.
+
+Test locally against a separate folder, never the production one. A test
+archive in the production folder becomes `latest` and can be kept for a
+year as a month's first archive. Put the variables above in the repository's
+`.env` with `RESEARCH_DRIVE_FOLDER=local-test`, then:
+
+```bash
+docker compose up -d --build typedb backup
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup                  # upload
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_backup --output-dir /tmp/out   # local only
+```
+
+##### Legacy TypeDB-only restore
+
+`app.backup.typedb_restore` imports an archive's databases into TypeDB. It
+verifies every checksum first, refuses to overwrite an existing database, and
+always restores a knowledgebase together with its `__tbv2_journal`. If an
+import fails halfway, it names the databases it already imported, so you can
+delete them before trying again.
+
+**Restore only into a TypeDB whose collaboration journal is empty**, such as a
+new or wiped server. The Hocuspocus journal (`collaboration-journal` volume)
+keeps sequence checkpoints per knowledgebase. A knowledgebase restored from an
+older archive is behind a journal that kept running. Hocuspocus then rejects
+the room ("TypeDB snapshot predates the retired journal checkpoint") and
+projection stalls. Restoring a single knowledgebase into a running deployment
+therefore needs a data-epoch rotation for that knowledgebase first. That is
+not automated; plan it with Robert. See
+[hocuspocus-server/README.md](hocuspocus-server/README.md#backup-and-rollback).
+
+A restore also brings back the registry as it was. Users, team memberships
+and access removed after the archive return, and later ones disappear.
+
+On a new server, start only `typedb` and `backup`. The backend creates the
+registry on startup, after which the restore would refuse to overwrite it:
+
+```bash
+docker compose up -d typedb backup
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_restore --from-drive latest --list
+docker compose exec backup uv run --no-sync python -m app.backup.typedb_restore --from-drive latest
+docker compose up -d
+```
+
+`--database music_kb` restores one knowledgebase. A local archive works too:
+copy it into the container and pass its path instead of `--from-drive`.
+Compare the manifest's `typedb_server` with the running TypeDB version before
+importing.
+
+On the Dokploy host, do not run `docker compose` in the app's code directory.
+That addresses a different Compose project and starts a second, empty TypeDB.
+Pause Autodeploy, stop the app's `backend` and `hocuspocus` containers, and
+run the restore in the app's own backup container:
+
+```bash
+docker ps --filter label=com.docker.compose.service=backup --format '{{.Names}}'
+docker exec <backup container> uv run --no-sync python -m app.backup.typedb_restore --from-drive latest --list
+```
+
 Backend settings use Pydantic's `SettingsConfigDict` to load `.env`; environment
 variables override file values, and constructor arguments override both. The
 backend BDD runner uses `pytest-bdd` 9.0.0 with `gherkin-official` 42.0.1 locked

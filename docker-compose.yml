@@ -122,6 +122,29 @@ services:
       # warm start is not slowed down.
       start_period: 120s
 
+  # Off-site TypeDB backup to SURF Research Drive (README "Backups"). Idles
+  # until a Dokploy schedule runs `uv run --no-sync python -m
+  # app.backup.typedb_backup` in it. The only service holding the Research
+  # Drive credentials: set them in Dokploy's Environment tab, never commit them.
+  backup:
+    build: ./backend
+    command: ["sleep", "infinity"]
+    # Forward SIGTERM so `docker stop` does not wait for the kill timeout.
+    init: true
+    environment:
+      TYPEDB_HOST: typedb
+      TYPEDB_PORT: 1729
+      RESEARCH_DRIVE_URL: ${RESEARCH_DRIVE_URL:-}
+      RESEARCH_DRIVE_USER: ${RESEARCH_DRIVE_USER:-}
+      RESEARCH_DRIVE_PASSWORD: ${RESEARCH_DRIVE_PASSWORD:-}
+      RESEARCH_DRIVE_FOLDER: ${RESEARCH_DRIVE_FOLDER:-}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_MONTHLY_KEEP: ${BACKUP_MONTHLY_KEEP:-12}
+    depends_on:
+      typedb:
+        condition: service_healthy
+    restart: "unless-stopped"
+
   # Hocuspocus Y.js Collaboration Server (Phase 1)
   # Provides the single browser-facing Y.js document synchronization server.
   hocuspocus:

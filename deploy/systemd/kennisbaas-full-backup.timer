@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly paired Kennisbaas backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+Unit=kennisbaas-full-backup.service
+
+[Install]
+WantedBy=timers.target
