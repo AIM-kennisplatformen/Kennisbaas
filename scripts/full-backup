@@ -27,6 +27,8 @@ USAGE = """Usage:
 
 Requires Python 3, Docker Compose v2, and a private env file owned by this user.
 Deploy and migrate through `compose` mode so they take the same project lock.
+Set FULL_BACKUP_COMPOSE_OVERLAY to an absolute private deployment overlay when
+the running stack uses pinned images, ports, or inherited external volumes.
 No command starts TypeDB or application services automatically.
 """
 
@@ -38,13 +40,13 @@ class Refusal(RuntimeError):
 def private_file(value: str) -> Path:
     path = Path(value)
     if not path.is_absolute():
-        raise Refusal("The env file path must be absolute")
+        raise Refusal("The configuration file path must be absolute")
     path = path.resolve(strict=True)
     info = path.stat()
     if not stat.S_ISREG(info.st_mode):
-        raise Refusal("The env file must be a regular file")
+        raise Refusal("The configuration file must be a regular file")
     if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) not in (0o400, 0o600):
-        raise Refusal("The env file must be owned by this user with mode 0400 or 0600")
+        raise Refusal("The configuration file must be owned by this user with mode 0400 or 0600")
     return path
 
 
@@ -79,9 +81,11 @@ def project_lock(project: str):
 class Runner:
     def __init__(self, project: str, env_file: Path):
         self.project = project
+        overlay = os.environ.get("FULL_BACKUP_COMPOSE_OVERLAY")
+        files = (*FILES, private_file(overlay)) if overlay else FILES
         # Shell variables must not silently override the selected private config.
         variables = set()
-        for path in FILES:
+        for path in files:
             variables.update(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", path.read_text()))
         self.environment = {
             name: value for name, value in os.environ.items()
@@ -91,9 +95,10 @@ class Runner:
             "docker", "compose", "--project-name", project,
             "--project-directory", str(ROOT), "--env-file", str(env_file),
         ]
-        for path in FILES:
+        for path in files:
             self.compose.extend(("--file", str(path)))
         self.config = None
+        self.volume_paths: dict[str, Path] = {}
 
     def capture(self, command: list[str]):
         result = subprocess.run(command, env=self.environment, capture_output=True, text=True)
@@ -117,11 +122,11 @@ class Runner:
     def env(self, service: str) -> dict:
         return self.config["services"][service].get("environment", {})
 
-    def containers(self) -> list[dict]:
-        ids = self.capture([
-            "docker", "ps", "--all", "--quiet", "--filter",
-            f"label=com.docker.compose.project={self.project}",
-        ]).split()
+    def containers(self, *, all_projects: bool = False) -> list[dict]:
+        command = ["docker", "ps", "--all", "--quiet"]
+        if not all_projects:
+            command.extend(("--filter", f"label=com.docker.compose.project={self.project}"))
+        ids = self.capture(command).split()
         return json.loads(self.capture(["docker", "inspect", *ids])) if ids else []
 
     @staticmethod
@@ -131,12 +136,12 @@ class Runner:
                 or state.get("Status") not in ("created", "exited", "dead"))
 
     def volume(self, key: str) -> str:
-        volume = self.config["volumes"][key]
-        if volume.get("external"):
-            raise Refusal(f"{key} must be a project-owned volume")
-        return volume["name"]
+        return self.config["volumes"][key]["name"]
 
-    def mount(self, container: dict, destination: str, volume: str):
+    def mount(self, container: dict, destination: str, volume: str, *, allow_external: bool = False):
+        external = self.config["volumes"][volume].get("external", False)
+        if external and not allow_external:
+            raise Refusal(f"{volume} must be a project-owned volume for restore")
         mounts = container.get("Mounts", [])
         matches = [item for item in mounts if item["Destination"] == destination]
         if (len(matches) != 1 or matches[0].get("Type") != "volume"
@@ -145,9 +150,29 @@ class Runner:
             raise Refusal(f"Unexpected writable {volume} mount at {destination}")
         metadata = json.loads(self.capture(["docker", "volume", "inspect", self.volume(volume)]))[0]
         labels = metadata.get("Labels") or {}
-        if (labels.get("com.docker.compose.project") != self.project
-                or labels.get("com.docker.compose.volume") != volume):
+        if not external and (labels.get("com.docker.compose.project") != self.project
+                             or labels.get("com.docker.compose.volume") != volume):
             raise Refusal(f"{volume} is not owned by the selected Compose project")
+        self.volume_paths[self.volume(volume)] = Path(metadata["Mountpoint"])
+
+    def check_volume_writers(self, owners: dict[str, str]) -> None:
+        for container in self.containers(all_projects=True):
+            if not self.live(container):
+                continue
+            for mount in container.get("Mounts", []):
+                if not mount.get("RW"):
+                    continue
+                for volume, owner in owners.items():
+                    source = mount.get("Source")
+                    path = Path(source) if source else None
+                    target = self.volume_paths[volume]
+                    overlaps = path is not None and (
+                        path.is_relative_to(target) or target.is_relative_to(path)
+                    )
+                    if container["Id"] != owner and (
+                        (mount.get("Type") == "volume" and mount.get("Name") == volume) or overlaps
+                    ):
+                        raise Refusal("Another live container can write a selected backup volume")
 
     def environment_matches(self, container: dict, service: str, names: tuple[str, ...]):
         actual = dict(item.split("=", 1) for item in container["Config"].get("Env", []) if "=" in item)
@@ -199,10 +224,10 @@ class Runner:
                 raise Refusal("Restore requires every backend and Hocuspocus container to be stopped, including paused/restarting replicas")
         if operation != "release":
             typedb = self.expected_container(containers, "typedb")
-            self.mount(typedb, "/var/lib/typedb/data", "typedb-data")
+            self.mount(typedb, "/var/lib/typedb/data", "typedb-data", allow_external=operation == "backup")
         if operation in ("backup", "release"):
             hp = self.expected_container(containers, "hocuspocus")
-            self.mount(hp, "/app/data", "collaboration-journal")
+            self.mount(hp, "/app/data", "collaboration-journal", allow_external=True)
             self.environment_matches(hp, "hocuspocus", (
                 "JOURNAL_PATH", "HOCUSPOCUS_SERVICE_TOKEN", "FULL_BACKUP_RELEASE",
             ))
@@ -218,6 +243,11 @@ class Runner:
             image_id = json.loads(self.capture(["docker", "image", "inspect", image]))[0]["Id"]
             if backend["Image"] != image_id:
                 raise Refusal("Backup must use the same image as the running backend")
+            self.check_volume_writers({
+                self.volume("typedb-data"): typedb["Id"],
+                self.volume("collaboration-journal"): hp["Id"],
+                self.volume("backup-lock"): backend["Id"],
+            })
 
     def run(self, arguments: list[str], archive: Path | None = None) -> int:
         command = self.compose + ["run", "--rm", "--no-deps", "-T"]

@@ -397,11 +397,13 @@ the paired backup.
 
 ##### Standalone paired backup
 
-`scripts/full-backup` uses the named Compose project and exactly
+`scripts/full-backup` uses the named Compose project and
 `docker-compose.yml`, `docker-compose.server.yml`, and
-`docker-compose.full-backup.yml`. Use those files for the running stack as
-well. The backup requires one backend, one Hocuspocus, and one TypeDB on the
-same Docker host. It briefly rejects application requests and collaboration
+`docker-compose.full-backup.yml`. Set `FULL_BACKUP_COMPOSE_OVERLAY` to an absolute
+owner-only deployment overlay when the running stack also pins images, ports,
+or existing volume names. That overlay is loaded last; use the same file for
+deployment and backup. The backup requires one backend, one Hocuspocus, and one
+TypeDB on the same Docker host. It briefly rejects application requests and collaboration
 updates on both new and existing WebSocket connections. It lets already
 accepted collaboration edits reach TypeDB, closes the projection write gate,
 then exports TypeDB and snapshots SQLite using the [SQLite backup API](https://sqlite.org/backup.html).
@@ -414,6 +416,13 @@ identities, batch IDs and sequences, and SHA-256 checksums. Readback compares
 the archive SHA-256 before publication and again before pruning. Retention
 applies only to `kennisbaas-full-*.tar.gz`: 30 days plus the first archive in
 each of the last 12 calendar months, including the current month, in UTC.
+
+Backups may use explicitly configured external data volumes inherited from an
+earlier deployment. The runner checks the running services' actual writable
+mounts and refuses any additional live container with write access to those
+volumes. It does not rename volumes or change their ownership labels.
+Restore still requires fresh, project-owned volumes. Do not run another
+deployment or external writer against the selected volumes during a backup.
 
 On the Docker host, create an owner-only env file (mode `0600`) with the server
 settings and the following additions. Use the exact deployed release ID and a
