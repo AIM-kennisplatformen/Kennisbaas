@@ -221,7 +221,8 @@ def publish_archive(archive: Path, config: BackupConfig, drive: WebDavClient, no
     if config.folder:
         drive.ensure_folder(config.folder)
     remote = prefix + archive.name
-    pending = remote + ".part"
+    # SURF handles .part paths specially instead of accepting ordinary uploads.
+    pending = remote + ".uploading"
     expected = sha256_file(archive)
     with tempfile.TemporaryDirectory(dir=archive.parent) as tmp:
         readback = Path(tmp) / "readback"

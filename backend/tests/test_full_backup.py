@@ -31,6 +31,9 @@ def test_pruning_requires_successful_content_readback(tmp_path: Path, fault: str
 
     def dav(request: httpx.Request) -> httpx.Response:
         dest = request.url.path.rsplit("/", 1)[-1]
+        # SURF treats .part paths specially; they cannot stage a normal upload.
+        if request.method == "PUT" and dest.endswith(".part"):
+            return httpx.Response(400)
         match request.method:
             case "PUT":
                 if fault == "put":
@@ -61,7 +64,7 @@ def test_pruning_requires_successful_content_readback(tmp_path: Path, fault: str
                 publish_archive(archive, config, drive, NOW)
             assert files[OLD] == b"old payload"
             assert files[LEGACY] == b"legacy payload"
-            assert not any(name.endswith(".part") for name in files)
+            assert set(files) <= {OLD, LEGACY, ARCHIVE}
             if fault == "final-get":
                 assert ARCHIVE in files  # MOVE completed; the previous recovery points survived.
         else:
