@@ -571,8 +571,9 @@ not in the backup; retain them separately.
   Never remove lock files or release ownership from a different maintenance
   operation. Fix the original failure, then run `job backup` again.
 - If upload, MOVE, or readback fails, the run does not prune older backups.
-  A `.part` file is not a backup. On an ambiguous server failure, inspect
-  only that run's object and retry the job. If retention alone fails, the log
+  A `.uploading` file is temporary, not a backup. This staging suffix avoids
+  SURF's special handling of `.part` paths. On an ambiguous server failure,
+  inspect only that run's object and retry the job. If retention alone fails, the log
   says the new archive was verified; older objects may have been only partly
   pruned.
 - A failed import or post-import verification may leave data in the recovery

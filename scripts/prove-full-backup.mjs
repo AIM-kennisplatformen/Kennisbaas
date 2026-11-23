@@ -128,6 +128,7 @@ async function ioServer() {
         catch (error) { if (error.code === 'EEXIST') return send(response, 405, {}); throw error; }
       }
       if (request.method === 'PUT') {
+        if (filename.endsWith('.part')) return send(response, 400, {});
         await pipeline(request, createWriteStream(filename));
         return send(response, 201, {});
       }
