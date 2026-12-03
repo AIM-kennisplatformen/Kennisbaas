@@ -33,7 +33,7 @@ def main() -> int:
         str(Path(__file__).with_name("compose")), project,
         "run", "--rm", "--no-deps", "-T", *mounts,
         "full-backup", "python", "-m", "app.backup.full_backup", "restore", *arguments,
-    ])
+    ], stdin=subprocess.DEVNULL)
 
 
 if __name__ == "__main__":

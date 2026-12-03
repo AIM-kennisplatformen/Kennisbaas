@@ -27,6 +27,8 @@ if arguments[0] == "ps":
     print(state["containers"])
 elif arguments[:2] == ["compose", "--project-name"]:
     (root / "invocation.json").write_text(json.dumps(arguments))
+    if "run" in arguments and state.get("read_stdin"):
+        (root / "stdin.json").write_text(json.dumps(sys.stdin.read()))
     if "port" in arguments and not state["exit_code"]:
         print(state["address"])
     raise SystemExit(state["exit_code"])
@@ -83,7 +85,7 @@ def deployment(tmp_path: Path, backup_server):
     }
     environment.pop("FULL_BACKUP_COMPOSE_OVERLAY", None)
 
-    def run(operation="backup", *arguments, overlay=None, env_file="production.env"):
+    def run(operation="backup", *arguments, overlay=None, env_file="production.env", input_text=None):
         (tmp_path / "state.json").write_text(json.dumps(state))
         if overlay is not None:
             environment["FULL_BACKUP_COMPOSE_OVERLAY"] = str(overlay)
@@ -93,7 +95,7 @@ def deployment(tmp_path: Path, backup_server):
             environment["ENV_FILE"] = env_file
         return subprocess.run(
             [str(SCRIPTS / operation), PROJECT, *arguments],
-            cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=15,
+            cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=15, input=input_text,
         )
 
     yield state, run, tmp_path
@@ -172,6 +174,18 @@ def test_release_passes_the_requested_maintenance_owner(deployment):
     assert result.returncode == 0, result.stderr
     invocation = json.loads((root / "invocation.json").read_text())
     assert invocation[-2:] == ["release", owner]
+
+
+@pytest.mark.parametrize(("operation", "arguments"), [
+    ("restore", ("--from-drive", "latest")),
+    ("release", ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",)),
+])
+def test_offline_commands_do_not_consume_the_calling_script(deployment, operation, arguments):
+    state, run, root = deployment
+    state["read_stdin"] = True
+    result = run(operation, *arguments, input_text="echo 'continue deployment script'\n")
+    assert result.returncode == 0, result.stderr
+    assert json.loads((root / "stdin.json").read_text()) == ""
 
 
 @pytest.mark.parametrize(("operation", "arguments"), [
