@@ -43,6 +43,7 @@ services:
     stop_grace_period: 5m
     environment:
       PATH: /app/.venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+      PYTHONPATH: /app
       TYPEDB_HOST: typedb
       TYPEDB_PORT: "1729"
       TYPEDB_USERNAME: "${TYPEDB_USERNAME:-admin}"

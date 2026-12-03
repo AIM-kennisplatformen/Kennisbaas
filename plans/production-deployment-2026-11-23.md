@@ -487,6 +487,7 @@ docker run --rm --network bridge \
     --label com.docker.compose.service=surf-probe \
     --mount "type=bind,src=$RELEASE/ops,dst=/ops,readonly" \
     --mount "type=bind,src=$RELEASE/.env,dst=/probe.env,readonly" \
+    --env PYTHONPATH=/app \
     --entrypoint /app/.venv/bin/python \
     "kennisbaas/backend:$NEW_REV" /ops/surf-probe.py
 ```
@@ -912,12 +913,12 @@ cat "$RELEASE/evidence/stopped-writers.txt"
 With writers stopped, capture the final pre-migration inventory and verify the old migration state:
 
 ```bash
-old_job compose run --rm --no-deps -T \
+old_job compose run --rm --no-deps -T -e PYTHONPATH=/app \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/production-before.json"
 
-old_job compose run --rm --no-deps -T \
+old_job compose run --rm --no-deps -T -e PYTHONPATH=/app \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/production-before.json
@@ -1060,6 +1061,7 @@ docker run --rm --network bridge \
     --mount "type=bind,src=$RELEASE/ops,dst=/ops,readonly" \
     --mount "type=bind,src=$RELEASE/.env,dst=/probe.env,readonly" \
     --mount "type=bind,src=$RELEASE/evidence,dst=/output" \
+    --env PYTHONPATH=/app \
     --entrypoint /app/.venv/bin/python \
     "kennisbaas/backend:$NEW_REV" /ops/download-check.py "$SURF_NAME" "$NEW_REV"
 
@@ -1232,7 +1234,7 @@ install -m 0600 "$RELEASE/rollback/previous.compose.production.yml" /etc/kennisb
 install -m 0700 "$RELEASE/rollback/previous.job" /etc/kennisbaas/job
 
 old_job compose up -d --no-deps --wait typedb
-old_job compose run --rm --no-deps -T \
+old_job compose run --rm --no-deps -T -e PYTHONPATH=/app \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/rollback-restored.json"
