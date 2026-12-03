@@ -1,6 +1,6 @@
 """Stage, publish and restore a paired TypeDB + Hocuspocus backup.
 
-Use scripts/full-backup to select a Compose project and interlock with deploys.
+Use scripts/backup, scripts/restore and scripts/release with an explicit Compose project.
 """
 from __future__ import annotations
 
@@ -258,6 +258,26 @@ def publish_archive(archive: Path, config: BackupConfig, drive: WebDavClient, no
             raise BackupError("the new archive was verified, but retention did not complete") from exc
 
 
+def create_backup() -> str:
+    """Fence, export and publish a live pair using the running backend's settings."""
+    timeout = int(os.environ.get("BACKUP_FENCE_TIMEOUT_SECONDS", "90"))
+    if not 0 < timeout <= 3600:
+        raise ValueError("invalid fence timeout")
+    release = os.environ["FULL_BACKUP_RELEASE"].strip()
+    if not release:
+        raise ValueError("empty release")
+    config = BackupConfig.from_env()
+    with tempfile.TemporaryDirectory(prefix="full-backup-") as temporary:
+        archive = stage_archive(
+            Path(temporary), Path(os.environ["JOURNAL_PATH"]),
+            Path(os.environ["FULL_BACKUP_LOCK_DIR"]), release, timeout,
+        )
+        print(f"full backup: staged {archive.name}; application fence released", flush=True)
+        with WebDavClient(config.url, config.username, config.password) as drive:
+            publish_archive(archive, config, drive, datetime.now(UTC))
+        return archive.name
+
+
 def download_full_archive(drive: WebDavClient, config: BackupConfig, which: str, work: Path) -> Path:
     if which == "latest":
         now = datetime.now(UTC)
@@ -379,7 +399,7 @@ def _terminate(_signum: int, _frame: object) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("backup")
+    # Live backups run in the backend's localhost HTTP listener.
     recovery = commands.add_parser("release")
     recovery.add_argument("owner", type=UUID)
     restore_parser = commands.add_parser("restore")
@@ -403,30 +423,21 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("empty release")
         journal = Path(os.environ["JOURNAL_PATH"])
         locks = Path(os.environ["FULL_BACKUP_LOCK_DIR"])
-        config = BackupConfig.from_env() if args.command == "backup" or args.from_drive else None
+        config = BackupConfig.from_env() if args.from_drive else None
         os.umask(0o077)
         with tempfile.TemporaryDirectory(prefix="full-backup-") as tmp:
             work = Path(tmp)
-            if args.command == "backup":
-                phase = "stage fenced pair"
-                archive = stage_archive(work, journal, locks, release, timeout)
-                print(f"full backup: staged {archive.name}; application fence released", flush=True)
-                phase = "publish and verify WebDAV readback"
-                assert config is not None
+            phase = "download and validate archive"
+            archive = args.archive
+            if config is not None:
                 with WebDavClient(config.url, config.username, config.password) as drive:
-                    publish_archive(archive, config, drive, datetime.now(UTC))
-            else:
-                phase = "download and validate archive"
-                archive = args.archive
-                if config is not None:
-                    with WebDavClient(config.url, config.username, config.password) as drive:
-                        archive = download_full_archive(drive, config, args.from_drive, work)
-                manifest, directory = read_full_archive(archive, work / "unpacked")
-                phase = "restore into fresh targets and verify checkpoints"
-                with (exclusive_lock(locks / APPLICATION_LOCK, timeout=timeout),
-                      exclusive_lock(locks / PROJECTION_LOCK, timeout=timeout), closing(connect_driver()) as driver):
-                    restore_pair(manifest, directory, journal, release, driver)
-                print("full restore: verified TypeDB and SQLite; application writers remain stopped", flush=True)
+                    archive = download_full_archive(drive, config, args.from_drive, work)
+            manifest, directory = read_full_archive(archive, work / "unpacked")
+            phase = "restore into fresh targets and verify checkpoints"
+            with (exclusive_lock(locks / APPLICATION_LOCK, timeout=timeout),
+                  exclusive_lock(locks / PROJECTION_LOCK, timeout=timeout), closing(connect_driver()) as driver):
+                restore_pair(manifest, directory, journal, release, driver)
+            print("full restore: verified TypeDB and SQLite; application writers remain stopped", flush=True)
     except Exception as exc:
         # Driver, HTTP and OS errors can carry URLs or credentials. Report only
         # the phase and error class, except for errors constructed without them.

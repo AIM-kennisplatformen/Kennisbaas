@@ -1,17 +1,17 @@
 # Production deployment and migration runbook
 
-Prepared 23 November 2026 for Robert Holwerda.
+Originally prepared 23 November 2026 for Robert Holwerda. Updated for the complete split-script backup implementation; the dated observations below are not current deployment evidence.
 
 **This is an execution plan, not a record of a completed deployment.** Read a whole phase before running its commands. Complete one phase, check its exit conditions, and obtain the stated approval before proceeding. Do not paste the entire document into a terminal.
 
 ## 1. Goal and boundaries
 
-Deploy the application currently integrated into `development`, including the SURF-compatible upload fix, to the existing standalone production installation. Preserve accounts, teams, permissions, knowledgebases, graph data, wiki text, collaboration receipts, database migration journals, existing production volume names, credentials, and unrelated services.
+Deploy one reviewed, exact commit integrated into `development`, including the split-script HTTP backup implementation and SURF-compatible `.uploading` publication, to the existing standalone production installation. Preserve accounts, teams, permissions, knowledgebases, graph data, wiki text, collaboration receipts, database migration journals, existing production volume names, credentials, and unrelated services.
 
 The sequence is:
 
 1. Resolve disk-space and operator-access prerequisites.
-2. Commit and integrate the uploader fix; choose the final release revision.
+2. Finish integration of the complete backup implementation and pin the reviewed development commit.
 3. Stage that exact revision and prepare its private configuration.
 4. Build and identify the production images.
 5. Test the updated WebDAV client against SURF without uploading production data.
@@ -40,9 +40,11 @@ This plan does not authorize an agent to execute the cutover, publish production
 - Preserve `/etc/caddy/conf.d/*.conf`, including the unrelated Cockpit configuration.
 - Keep old images, the old runtime configuration and the verified backups until the release has been accepted.
 
-## 2. Verified starting point
+## 2. Historical starting point and required revalidation
 
-### Repository state
+These observations were recorded while preparing the original plan on 23 November. They are not assertions about current refs, available capacity, live configuration or completed rehearsals. Before deployment, revalidate the selected commit, server state, archive inventory and migration plans at the phases below. Keep any later rehearsal evidence tied to its exact source and image identities.
+
+### Historical repository state
 
 | Item | State verified while preparing this plan |
 |---|---|
@@ -50,24 +52,17 @@ This plan does not authorize an agent to execute the cutover, publish production
 | Remote `main` / deployed application release | `67eac62c3d02406e276116bbf69b4a408f99106e` |
 | Backup feature branch | `feature/full-backup-research-drive`, at `e781d37b1087d08f6e8c3e4916322d45a1dc148a` |
 | Backup integration | Already merged and pushed to development in `9a7b31f` |
-| New uploader fix | **Uncommitted**, not in the staged candidate or running images |
-| Uploader regression verification | `backend/tests/test_full_backup.py`: 11 passed |
+| Uploader fix at that time | Uncommitted `.part` to `.uploading` change, not in the then-staged candidate or running images |
+| Historical uploader verification | `backend/tests/test_full_backup.py`: 11 passed before the complete split-script integration |
 | Unrelated untracked artifact | `kennisbaas-commit-graph.svg`; exclude it from this change |
 
-The uncommitted fix touches exactly these existing files:
+The original plan proposed committing only the uploader suffix change. That recipe is superseded. Current development already uses `.uploading`; the candidate must include the **complete** split-script implementation, its HTTP listener and all affected callers/tests, while preserving the development Changes-retention worker and its backup write gate. Do not selectively commit four old uploader files or deploy a partially replaced dispatcher.
 
-```text
-README.md
-backend/app/backup/full_backup.py
-backend/tests/test_full_backup.py
-scripts/prove-full-backup.mjs
-```
+The candidate uses `scripts/backup`, `scripts/restore`, `scripts/release` and `scripts/compose`. Live backup runs in the regular backend through its host-loopback listener on container port `8001`. The old production release keeps its legacy `scripts/full-backup` dispatcher until an explicitly approved cutover. Checksum readback, no-overwrite MOVE publication and pruning-after-verification remain required.
 
-It changes paired-upload staging from `.part` to `.uploading`. Checksum readback, no-overwrite MOVE publication and pruning-after-verification remain in place.
+The final candidate SHA is selected in Phase 1, not inferred from any historical revision in this table.
 
-**Do not build `9a7b31f` as the final release.** It lacks that fix. The final revision is not known until Phase 1 is complete.
-
-### Server and production
+### Historical server and production state
 
 | Item | Value |
 |---|---|
@@ -80,15 +75,14 @@ It changes paired-upload staging from `.part` to `.uploading`. Checksum readback
 | Production TypeDB | `TypeDB CE 3.12.3`, from the verified backup manifest |
 | TypeDB volume | `demand-demand-knowledge-wiki-yk5caf_typedb-data` |
 | Collaboration volume | `demand-demand-knowledge-wiki-yk5caf_collaboration-journal` |
-| Current host lock | `/run/lock/kennisbaas-full-backup-kennisbaas-standalone.lock` |
 | Active backup entry point | `/etc/kennisbaas/job` |
 | Active environment | `/etc/kennisbaas/full-backup.env` |
 | Active private override | `/etc/kennisbaas/compose.production.yml` |
 | User-edited SURF settings | `/home/rholwerda/kennisbaas-dokploy-production.env` |
 
-The file is named **`kennisbaas-dokploy-production.env`**, not `kennisbaas-deploy-production.env`.
+The user-edited file was named **`kennisbaas-dokploy-production.env`**, not `kennisbaas-deploy-production.env`. `/srv/kennisbaas/.env` was absent; do not assume the new scripts' default exists on this host. Every candidate command below selects its env file and overlay explicitly.
 
-The production host runner was deliberately patched after release `67eac62` to support inherited external volumes and the private overlay. That fix is committed as `e781d37` and is in development. Do not overwrite the old server release's patched runner with its original Git version.
+The production host runner was deliberately patched after release `67eac62` to support inherited external volumes and the private overlay. That fix is committed as `e781d37` and is in development. Keep the retained old server release and its patched dispatcher unchanged. Do not replace it with either its original Git version or the new split scripts.
 
 An earlier candidate directory exists at:
 
@@ -100,7 +94,7 @@ Its `.env` and private overlay were prepared with **local WebDAV**, not the newl
 
 The protected release/configuration directories could not be re-read without an authenticated sudo session during this plan's preparation. Revalidate them as an operator before execution; do not assume nothing else has changed.
 
-### Backups and WebDAV
+### Historical backups and WebDAV checks
 
 The retained, independently validated production archive is:
 
@@ -116,17 +110,17 @@ b49f9a0cf813cbf757cd51db7611ce42c84aa4727d44fe5cc84f9b9b9f5e194e
 
 It contains eight TypeDB databases, including migration companions, and three graph checkpoints/journal streams. Those are counts at backup time, not an assertion about today's live inventory.
 
-The archive was checked for checksums, SQLite integrity and checkpoint agreement. **That actual archive has not yet been restored.** The earlier disposable backup/restore proof is not a substitute for Phase 6.
+The archive was checked for checksums, SQLite integrity and checkpoint agreement during preparation, but had not then been restored. Record any subsequent real-data rehearsal separately with its source/image identities. The earlier disposable backup/restore proof is not a substitute for Phase 6 against the pinned candidate.
 
 SURF tests established that the user file's configured share/folder permits a small upload, byte-for-byte download, MOVE without overwrite and deletion using `.uploading`. The old `.part` upload failed with HTTP 400. A nonexistent `.part` path also had unusual WebDAV resource behavior. Do not infer that a successful folder PROPFIND proves uploads will work.
 
 The last observed SURF test folder was `local-test`. Earlier local-candidate configuration used `Kennisbaas-backups`. **Confirm which SURF folder is intended for real backups.** The commands below copy the four user-supplied values unchanged; they do not silently rename that folder.
 
-The existing local WebDAV container and old local archives remain useful for rollback. Its private test implementation restricts staging to `.part`; a candidate that still targets local WebDAV would need that fixture updated to accept `.uploading` too. This plan's new candidate targets SURF. There is no silent fallback from SURF to local storage.
+The existing local WebDAV container and old local archives remain useful for rollback and the pre-upgrade backup. Its private test implementation restricts staging to `.part`; leave that legacy destination unchanged. A candidate local rehearsal needs a separate fixture accepting `.uploading`. The production candidate targets SURF, with no silent fallback to local storage.
 
-### Required migrations
+### Required migration revalidation
 
-There is no registry-chain change between the deployed release and development. Each registered graph database needs the chain for its own domain:
+The original deployed-to-development comparison found no registry-chain change and the following graph chains. Recheck that comparison against the exact Phase 1 commit and the current production inventory before execution. Each registered graph database needs the chain for its own domain:
 
 | Sequence | Music / culinary / demand migration | Declared safety | Reversible |
 |---|---|---|---|
@@ -138,13 +132,13 @@ The installed TypeBridge 2.2.5 CLI's offline plans were run against the developm
 
 Do not apply a graph chain to all eight databases indiscriminately. Inventory the registry, map each registered knowledgebase to its graph database and domain, and apply only that domain's chain. The migration CLI manages its `__tbv2_journal` companion.
 
-The candidate and deployed server both specify TypeDB 3.12.3. **This release is not intended to upgrade the TypeDB version.** Production will follow the repository's explicit image tag rather than a private image override. If the final revision changes the tag or the negotiated version differs, stop and add a separately reviewed database-server upgrade procedure.
+The historical candidate and deployed server both specified TypeDB 3.12.3. **This release is not intended to upgrade the TypeDB version.** Revalidate that the pinned source, archive manifest and running server agree. Production will follow the repository's explicit image tag rather than a private image override. If the final revision changes the tag or the negotiated version differs, stop and add a separately reviewed database-server upgrade procedure.
 
 ## 3. Terminal conventions and approval gates
 
 - **Laptop / OMP:** repository commits, integration and user-owned test runs.
 - **Server user shell:** `rholwerda`, including the existing `gh` login.
-- **Server root Bash shell:** private files, Docker, Caddy, locks and service lifecycle.
+- **Server root Bash shell:** private files, Docker, Caddy and service lifecycle.
 - Commands in later server phases assume the variables and functions established below are present in the same root shell.
 - If a shell is lost, reload the generated `ops/session.vars`, then the function definitions. Do not recreate variables by guessing a revision or archive.
 - Use a persistent terminal session if available. A lost SSH connection is not proof that a container or migration stopped.
@@ -162,7 +156,7 @@ Approval gates:
 
 ## Phase 0. Obtain operator access and sufficient disk space
 
-**Do not build yet.** Approximately 3.7 GB free is poor headroom for several images, frontend build layers, the source archive, rehearsal volumes and rollback snapshots.
+**Do not build yet.** The historical 3.7 GB free was poor headroom for several images, frontend build layers, the source archive, rehearsal volumes and rollback snapshots. Measure current capacity rather than reusing that observation.
 
 Enter an authenticated root Bash shell yourself:
 
@@ -201,70 +195,28 @@ test "$FREE_KIB" -ge 10485760
 
 **Exit condition:** authenticated privileged access; storage destination identified; sufficient free space; original images, data and backups retained.
 
-## Phase 1. Commit and integrate the uploader fix
+## Phase 1. Pin the complete integrated development commit
 
-**Laptop / OMP.** Do not include the SVG or unrelated work. This runbook may be committed separately, but it is not part of the uploader fix.
+**Laptop / OMP, from the integration checkout.** Finish and review the complete integration before selecting a release. The split scripts, HTTP listener, Compose overlay, caller/test changes and documentation must be committed together through the normal development integration process. Preserve the newer Changes/retention behavior. If that integration is still uncommitted or only partly published, stop here; do not recreate the historical four-file uploader commit or merge an older feature tree over development.
 
-For an assistant-driven commit, use the selective commit API:
-
-```javascript
-const draft = await commit.draft();
-await draft.take('README.md');
-await draft.take('backend/app/backup/full_backup.py');
-await draft.take('backend/tests/test_full_backup.py');
-await draft.take('scripts/prove-full-backup.mjs');
-await draft.only('README.md', 'backend/app/backup/full_backup.py',
-                 'backend/tests/test_full_backup.py', 'scripts/prove-full-backup.mjs');
-await draft.commit('fix(backup): use SURF-compatible upload staging');
-```
-
-Only run that after approval to commit. Then push the feature branch and integrate it into development in a dedicated clean worktree:
+After integration is committed and pushed to `development`, select its reviewed full SHA explicitly:
 
 ```bash
-cd /Users/robert/orca/workspaces/kennisbaas/full-backup-research-drive
-git push origin feature/full-backup-research-drive
-git fetch origin development feature/full-backup-research-drive
-MERGE_DIR=$(mktemp -d /tmp/kennisbaas-release-integration.XXXXXX)
-git worktree add "$MERGE_DIR" development
-git -C "$MERGE_DIR" merge --ff-only origin/development
-git -C "$MERGE_DIR" merge --no-ff --no-edit feature/full-backup-research-drive
+git fetch origin development
+read -r -p 'Paste the reviewed integrated development commit, 40 characters: ' NEW_REV
+[[ "$NEW_REV" =~ ^[0-9a-f]{40}$ ]]
+git cat-file -e "$NEW_REV^{commit}"
+git merge-base --is-ancestor "$NEW_REV" origin/development
+git show --no-patch --format=fuller "$NEW_REV"
 ```
 
-If development is checked out in another worktree, use that worktree only after inspecting and preserving its changes. Do not force-move the branch. If the merge conflicts, resolve both intents, especially the background-retention fence already integrated in `9a7b31f`; do not take the older feature's application code wholesale.
+Record applicable focused-check and real-data rehearsal results against this exact commit and its image IDs. Historical test counts do not verify the integrated candidate. Robert owns larger test runs. A passing fresh-data test does not replace the populated restore-and-upgrade rehearsal below.
 
-Verify the focused fix against the merged code:
+Robert must review the schema/data-model changes and accept the selected revision. If a fix is needed, integrate it as a new commit and pin that SHA instead; do not change an already identified release tree or reuse its image tags. Development may advance later, but the server must download the pinned commit, never substitute the then-current branch tip.
 
-```bash
-cd "$MERGE_DIR/backend"
-uv sync --frozen --dev
-uv run --no-sync python -m pytest -q tests/test_full_backup.py
-```
+Do not update or push `main` to obtain source. The server can download the exact published development commit directly; integration and rehearsal do not authorize production deployment or Dokploy autodeployment.
 
-The pre-integration worktree result was 11 passing tests. The merged result must be recorded separately.
-
-Robert owns larger test runs. If choosing a full release run, use the stack owner rather than manually launching generated Playwright files:
-
-```bash
-cd "$MERGE_DIR/my-react-flow-app"
-npm ci
-npm --prefix ../hocuspocus-server ci
-npm run test:all
-```
-
-Resolve local port conflicts before starting this run. Use the repository's documented worktree port-prefix mechanism when another stack is running. Do not overwrite an existing local `.env`.
-
-A passing fresh-data suite does not replace the populated restore-and-upgrade rehearsal below. Reuse existing test evidence only when its revision and scope are applicable; do not claim a suite was run if only the focused file passed.
-
-After the owning checks and schema-change human review pass:
-
-```bash
-git -C "$MERGE_DIR" push origin development
-git -C "$MERGE_DIR" rev-parse HEAD
-```
-
-Record the full 40-character result as the final candidate revision. Do not merge/push `main` merely to obtain build source. The server can download this development commit directly.
-
-**Exit condition:** uploader fix committed, integrated and pushed; final revision recorded; schema changes reviewed by Robert; applicable test evidence recorded.
+**Exit condition:** complete implementation integrated and published; exact reviewed SHA recorded with applicable check evidence; no production deployment triggered.
 
 ## Phase 2. Stage a new immutable candidate on the server
 
@@ -273,19 +225,17 @@ Record the full 40-character result as the final candidate revision. Do not merg
 ```bash
 read -r -p 'Paste the final 40-character development revision: ' NEW_REV
 [[ "$NEW_REV" =~ ^[0-9a-f]{40}$ ]]
-test "$NEW_REV" != 9a7b31ffda43a96c77c45f7d6d3aec91e99582be
 
 OLD_REV=67eac62c3d02406e276116bbf69b4a408f99106e
 OLD_RELEASE="/srv/kennisbaas/releases/$OLD_REV"
 RELEASE="/srv/kennisbaas/releases/$NEW_REV"
 PROJECT=kennisbaas-standalone
-LOCK="/run/lock/kennisbaas-full-backup-$PROJECT.lock"
 USER_ENV=/home/rholwerda/kennisbaas-dokploy-production.env
 OLD_ARCHIVE=/home/rholwerda/kennisbaas-backups/kennisbaas-full-20261121T173641Z-0bd85e5a7f0447a5887c3b5f573ad88d.tar.gz
 
 REMOTE_REV=$(sudo -u rholwerda -H gh api \
-    repos/AIM-kennisplatformen/Kennisbaas/git/ref/heads/development \
-    --jq '.object.sha')
+    "repos/AIM-kennisplatformen/Kennisbaas/commits/$NEW_REV" \
+    --jq '.sha')
 test "$REMOTE_REV" = "$NEW_REV"
 
 mkdir "$RELEASE"
@@ -300,12 +250,14 @@ gzip -t "$RELEASE/source.tar.gz"
 tar -xzf "$RELEASE/source.tar.gz" -C "$RELEASE/source" \
     --strip-components=1 --exclude='*/plans/evidence' --no-same-owner
 printf '%s\n' "$NEW_REV" > "$RELEASE/REVISION"
-test -x "$RELEASE/source/scripts/full-backup"
+for script in backup restore release compose; do
+    test -x "$RELEASE/source/scripts/$script"
+done
 grep -Fq 'pending = remote + ".uploading"' \
     "$RELEASE/source/backend/app/backup/full_backup.py"
 ```
 
-`mkdir` deliberately fails if this release directory already exists. Inspect existing contents rather than extracting over them. Do not alter the `9a7b31f` directory to pretend it is a newer commit.
+`mkdir` deliberately fails if this release directory already exists. Inspect existing contents rather than extracting over them. Do not alter the `9a7b31f` directory to pretend it is a newer commit. The API check resolves the pinned published commit, not a moving development tip.
 
 A GitHub archive includes historical evidence during download even though extraction excludes it. Its byte-level checksum identifies this download; GitHub may regenerate a differently compressed archive with the same commit contents later.
 
@@ -321,14 +273,14 @@ cp -a /etc/caddy/Caddyfile "$RELEASE/rollback/Caddyfile.before-cutover"
 sha256sum "$OLD_RELEASE/source/scripts/full-backup" \
     > "$RELEASE/evidence/old-host-runner.sha256"
 
-declare -p NEW_REV OLD_REV OLD_RELEASE RELEASE PROJECT LOCK USER_ENV OLD_ARCHIVE \
+declare -p NEW_REV OLD_REV OLD_RELEASE RELEASE PROJECT USER_ENV OLD_ARCHIVE \
     > "$RELEASE/ops/session.vars"
 chmod 0600 "$RELEASE/ops/session.vars"
 ```
 
 If reconnecting later, obtain the recorded release path and source **only** its `ops/session.vars`, never `.env`.
 
-**Exit condition:** exact source staged in a new directory; uploader fix present; old configuration saved; no live service/configuration changed.
+**Exit condition:** exact complete source staged in a new directory; split scripts and `.uploading` publication present; old configuration saved; no live service/configuration changed.
 
 ## Phase 3. Prepare the candidate `.env` and private overlay
 
@@ -370,7 +322,7 @@ print("Candidate environment prepared; credentials withheld.")
 
 Confirm the intended SURF folder before the first real production upload. Change the source user file deliberately if `local-test` is not the desired final destination, then regenerate the four values in this new candidate. Do not print the URL or password.
 
-Create the deployment overlay. This preserves existing mounts, ports, measured warm-room setting and current `NODE_ENV`, while letting the base Compose file choose TypeDB's image.
+Create the deployment overlay only after revalidating the historical mounts, ports, measured warm-room setting and `NODE_ENV` against the active installation. The example below preserves that recorded configuration while letting the base Compose file choose TypeDB's image.
 
 ```bash
 cat > "$RELEASE/compose.production.yml" <<'YAML'
@@ -382,6 +334,7 @@ services:
     pull_policy: never
     ports: !override
       - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8001:8001"
     environment:
       SEED_EXAMPLE_DATA: "false"
       ALLOW_DEV_LOGIN: "false"
@@ -418,12 +371,12 @@ The explicit `SEED_EXAMPLE_DATA=false` prevents startup from reseeding restored/
 
 There is deliberately no TypeDB `image` override or `pull_policy: never` under `typedb`. The old pinned override remains only in the rollback copy.
 
-Define the ordinary locked wrappers:
+Define the ordinary wrappers:
 
 ```bash
-candidate() {
-    FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/compose.production.yml" \
-        "$RELEASE/source/scripts/full-backup" "$PROJECT" "$RELEASE/.env" "$@"
+candidate_compose() {
+    ENV_FILE="$RELEASE/.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/compose.production.yml" \
+        "$RELEASE/source/scripts/compose" "$PROJECT" "$@"
 }
 old_job() {
     FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rollback/previous.compose.production.yml" \
@@ -432,23 +385,24 @@ old_job() {
 }
 ```
 
+`old_job` deliberately uses the retained old release's post-release-patched legacy dispatcher and captured local-destination configuration. It remains unchanged on disk for the pre-upgrade backup and rollback. The candidate uses only the separate scripts in the new source, with explicit `ENV_FILE` and `FULL_BACKUP_COMPOSE_OVERLAY`; do not interchange these command interfaces.
+
 Do not use `/etc/kennisbaas/job compose build` here: it still selects the old source and old image tags.
 
 Validate the actual merged configuration in memory, including the profile-gated backup service:
 
 ```bash
 python3 - "$RELEASE" "$NEW_REV" <<'PY'
-import json, os, runpy, sys
+import json, os, subprocess, sys
 from pathlib import Path
 release = Path(sys.argv[1]); revision = sys.argv[2]
 os.environ["FULL_BACKUP_COMPOSE_OVERLAY"] = str(release / "compose.production.yml")
-module = runpy.run_path(str(release / "source/scripts/full-backup"))
-with module["project_lock"]("kennisbaas-standalone"):
-    runner = module["Runner"]("kennisbaas-standalone", release / ".env")
-    runner.require_local_engine()
-    runner.check_oneoffs(runner.containers())
-    runner.load_config()
-    config = runner.config
+os.environ["ENV_FILE"] = str(release / ".env")
+config = json.loads(subprocess.check_output([
+    str(release / "source/scripts/compose"), "kennisbaas-standalone",
+    "--profile", "full-backup",
+    "config", "--format", "json",
+], text=True))
 services = config["services"]
 assert services["typedb"]["image"] == "typedb/typedb:3.12.3"
 assert not services["typedb"].get("ports")
@@ -457,7 +411,7 @@ for name in ("backend", "hocuspocus", "frontend"):
 assert services["full-backup"]["image"] == services["backend"]["image"]
 assert services["backend"]["environment"]["FULL_BACKUP_RELEASE"] == revision
 assert services["hocuspocus"]["environment"]["FULL_BACKUP_RELEASE"] == revision
-assert str(services["full-backup"]["environment"]["BACKUP_RETENTION_DAYS"]) == "0"
+assert str(services["backend"]["environment"]["BACKUP_RETENTION_DAYS"]) == "0"
 assert config["volumes"]["typedb-data"]["name"] == "demand-demand-knowledge-wiki-yk5caf_typedb-data"
 assert config["volumes"]["collaboration-journal"]["name"] == "demand-demand-knowledge-wiki-yk5caf_collaboration-journal"
 assert services["backend"]["environment"]["SEED_EXAMPLE_DATA"] == "false"
@@ -481,11 +435,10 @@ The helpers provide:
 - `compare.py`: strict preservation comparison before application writers start.
 - `api-smoke.py`: interactive account sign-in and authenticated reads, without printing tokens/passwords.
 - `surf-probe.py`: actual updated-image WebDAV transport proof with a small non-backup test file.
-- `locked-compose.py`: Compose invocation inside a host lock already owned by the operator.
 
 Set their permissions to `0700`. Do not execute `schema-ops.py apply` until the rehearsal/production phases explicitly call it.
 
-The appendix also supplies `download-check.py` for selecting, downloading and validating the first real SURF archive. Create all seven helper files before running any phase that invokes them. The root-shell `set -euo pipefail` is intentional: a failed gate must stop the command sequence instead of letting later commands start writers. After an error or disconnected shell, inspect current state before resuming.
+The appendix also supplies `download-check.py` for selecting, downloading and validating the first real SURF archive. Create all six helper files before running any phase that invokes them. The root-shell `set -euo pipefail` is intentional: a failed gate must stop the command sequence instead of letting later commands start writers. After an error or disconnected shell, inspect current state before resuming.
 
 ## Phase 5. Build and identify the production images
 
@@ -500,13 +453,13 @@ docker inspect --format '{{.Name}} {{.Image}} {{.State.StartedAt}}' \
     kennisbaas-standalone-frontend-1 \
     > "$RELEASE/evidence/production-before.images"
 
-candidate compose build backend
+candidate_compose build backend
 df -h /srv/kennisbaas
-candidate compose build hocuspocus
+candidate_compose build hocuspocus
 df -h /srv/kennisbaas
-candidate compose build frontend
+candidate_compose build frontend
 df -h /srv/kennisbaas
-candidate compose pull typedb
+candidate_compose pull typedb
 ```
 
 These are build/pull commands only. Do not run candidate `up` against production yet. Avoid gratuitous `--no-cache` and base-image refreshes that add unrelated changes and disk pressure.
@@ -567,7 +520,7 @@ with tempfile.TemporaryDirectory() as temporary:
 '
 ```
 
-Restoring requires the **actual old backend image** and `FULL_BACKUP_RELEASE=67eac62...`, matching the archive. Do not pass the candidate image a false old release label. The host runner may be the updated runner; it is the restore container's image, release, naming settings and server version that must match.
+Restoring requires the **actual old backend image** and `FULL_BACKUP_RELEASE=67eac62...`, matching the archive. Do not pass the candidate image a false old release label. The candidate's `scripts/restore` may orchestrate this restore, but its selected restore container must use the old image, release, naming settings and matching server version. Retain all old server images; do not rebuild their tags from candidate source.
 
 ### 6.2 Create independent rehearsal configuration
 
@@ -599,6 +552,7 @@ for name, revision in (("old", "67eac62c3d02406e276116bbf69b4a408f99106e"),
         "VITE_HOCUSPOCUS_URL": "ws://localhost:11234",
         "VITE_HOCUSPOCUS_STATUS_URL": "http://localhost:11235",
         "BACKUP_RETENTION_DAYS": "0",
+        "BACKUP_HOST_PORT": "18001",
     }.items():
         set_key(file, key, value, quote_mode="always")
     os.chmod(file, 0o600)
@@ -652,26 +606,30 @@ text = (release/"rehearsal/old.yml").read_text()
 text = text.replace("kennisbaas/backend:67eac62c3d02", f"kennisbaas/backend:{revision}")
 text = text.replace("kennisbaas/hocuspocus:67eac62c3d02", f"kennisbaas/hocuspocus:{revision}")
 text = text.replace("kennisbaas/frontend:67eac62c3d02", f"kennisbaas/frontend:{revision}-rehearsal")
+text = text.replace('      - "127.0.0.1:18000:8000"',
+                    '      - "127.0.0.1:18000:8000"\n      - "127.0.0.1:18001:8001"')
 (release/"rehearsal/new.yml").write_text(text)
 PY
 chmod 0600 "$RELEASE/rehearsal/old.yml" "$RELEASE/rehearsal/new.yml"
 
-rehearsal_old() {
-    FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/old.yml" \
-        "$RELEASE/source/scripts/full-backup" "$RP" "$RELEASE/rehearsal/old.env" "$@"
+rehearsal_old_compose() {
+    ENV_FILE="$RELEASE/rehearsal/old.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/old.yml" \
+        "$RELEASE/source/scripts/compose" "$RP" "$@"
 }
-rehearsal_new() {
-    FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/new.yml" \
-        "$RELEASE/source/scripts/full-backup" "$RP" "$RELEASE/rehearsal/new.env" "$@"
+rehearsal_new_compose() {
+    ENV_FILE="$RELEASE/rehearsal/new.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/new.yml" \
+        "$RELEASE/source/scripts/compose" "$RP" "$@"
 }
 ```
 
-Neither rehearsal override declares external volumes or production volume names. The base Compose file creates fresh project-owned volumes. Do not copy the production overlay into this project.
+Neither rehearsal override declares external volumes or production volume names. The base Compose file creates fresh project-owned volumes. Do not copy the production overlay into this project. The candidate override explicitly publishes `127.0.0.1:18001:8001`, so `scripts/backup` can discover its listener without binding production's host port `8001`. The old-image override does not publish a backup listener. Both keep console-only mail with blank runtime SMTP credentials.
+
+The rehearsal env files inherit backup credentials from the copied configuration, not permission to publish restored production data. Do not trigger a rehearsal HTTP backup against SURF without the separate real-data upload approval. Use an explicitly configured isolated local WebDAV destination for local backup rehearsals.
 
 Inspect port availability and existing project names before starting:
 
 ```bash
-ss -ltn | grep -E ':(15173|18000|11234|11235)[[:space:]]' || true
+ss -ltn | grep -E ':(15173|18000|18001|11234|11235)[[:space:]]' || true
 docker ps --format '{{.Names}}\t{{.Ports}}'
 ```
 
@@ -680,8 +638,9 @@ Stop if a chosen port is occupied. Pick and consistently substitute another set;
 ### 6.3 Restore with old images, not new application writers
 
 ```bash
-rehearsal_old compose up -d --wait typedb
-rehearsal_old restore "$OLD_ARCHIVE"
+rehearsal_old_compose up -d --wait typedb
+ENV_FILE="$RELEASE/rehearsal/old.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/old.yml" \
+    "$RELEASE/source/scripts/restore" "$RP" "$OLD_ARCHIVE"
 ```
 
 Expected:
@@ -695,12 +654,12 @@ A partial restore is not a target for blind retries. Keep it for diagnosis and c
 Verify the old migration state and capture the baseline while only TypeDB is running:
 
 ```bash
-rehearsal_old compose run --rm --no-deps -T \
+rehearsal_old_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/rehearsal-before.json"
 
-rehearsal_old compose run --rm --no-deps -T \
+rehearsal_old_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/rehearsal-before.json
@@ -713,7 +672,7 @@ This verifies the old chain with old bindings. It does not apply the new graph s
 ### 7.1 Plan, apply, verify and compare before starting writers
 
 ```bash
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py plan /evidence/rehearsal-before.json
@@ -726,17 +685,17 @@ Review all domain plans. Expect `0001_initial` followed by `0002`, `0003`, `0004
 After reviewing the plans:
 
 ```bash
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py apply /evidence/rehearsal-before.json
 
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/rehearsal-before.json
 
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/rehearsal-after.json"
@@ -753,12 +712,12 @@ The apply helper deliberately does not pass `--approve`. If the CLI requires des
 Prove idempotence with a **new one-off process**, not an in-process call hidden by the helper's success cache:
 
 ```bash
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py apply /evidence/rehearsal-after.json
 
-rehearsal_new compose run --rm --no-deps -T \
+rehearsal_new_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/rehearsal-reapply.json"
@@ -777,8 +736,8 @@ The production frontend image has public production URLs compiled into its JavaS
 Build a separate frontend tag from the same source with localhost rehearsal URLs:
 
 ```bash
-rehearsal_new compose build frontend
-rehearsal_new compose up -d --wait backend hocuspocus frontend
+rehearsal_new_compose build frontend
+rehearsal_new_compose up -d --wait backend hocuspocus frontend
 python3 "$RELEASE/ops/api-smoke.py" http://127.0.0.1:18000
 ```
 
@@ -842,7 +801,7 @@ No timer had been enabled during the earlier setup, but check again. Do not stop
 
 ### 8.1 Take a fresh old-release paired backup
 
-The old uploader uses `.part`; use its still-working **local** backup destination. Do not point the old uploader at SURF.
+The retained old release's uploader uses `.part`; use its still-working **local** backup destination through `old_job`, never the candidate split scripts against the old backend. Revalidate the captured old configuration before this command. Do not point the old uploader at SURF or modify its source, dispatcher, image tags or destination in place.
 
 ```bash
 old_job backup | tee "$RELEASE/evidence/pre-cutover-backup.log"
@@ -870,30 +829,12 @@ If the captured old configuration no longer uses the local destination, stop and
 
 This native archive is a fresh recovery point. A later authoritative cold snapshot will cover any accepted edits between this backup and final writer shutdown.
 
-### 8.2 Acquire the deployment lock for the entire cutover
+### 8.2 Run the cutover sequentially
 
-```bash
-exec 9<> "$LOCK"
-flock -n 9
-```
-
-Keep this root shell open through Phase 11. Do not call `candidate`, `old_job` or `/etc/kennisbaas/job` while FD 9 owns the lock: those wrappers correctly attempt another lock and would refuse.
-
-Use the following helpers only inside this already-locked shell. They retain the runner's explicit file selection and environment sanitization without acquiring a nested lock:
-
-```bash
-old_locked() {
-    python3 "$RELEASE/ops/locked-compose.py" \
-        "$OLD_RELEASE/source/scripts/full-backup" "$PROJECT" \
-        "$RELEASE/rollback/previous.full-backup.env" \
-        "$RELEASE/rollback/previous.compose.production.yml" "$@"
-}
-new_locked() {
-    python3 "$RELEASE/ops/locked-compose.py" \
-        "$RELEASE/source/scripts/full-backup" "$PROJECT" \
-        "$RELEASE/.env" "$RELEASE/compose.production.yml" "$@"
-}
-```
+Keep this root shell open through Phase 11. The wrapper has no host lock.
+Do not run another backup, restore or deployment until the cutover is complete.
+Use `old_job compose` for the old services and `candidate_compose` for the new
+services; both functions select their release's configuration explicitly.
 
 ### 8.3 Put only the application domains into maintenance
 
@@ -950,9 +891,9 @@ control("check", sys.argv[1], 90)
 print("Owned collaboration fence drained and checked.")
 ' "$CUTOVER_OWNER"
 
-old_locked stop -t 10 frontend
-old_locked stop -t 120 hocuspocus
-old_locked stop -t 60 backend
+old_job compose stop -t 10 frontend
+old_job compose stop -t 120 hocuspocus
+old_job compose stop -t 60 backend
 ```
 
 Hocuspocus is stopped before the backend so accepted deltas can finish projection. A failed acquire response does not prove no fence was granted: retain the owner ID and investigate. Never release another owner's UUID.
@@ -971,17 +912,17 @@ cat "$RELEASE/evidence/stopped-writers.txt"
 With writers stopped, capture the final pre-migration inventory and verify the old migration state:
 
 ```bash
-old_locked run --rm --no-deps -T \
+old_job compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/production-before.json"
 
-old_locked run --rm --no-deps -T \
+old_job compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/production-before.json
 
-old_locked stop -t 120 typedb
+old_job compose stop -t 120 typedb
 ```
 
 Confirm TypeDB is stopped cleanly. Then archive both volume filesystems together. This snapshot, not the earlier live backup, is the authoritative rollback point for the exact final shutdown state.
@@ -1010,7 +951,7 @@ Do not proceed if the snapshot is incomplete, writers survived, disk space ran o
 Start only the selected TypeDB service, retaining the original volume name:
 
 ```bash
-new_locked up -d --no-deps --wait typedb
+candidate_compose up -d --no-deps --wait typedb
 ```
 
 This is the first production service recreation in the plan. Require the expected version `TypeDB CE 3.12.3`. If it differs from the rehearsed version, stop before applying schemas.
@@ -1018,22 +959,22 @@ This is the first production service recreation in the plan. Require the expecte
 Use exactly the same reviewed sequence as the rehearsal:
 
 ```bash
-new_locked run --rm --no-deps -T \
+candidate_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py plan /evidence/production-before.json
 
-new_locked run --rm --no-deps -T \
+candidate_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py apply /evidence/production-before.json
 
-new_locked run --rm --no-deps -T \
+candidate_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/production-before.json
 
-new_locked run --rm --no-deps -T \
+candidate_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/production-after.json"
@@ -1052,9 +993,9 @@ Do not reset `data_epoch`, clear the collaboration journal, change migration che
 Only after migration verification and strict preservation comparison pass:
 
 ```bash
-new_locked up -d --no-deps --wait backend
-new_locked up -d --no-deps --wait hocuspocus
-new_locked up -d --no-deps --wait frontend
+candidate_compose up -d --no-deps --wait backend
+candidate_compose up -d --no-deps --wait hocuspocus
+candidate_compose up -d --no-deps --wait frontend
 
 curl -fsS http://127.0.0.1:8000/health
 curl -fsS http://127.0.0.1:1235/health
@@ -1064,7 +1005,7 @@ python3 "$RELEASE/ops/api-smoke.py" http://127.0.0.1:8000
 
 Do not open a production frontend in a browser while Caddy is still in maintenance and assume its API requests work: its compiled public URLs still route through Caddy. The rehearsal covered browser behavior; the public checks happen in Phase 13.
 
-Activate all three operational files while the host lock is still held:
+Activate all three operational files before running another job:
 
 ```bash
 install -m 0600 "$RELEASE/.env" /etc/kennisbaas/full-backup.env
@@ -1074,22 +1015,19 @@ cat > "$RELEASE/ops/job" <<EOF
 #!/bin/sh
 set -eu
 export FULL_BACKUP_COMPOSE_OVERLAY=/etc/kennisbaas/compose.production.yml
-exec $RELEASE/source/scripts/full-backup kennisbaas-standalone /etc/kennisbaas/full-backup.env "\$@"
+export ENV_FILE=/etc/kennisbaas/full-backup.env
+exec $RELEASE/source/scripts/backup kennisbaas-standalone "\$@"
 EOF
 chmod 0700 "$RELEASE/ops/job"
 install -m 0700 "$RELEASE/ops/job" /etc/kennisbaas/job
 ```
 
 The release ID, image tags, full-backup image and job source path must all agree. The TypeDB image must come from the source Compose file; the private overlay must not reintroduce the old digest override.
+The installed `/etc/kennisbaas/job` now runs backup only, with no operation
+argument. Use the separate source scripts for Compose, restore and fence release.
 
-Release the outer lock before using the wrapper again:
-
-```bash
-flock -u 9
-exec 9>&-
-```
-
-Keep public traffic in maintenance. If any activation step failed, do not release the lock and walk away with a half-updated job; restore the previous files or complete the matching set before proceeding.
+Keep public traffic in maintenance. If any activation step failed, restore the
+previous operational files or complete the matching set before proceeding.
 
 ## Phase 12. Verify a real candidate backup to SURF
 
@@ -1097,23 +1035,22 @@ Keep public traffic in maintenance. If any activation step failed, do not releas
 
 ```bash
 set -o pipefail
-/etc/kennisbaas/job backup | tee "$RELEASE/evidence/first-surf-backup.log"
+/etc/kennisbaas/job | tee "$RELEASE/evidence/first-surf-backup.log"
 ```
 
 Require both staging/readback and final publication verification to succeed. Keep `BACKUP_RETENTION_DAYS=0`; do not prune old or unrelated files during this first run.
 
-The wrapper must accept the inherited external data volumes, select exactly one healthy service of each required type, reject competing writers, and use the same backend image as the running backend. Do not bypass those checks if they fail.
+Use the overlay with the inherited production volume names and the same backend image as the running backend. The scripts do not inspect mounts or competing writers; do not run other operations during this backup.
 
 Select the exact successfully published archive and download/validate it with the new image:
 
 ```bash
 SURF_NAME=$(python3 - "$RELEASE/evidence/first-surf-backup.log" <<'PY'
-import re, sys
+import json, re, sys
 from pathlib import Path
-names = re.findall(r'^full backup: verified (kennisbaas-full-\d{8}T\d{6}Z-[0-9a-f]{32}\.tar\.gz)$',
-                   Path(sys.argv[1]).read_text(), re.M)
-assert len(names) == 1
-print(names[0])
+name = json.loads(Path(sys.argv[1]).read_text())["archive"]
+assert re.fullmatch(r"kennisbaas-full-\d{8}T\d{6}Z-[0-9a-f]{32}\.tar\.gz", name)
+print(name)
 PY
 )
 
@@ -1137,26 +1074,27 @@ Close the old rehearsal browser tabs. Stop only that rehearsal's application ser
 
 ```bash
 RP=$(cat "$RELEASE/rehearsal/PROJECT")
-rehearsal_new compose stop -t 120 frontend hocuspocus backend
+rehearsal_new_compose stop -t 120 frontend hocuspocus backend
 
 RP2="kennisbaas-restorecheck-${NEW_REV:0:12}-$(date -u +%Y%m%dt%H%M%Sz)"
 printf '%s\n' "$RP2" > "$RELEASE/rehearsal/POST_RELEASE_RESTORE_PROJECT"
-post_restore() {
-    FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/new.yml" \
-        "$RELEASE/source/scripts/full-backup" "$RP2" "$RELEASE/rehearsal/new.env" "$@"
+post_compose() {
+    ENV_FILE="$RELEASE/rehearsal/new.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/new.yml" \
+        "$RELEASE/source/scripts/compose" "$RP2" "$@"
 }
 
-post_restore compose up -d --wait typedb
-post_restore restore "$NEW_ARCHIVE"
-post_restore compose run --rm --no-deps -T \
+post_compose up -d --wait typedb
+ENV_FILE="$RELEASE/rehearsal/new.env" FULL_BACKUP_COMPOSE_OVERLAY="$RELEASE/rehearsal/new.yml" \
+    "$RELEASE/source/scripts/restore" "$RP2" "$NEW_ARCHIVE"
+post_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/first-surf-restored.json"
-post_restore compose run --rm --no-deps -T \
+post_compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" \
     -v "$RELEASE/evidence:/evidence:ro" \
     full-backup python /ops/schema-ops.py verify /evidence/first-surf-restored.json
-post_restore compose up -d --wait backend hocuspocus frontend
+post_compose up -d --wait backend hocuspocus frontend
 python3 "$RELEASE/ops/api-smoke.py" http://127.0.0.1:18000
 ```
 
@@ -1170,16 +1108,12 @@ If SURF backup or validation fails, keep maintenance active and diagnose it. Do 
 
 **Approval gate:** Robert accepts application health, authenticated reads, preserved data and the first SURF backup result.
 
-Acquire the project lock again, restore the known public routing file, validate and reload Caddy:
+Restore the known public routing file, validate and reload Caddy:
 
 ```bash
-exec 9<> "$LOCK"
-flock -n 9
 caddy validate --config "$RELEASE/rollback/Caddyfile.before-cutover" --adapter caddyfile
 install -m 0644 "$RELEASE/rollback/Caddyfile.before-cutover" /etc/caddy/Caddyfile
 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-flock -u 9
-exec 9>&-
 
 curl -fsS -o /dev/null https://kennisbaas.demopreview.nl/
 curl -fsS https://api.kennisbaas.demopreview.nl/health
@@ -1215,7 +1149,7 @@ Record:
 - Public checks, browser checks and any smoke-test data cleanup.
 - Maintenance start/end and any unexpected events.
 
-Only after acceptance, move `main` forward to the tested release commit through the repository's normal release process. Confirm Dokploy automatic deployment remains disabled before pushing `main`; do not accidentally invoke an obsolete deployment path. `development` is the integration branch, not an instruction for Dokploy to deploy.
+Updating `main` is outside this runbook and requires separate release approval. Do not push it during integration, staging or rehearsal. Before any later approved update, verify Dokploy automatic deployment is disabled so that a branch update cannot trigger an obsolete production deployment path. A push to `development` is not a production deployment.
 
 Scheduling is a separate approval. The repository's example systemd unit uses a generic project/path and must not be installed blindly. If scheduling is approved, use the active wrapper:
 
@@ -1231,7 +1165,7 @@ Type=oneshot
 User=root
 Group=root
 UMask=0077
-ExecStart=/etc/kennisbaas/job backup
+ExecStart=/etc/kennisbaas/job
 TimeoutStartSec=4h
 ```
 
@@ -1253,7 +1187,7 @@ Preserve the timer's intended timezone and schedule deliberately. Keep retention
 This restores the **original volume names** and original project. It is destructive to the candidate's current state. Do not run it without approval of the exact rollback point and loss of all later edits.
 
 1. Put the four application domains back into maintenance using Phase 8's file.
-2. Stop the timer, acquire FD 9, and stop frontend, Hocuspocus, backend, then TypeDB.
+2. Stop any backup timer, wait for any running backup to finish, and stop frontend, Hocuspocus, backend, then TypeDB.
 3. Check that no other live container can write either original volume. Include paused/restarting containers in the check.
 4. Capture the failed candidate volumes into another cold archive first, using Phase 9's read-only snapshot command with output name `failed-candidate-volumes.tar.gz` rather than overwriting `pre-upgrade-volumes.tar.gz`.
 5. Verify the pre-upgrade snapshot checksum.
@@ -1288,32 +1222,32 @@ subprocess.run(["tar", "--numeric-owner", "--same-owner", "-xzf", archive, "-C",
 '
 ```
 
-This is an offline filesystem recovery of a trusted, operator-created cold archive, not the native `job restore` path. Native paired restore intentionally refuses production's inherited external targets and requires fresh project-owned volumes. Do not weaken that safety check.
+This is an offline filesystem recovery of a trusted, operator-created cold archive, not the native paired restore path. Native paired restore through `scripts/restore` requires empty TypeDB databases and an empty collaboration-journal directory. Use fresh recovery volumes, never the live production data.
 
-Restore the old matched operational files and images while still locked:
+Restore the old matched operational files and images:
 
 ```bash
 install -m 0600 "$RELEASE/rollback/previous.full-backup.env" /etc/kennisbaas/full-backup.env
 install -m 0600 "$RELEASE/rollback/previous.compose.production.yml" /etc/kennisbaas/compose.production.yml
 install -m 0700 "$RELEASE/rollback/previous.job" /etc/kennisbaas/job
 
-old_locked up -d --no-deps --wait typedb
-old_locked run --rm --no-deps -T \
+old_job compose up -d --no-deps --wait typedb
+old_job compose run --rm --no-deps -T \
     -v "$RELEASE/ops:/ops:ro" full-backup python /ops/snapshot.py \
     --journal /backup-journal/journal.sqlite \
     > "$RELEASE/evidence/rollback-restored.json"
 python3 "$RELEASE/ops/compare.py" \
     "$RELEASE/evidence/production-before.json" \
     "$RELEASE/evidence/rollback-restored.json"
-old_locked up -d --no-deps --wait backend
-old_locked up -d --no-deps --wait hocuspocus
-old_locked up -d --no-deps --wait frontend
+old_job compose up -d --no-deps --wait backend
+old_job compose up -d --no-deps --wait hocuspocus
+old_job compose up -d --no-deps --wait frontend
 python3 "$RELEASE/ops/api-smoke.py" http://127.0.0.1:8000
 ```
 
 If the rollback point cannot be verified, keep maintenance. Do not overwrite more data trying random combinations of old/new images and journal files.
 
-After successful rollback, release FD 9, verify the old backup wrapper/configuration, and restore the prior public Caddy routing only with operator approval. Preserve the failed candidate snapshot and logs for recovering post-cutover edits. Do not automatically re-enable a timer that had been disabled for diagnosis.
+After successful rollback, verify the old backup wrapper/configuration and restore the prior public Caddy routing only with operator approval. Preserve the failed candidate snapshot and logs for recovering post-cutover edits. Do not automatically re-enable a timer that had been disabled for diagnosis.
 
 ## Appendix A. Operational helper files
 
@@ -1513,35 +1447,7 @@ print("PASS: registry, database inventory, graph/wiki hashes and stream checkpoi
 PY
 ```
 
-### A4. `locked-compose.py`
-
-Only use this when the invoking root shell owns FD 9 on the production lock. Ordinary operations must use `candidate`, `old_job` or `/etc/kennisbaas/job` instead.
-
-```bash
-cat > "$RELEASE/ops/locked-compose.py" <<'PY'
-import fcntl
-import os
-from pathlib import Path
-import runpy
-import subprocess
-import sys
-script, project, environment_file, overlay, *arguments = sys.argv[1:]
-assert project == "kennisbaas-standalone"
-expected = f"/run/lock/kennisbaas-full-backup-{project}.lock"
-assert os.readlink("/proc/self/fd/9") == expected
-fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
-os.environ["FULL_BACKUP_COMPOSE_OVERLAY"] = overlay
-module = runpy.run_path(script)
-runner = module["Runner"](project, module["private_file"](environment_file))
-runner.require_local_engine()
-runner.check_oneoffs(runner.containers())
-raise SystemExit(subprocess.call(runner.compose + arguments, env=runner.environment))
-PY
-```
-
-Do not add an outer `flock` and then call the normal wrapper: different open file descriptions would contend. Do not bypass the project lock by pointing at a new lock directory.
-
-### A5. `api-smoke.py`
+### A4. `api-smoke.py`
 
 Run interactively with a real existing administrator account. Passwords and returned tokens stay in memory. Do not supply a password in a command argument or assume the bootstrap environment password still matches an account changed later.
 
@@ -1586,7 +1492,7 @@ print(f"PASS: existing admin sign-in, identity, {len(knowledgebases)} knowledgeb
 PY
 ```
 
-### A6. `surf-probe.py`
+### A5. `surf-probe.py`
 
 This verifies the actual new image's client from the server. It uses a unique small text object, not a fake recovery archive. Cleanup touches only the unique names generated by this process.
 
@@ -1633,7 +1539,7 @@ print("PASS: updated-image SURF upload, staged/final readback, no-overwrite MOVE
 PY
 ```
 
-### A7. `download-check.py`
+### A6. `download-check.py`
 
 This downloads only the selected backup into the private evidence directory, refuses to overwrite an existing local artifact and validates the complete paired archive without contacting TypeDB.
 
@@ -1673,8 +1579,8 @@ PY
 ## Appendix B. Completion checklist
 
 - [ ] Capacity and privileged access gates passed.
-- [ ] Uploader fix committed, merged into development and pushed.
-- [ ] Final revision is newer than the incomplete `9a7b31f` candidate.
+- [ ] Complete split-script/HTTP backup implementation integrated into development and published, preserving Changes-retention fencing and `.uploading` publication.
+- [ ] Exact reviewed integrated commit pinned; no historical uploader-only candidate substituted and no automatic production deployment triggered.
 - [ ] Source, configuration and image identities recorded without leaking secrets.
 - [ ] SURF folder explicitly accepted; actual updated client passed.
 - [ ] Real old archive restored into fresh project-owned volumes with old images.
@@ -1697,7 +1603,7 @@ Repository contracts:
 
 - [Schema migration runbook](../MIGRATING.md), especially explicit existing-database upgrades and populated-data verification.
 - [Standalone paired backup/restore runbook](../README.md#standalone-paired-backup).
-- [Host runner](../scripts/full-backup): explicit files, private settings, per-project lock, image/mount checks and external-volume restore refusal.
+- [Compose script](../scripts/compose), [backup](../scripts/backup), [restore](../scripts/restore) and [fence release](../scripts/release): explicit production files and overlay, archive mounting and refusal to restore over running application writers. Operations are not locked.
 - [Paired archive implementation](../backend/app/backup/full_backup.py): exact release/server matching, snapshot checks, publication and restore preconditions.
 - [Migration helper](../backend/app/services/schema_provisioning.py): runtime manifest, 120-second apply timeout and no automatic destructive approval.
 - [Disposable proof](../scripts/prove-full-backup.mjs): separate Compose projects and backup/restore boundary coverage.
@@ -1713,4 +1619,4 @@ Primary external references:
 
 The upstream TypeBridge documentation describes newer releases too. Use the repository-pinned TypeBridge 2.2.5 CLI; its help was checked here. Do not copy newer `upgrade-profile`, `status`, `--dry-run` or JSON-output flags into this plan without verifying they exist in the installed version.
 
-During preparation, repository refs, migration metadata/offline plans, helper APIs and unprivileged server capacity/Caddy metadata were inspected. No production backup, restore, image build, migration, configuration activation or service restart was performed to author this document. Protected current server state still needs operator revalidation. The operational scripts require the real-data rehearsal before production use; static syntax checks are not a claim that the deployment has been exercised.
+The original plan's preparation inspected repository refs, migration metadata/offline plans, helper APIs and unprivileged server capacity/Caddy metadata. Its historical observations do not establish current refs, protected server state or candidate verification. This documentation update performs no production backup, restore, image build, migration, configuration activation or service restart. Record later integration and isolated real-data rehearsal results separately against the pinned commit/images. Operator revalidation and the stated production approval gates remain required; static checks or a disposable fresh-data proof do not establish production readiness.

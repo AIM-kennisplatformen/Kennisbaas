@@ -9,6 +9,7 @@ from type_bridge_core import VersionError
 
 from app.config import get_settings
 from app.backup.write_fence import WriteFenceMiddleware, application_lifespan_gate
+from app.backup.http_server import backup_listener
 
 from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
@@ -73,7 +74,8 @@ async def lifespan(_: FastAPI):
     retention = ChangesRetentionWorker(knowledgebases=knowledgebase_service, typedb=typedb_service)
     retention.start()
     try:
-        yield
+        async with backup_listener():
+            yield
     finally:
         # Joining before closing the driver prevents an in-flight bounded
         # cleanup transaction from outliving its database ownership.

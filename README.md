@@ -440,18 +440,32 @@ the paired backup.
 
 ##### Standalone paired backup
 
-`scripts/full-backup` uses the named Compose project and
-`docker-compose.yml`, `docker-compose.server.yml`, and
-`docker-compose.full-backup.yml`. Set `FULL_BACKUP_COMPOSE_OVERLAY` to an absolute
-owner-only deployment overlay when the running stack also pins images, ports,
-or existing volume names. That overlay is loaded last; use the same file for
-deployment and backup. The backup requires one backend, one Hocuspocus, and one
-TypeDB on the same Docker host. It briefly rejects application requests and collaboration
-updates on both new and existing WebSocket connections, and defers background
+`scripts/backup`, `scripts/restore`, `scripts/release`, and `scripts/compose`
+each take a Compose project and default to `/srv/kennisbaas/.env`.
+Override the env file with a shell assignment, for example
+`ENV_FILE=./recovery.env ./scripts/backup kennisbaas-recovery`.
+They use `docker-compose.yml`, `docker-compose.server.yml`, and
+`docker-compose.full-backup.yml`.
+Set `FULL_BACKUP_COMPOSE_OVERLAY` in the shell to an optional extra Compose YAML
+file for deployment-specific image tags, ports or existing volume names. It is
+loaded last, not used as the backup destination. Env files, overlays and local
+archives may use relative paths, resolved from your current directory. Use the
+same configuration for deployment and backup. The backup requires one backend,
+one Hocuspocus, and one TypeDB on the same Docker host. Live backups run in the
+regular backend process. A separate HTTP listener accepts `POST /backup`,
+published only at `127.0.0.1:8001` on the Docker host. It is not registered on
+the public API and must not be routed through the public reverse proxy.
+Browser-origin requests are rejected. The listener is enabled by the standalone
+backup overlay.
+
+The backend briefly rejects application requests and collaboration updates on
+both new and existing WebSocket connections, and defers background
 Changes-retention sweeps. It drains any running retention sweep and accepted
-collaboration edits, closes the projection write gate, then exports TypeDB
-and snapshots SQLite using the [SQLite backup API](https://sqlite.org/backup.html).
-The backend and collaboration server resume before compression and upload.
+collaboration edits, closes the projection write gate, then exports TypeDB and
+snapshots SQLite using the [SQLite backup API](https://sqlite.org/backup.html).
+Application traffic resumes before compression and upload. The HTTP response
+waits for upload and checksum readback, then returns `{"archive": "<name>"}`.
+Disconnecting the HTTP client does not cancel the backend's backup.
 
 The archive includes the registry, knowledgebases, TypeBridge migration
 journals (`__tbv2_journal`), and Hocuspocus `journal.sqlite`. Its manifest
@@ -462,13 +476,12 @@ applies only to `kennisbaas-full-*.tar.gz`: 30 days plus the first archive in
 each of the last 12 calendar months, including the current month, in UTC.
 
 Backups may use explicitly configured external data volumes inherited from an
-earlier deployment. The runner checks the running services' actual writable
-mounts and refuses any additional live container with write access to those
-volumes. It does not rename volumes or change their ownership labels.
-Restore still requires fresh, project-owned volumes. Do not run another
-deployment or external writer against the selected volumes during a backup.
+earlier deployment. The wrapper uses the configured volume names without
+inspecting their mounts, ownership labels, images or other containers.
+Use fresh, empty volumes for restore. The wrapper refuses a restore while the
+selected project's backend or Hocuspocus is running, paused or restarting.
 
-On the Docker host, create an owner-only env file (mode `0600`) with the server
+On the Docker host, create `/srv/kennisbaas/.env` with mode `0600`, the server
 settings and the following additions. Use the exact deployed release ID and a
 password-protected WebDAV share in a dedicated folder. The share must allow
 read, create, and MOVE; pruning also needs delete permission. An upload-only
@@ -486,27 +499,41 @@ BACKUP_RETENTION_DAYS=30
 BACKUP_MONTHLY_KEEP=12
 ```
 
-Manual run, from the release directory. A Linux host needs Python 3 and the
-Docker Compose plugin. Use the same project, config, and host lock owner for
-all operations. The one-shot service uses the backend image. Build the
-application from the same release before scheduling the job:
+Manual run, from the release directory. The Docker host needs Python 3, curl and
+the Docker Compose plugin. Use the same project and configuration for all
+operations. The backend holds the WebDAV credentials and mounts the live
+collaboration journal read-only. Restore and emergency fence release still use
+the backend image in a one-off container.
 
 ```bash
-job() { ./scripts/full-backup kennisbaas /etc/kennisbaas/full-backup.env "$@"; }
-job compose build backend hocuspocus frontend
-job compose up -d --wait typedb backend hocuspocus frontend
-job backup
+./scripts/compose kennisbaas build backend hocuspocus frontend
+./scripts/compose kennisbaas up -d --wait typedb backend hocuspocus frontend
+./scripts/backup kennisbaas
 ```
 
-Use `job compose` for standalone deploys and migrations, including one-shot
-database jobs. It holds the same per-project host lock as `backup` and
-`restore`. Do not bypass it with direct Docker commands, a second scheduler,
-external TypeDB writers, or a deployment on another Docker host. For an
-upgrade spanning multiple commands, stop the timer first and wait for any
-already-running backup to finish. Take a paired backup before the upgrade.
-Keep writers quiesced per [the migration runbook](MIGRATING.md#applying-migrations),
-then restart the timer after checking the upgraded deployment. Standalone
-and legacy jobs must not be scheduled for the same deployment.
+Or trigger the running backend directly from the server:
+
+```bash
+curl --fail --request POST http://127.0.0.1:8001/backup
+```
+
+`BACKUP_HOST_PORT` overrides the published backup port; `PORT_PREFIX=2` makes
+the default `28001`. `scripts/backup` discovers the running project's port.
+Private overlays replacing the backend's port list must retain this mapping,
+bound to `127.0.0.1`, never a public address. Containers on the same trusted
+Docker network can reach the container port; this is host-loopback publication,
+not isolation from other containers on that network.
+
+Use `scripts/compose PROJECT` for standalone deploys and migrations,
+including one-shot database jobs, so they select the same production files and
+overlay. The scripts have no host lock or Docker preflight checks. Run backup, restore
+and deployment commands one at a time; do not allow other writers against the
+selected data volumes. Standard Compose environment-variable precedence applies:
+exported shell variables can override values in the selected env file.
+For upgrades, pause any backup timer and wait for an active backup to finish.
+Take a paired backup, keep writers quiesced per
+[the migration runbook](MIGRATING.md#applying-migrations), and resume scheduling
+only after verification. Standalone and legacy jobs must not overlap.
 
 Install the [systemd service and timer](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
 after checking the project name and paths in `deploy/systemd/`. The timer runs
@@ -527,18 +554,19 @@ Use a **new project with fresh TypeDB and collaboration-journal volumes**, a
 separate private server env file with non-conflicting ports, and the exact
 release, TypeDB version, registry name and database prefix in the backup.
 Disable example seeding. Leave the backend and Hocuspocus stopped. Use the
-same release's runner and point its WebDAV config at the backup folder:
+same release's scripts and point their WebDAV config at the backup folder:
 
 ```bash
-recovery() { ./scripts/full-backup kennisbaas-recovery /etc/kennisbaas/recovery.env "$@"; }
-recovery compose build backend hocuspocus frontend
-recovery compose up -d --wait typedb
-recovery restore --from-drive latest
+export ENV_FILE=./recovery.env
+./scripts/compose kennisbaas-recovery build backend hocuspocus frontend
+./scripts/compose kennisbaas-recovery up -d --wait typedb
+./scripts/restore kennisbaas-recovery --from-drive latest
 # Instead, use the exact full-backup name or a local archive:
-# recovery restore --from-drive kennisbaas-full-<stamp>-<id>.tar.gz
-# recovery restore /absolute/path/to/kennisbaas-full-<stamp>-<id>.tar.gz
+# ./scripts/restore kennisbaas-recovery --from-drive kennisbaas-full-<stamp>-<id>.tar.gz
+# ./scripts/restore kennisbaas-recovery ./backups/kennisbaas-full-<stamp>-<id>.tar.gz
 # Only after a successful, verified restore:
-recovery compose up -d --wait backend hocuspocus frontend
+./scripts/compose kennisbaas-recovery up -d --wait backend hocuspocus frontend
+unset ENV_FILE
 ```
 
 Restore verifies the archive before importing, refuses any existing TypeDB
@@ -554,22 +582,19 @@ not in the backup; retain them separately.
 - Drain timeout, an active migration lease, a lost fence, or checkpoint
   disagreement means no new archive. Check Hocuspocus projection and TypeDB
   health. Do not delete either journal or bypass the fence to force a backup.
-- Normally the job releases its own collaboration fence even on failure.
-  After a kill or uncertain release, inspect the unit and check for a surviving
-  one-shot container. If the unit is inactive but its one-shot is still live,
-  stop that exact container before retrying:
+- The job normally releases its own collaboration fence even on failure.
+  Disconnecting curl or stopping the systemd client does not cancel the backup
+  running in the backend. Check the backend logs for completion or failure
+  before retrying or releasing ownership:
 
   ```bash
-  systemctl status kennisbaas-full-backup.service
-  docker ps -a --filter label=com.docker.compose.project=kennisbaas \
-    --filter label=com.docker.compose.service=full-backup
-  # If the old one-shot is still running and the unit is inactive:
-  docker stop --time 300 <old-full-backup-container-id>
+  ./scripts/compose kennisbaas logs --tail 100 backend
   ```
 
-  Use the exact `owner=` UUID from the job log: `job release <owner-uuid>`.
-  Never remove lock files or release ownership from a different maintenance
-  operation. Fix the original failure, then run `job backup` again.
+  If a failed operation left its fence behind, use the exact `owner=` UUID from
+  those logs: `./scripts/release kennisbaas <owner-uuid>`. Do not release another
+  operation's ownership or release a fence while its backup is still running.
+  Fix the original failure, then run `./scripts/backup kennisbaas` again.
 - If upload, MOVE, or readback fails, the run does not prune older backups.
   A `.uploading` file is temporary, not a backup. This staging suffix avoids
   SURF's special handling of `.part` paths. On an ambiguous server failure,

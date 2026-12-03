@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 2 ]; then
+    echo 'Usage: scripts/release PROJECT OWNER' >&2
+    exit 2
+fi
+exec "$(dirname "$0")/compose" "$1" run --rm --no-deps -T \
+    full-backup python -m app.backup.full_backup release "$2"

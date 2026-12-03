@@ -1,220 +1,361 @@
-"""The host CLI must back up inherited volumes without admitting another writer."""
+"""Exercise local backup HTTP and host commands without production services."""
 
+from http.client import HTTPResponse
+from http.server import HTTPServer
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
-import sys
-from typing import Any
+from threading import Event, Thread
 
+import httpx
 import pytest
 
 
-RUNNER = Path(__file__).resolve().parents[2] / "scripts" / "full-backup"
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 PROJECT = "standalone"
-ENVIRONMENT = {
-    "FULL_BACKUP_RELEASE": "release-id",
-    "FULL_BACKUP_LOCK_DIR": "/backup-lock",
-    "HOCUSPOCUS_CONTROL_URL": "http://hocuspocus:1235",
-    "HOCUSPOCUS_SERVICE_TOKEN": "service-token",
-    "TYPEDB_HOST": "typedb",
-    "TYPEDB_PORT": "1729",
-    "TYPEDB_USERNAME": "admin",
-    "TYPEDB_PASSWORD": "test-password",
-    "REGISTRY_DATABASE_NAME": "auth_registry_kb",
-    "TYPEDB_DATABASE_PREFIX": "",
-    "JOURNAL_PATH": "/app/data/journal.sqlite",
-}
+ARCHIVE = "kennisbaas-full-20261124T000000Z-00000000000000000000000000000000.tar.gz"
+HEADER_READ_TIMEOUT = 0.05
 
 FAKE_DOCKER = r'''#!/usr/bin/env python3
 import json, os, pathlib, sys
-root=pathlib.Path(os.environ['DOCKER_FIXTURE'])
-state=json.loads((root/'state.json').read_text())
-a=sys.argv[1:]
-if a[:2]==['context','inspect']:
-    print('unix:///var/run/docker.sock')
-elif a[:2]==['compose','--project-name']:
-    if 'config' in a:
-        print(json.dumps(state['config']))
-    elif 'run' in a:
-        (root/'started.json').write_text(json.dumps(a))
-    else:
-        raise SystemExit('unexpected compose action')
-elif a[0]=='ps':
-    scoped='--filter' in a
-    print('\n'.join(c['Id'] for c in state['containers'] if not scoped or c['Config']['Labels'].get('com.docker.compose.project')=='standalone'))
-elif a[0]=='inspect':
-    print(json.dumps([c for ident in a[1:] for c in state['containers'] if c['Id']==ident]))
-elif a[:2]==['volume','inspect']:
-    print(json.dumps([state['volumes'][a[2]]]))
-elif a[:2]==['image','inspect']:
-    print(json.dumps([{'Id':'sha256:'+a[2]}]))
+root = pathlib.Path(os.environ["DOCKER_FIXTURE"])
+state = json.loads((root / "state.json").read_text())
+arguments = sys.argv[1:]
+if arguments[0] == "ps":
+    print(state["containers"])
+elif arguments[:2] == ["compose", "--project-name"]:
+    (root / "invocation.json").write_text(json.dumps(arguments))
+    if "port" in arguments and not state["exit_code"]:
+        print(state["address"])
+    raise SystemExit(state["exit_code"])
 else:
-    raise SystemExit('unexpected docker command')
+    raise SystemExit("unexpected Docker inspection")
 '''
 
 
-def container(service: str, mounts: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "Id": service,
-        "Image": f"sha256:{PROJECT}-{service}",
-        "State": {"Running": True, "Status": "running", "Health": {"Status": "healthy"}},
-        "Config": {
-            "Labels": {
-                "com.docker.compose.project": PROJECT,
-                "com.docker.compose.service": service,
-                "com.docker.compose.oneoff": "false",
-                "com.docker.compose.container-number": "1",
-            },
-            "Env": [f"{key}={value}" for key, value in ENVIRONMENT.items()],
-        },
-        "Mounts": mounts,
-        "NetworkSettings": {"Networks": {"standalone_default": {}}},
-    }
+@pytest.fixture
+def backup_server(monkeypatch):
+    from app.backup import http_server
 
+    state = {"backups": 0, "failure": None}
+    accepted = Event()
 
-def mount(name: str, destination: str) -> dict[str, Any]:
-    return {
-        "Type": "volume", "Name": name, "Destination": destination, "RW": True,
-        "Source": f"/var/lib/docker/volumes/{name}/_data",
-    }
+    class Handler(http_server.BackupHandler):
+        header_timeout = HEADER_READ_TIMEOUT
+
+        def setup(self):
+            super().setup()
+            accepted.set()
+
+    def create_backup():
+        state["backups"] += 1
+        if state["failure"]:
+            raise RuntimeError(state["failure"])
+        return ARCHIVE
+
+    monkeypatch.setattr(http_server, "create_backup", create_backup)
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
+        thread.start()
+        try:
+            yield server, state, accepted
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 @pytest.fixture
-def deployment(tmp_path: Path):
-    volumes = {
-        "typedb-data": {"external": True, "name": "retained_typedb-data"},
-        "collaboration-journal": {"external": True, "name": "retained_collaboration-journal"},
-        "backup-lock": {"name": "standalone_backup-lock"},
-    }
-    config = {
-        "services": {
-            service: {"environment": ENVIRONMENT, "image": f"standalone-{service}"}
-            for service in ("typedb", "backend", "hocuspocus", "full-backup")
-        },
-        "volumes": volumes,
-        "networks": {"default": {"name": "standalone_default"}},
-    }
-    config["services"]["full-backup"]["image"] = "standalone-backend"
-    state = {
-        "config": config,
-        "containers": [
-            container("typedb", [mount("retained_typedb-data", "/var/lib/typedb/data")]),
-            container("backend", [mount("standalone_backup-lock", "/backup-lock")]),
-            container("hocuspocus", [mount("retained_collaboration-journal", "/app/data")]),
-        ],
-        "volumes": {
-            volume["name"]: {
-                "Name": volume["name"],
-                "Mountpoint": f"/var/lib/docker/volumes/{volume['name']}/_data",
-                "Labels": {
-                    "com.docker.compose.project": "retained" if volume.get("external") else PROJECT,
-                    "com.docker.compose.volume": key,
-                },
-            }
-            for key, volume in volumes.items()
-        },
-    }
+def deployment(tmp_path: Path, backup_server):
+    server, state, _ = backup_server
+    state.update(containers="", exit_code=0, address=f"127.0.0.1:{server.server_port}")
     executable = tmp_path / "docker"
     executable.write_text(FAKE_DOCKER)
     executable.chmod(0o700)
     env_file = tmp_path / "production.env"
     env_file.write_text("FULL_BACKUP_RELEASE=release-id\n")
     env_file.chmod(0o600)
-    locks = tmp_path / "locks"
-    locks.mkdir(mode=0o700)
     environment = {
         **os.environ,
         "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
         "DOCKER_FIXTURE": str(tmp_path),
-        "FULL_BACKUP_HOST_LOCK_DIR": str(locks),
     }
-    for key in ("DOCKER_HOST", "DOCKER_CONTEXT", "FULL_BACKUP_COMPOSE_OVERLAY"):
-        environment.pop(key, None)
+    environment.pop("FULL_BACKUP_COMPOSE_OVERLAY", None)
 
-    def run(operation="backup", *arguments, overlay=None):
+    def run(operation="backup", *arguments, overlay=None, env_file="production.env"):
         (tmp_path / "state.json").write_text(json.dumps(state))
         if overlay is not None:
             environment["FULL_BACKUP_COMPOSE_OVERLAY"] = str(overlay)
+        if env_file is None:
+            environment.pop("ENV_FILE", None)
+        else:
+            environment["ENV_FILE"] = env_file
         return subprocess.run(
-            [sys.executable, str(RUNNER), PROJECT, str(env_file), operation, *arguments],
-            env=environment, capture_output=True, text=True, timeout=15,
+            [str(SCRIPTS / operation), PROJECT, *arguments],
+            cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=15,
         )
 
-    return state, run, tmp_path
+    yield state, run, tmp_path
 
 
-def test_backup_accepts_explicit_inherited_volumes(deployment):
-    _, run, root = deployment
-    result = run()
+@pytest.fixture
+def local_backup(deployment):
+    state, _, _ = deployment
+    with httpx.Client(base_url=f"http://{state['address']}", trust_env=False) as client:
+        yield client, state
+
+
+def test_backup_calls_the_running_backend_using_the_production_overlay(deployment):
+    state, run, root = deployment
+    overlay = root / "production.yml"
+    overlay.write_text("volumes:\n  typedb-data:\n    external: true\n    name: retained_typedb-data\n")
+    result = run(overlay=overlay.name)
     assert result.returncode == 0, result.stderr
-    assert (root / "started.json").exists()
+    assert json.loads(result.stdout) == {"archive": ARCHIVE}
+    assert state["backups"] == 1
+    invocation = json.loads((root / "invocation.json").read_text())
+    assert invocation[2] == PROJECT
+    assert invocation[invocation.index("--env-file") + 1] == str(root / "production.env")
+    assert invocation[invocation.index(str(overlay)) - 1] == "--file"
+    assert invocation[-3:] == ["port", "backend", "8001"]
+    assert "run" not in invocation
 
 
-def test_backup_rejects_another_running_writer_on_an_inherited_volume(deployment):
-    state, run, root = deployment
-    other = container("old-typedb", [mount("retained_typedb-data", "/data")])
-    other["Config"]["Labels"]["com.docker.compose.project"] = "old-deployment"
-    state["containers"].append(other)
-    result = run()
-    assert result.returncode != 0
-    assert not (root / "started.json").exists()
-
-
-@pytest.mark.parametrize("source", [
-    "/var/lib/docker/volumes/retained_typedb-data/_data/one-database",
-    "/var/lib/docker/volumes",
+@pytest.mark.parametrize(("operation", "arguments"), [
+    ("backup", ()),
+    ("restore", ("--from-drive", "latest")),
+    ("release", ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",)),
+    ("compose", ("build", "backend")),
 ])
-def test_backup_rejects_bind_mount_access_to_the_same_data(deployment, source):
+def test_commands_propagate_docker_failure(deployment, operation, arguments):
+    state, run, _ = deployment
+    state["exit_code"] = 17
+    result = run(operation, *arguments)
+    assert result.returncode == 17
+
+
+@pytest.mark.parametrize("service", ["backend", "hocuspocus"])
+@pytest.mark.parametrize("status", ["running", "paused", "restarting"])
+def test_restore_refuses_live_application_writers(deployment, service, status):
     state, run, root = deployment
-    other = container("foreign-writer", [{
-        "Type": "bind", "Source": source, "Destination": "/foreign", "RW": True,
-    }])
-    state["containers"].append(other)
-    result = run()
-    assert result.returncode != 0
-    assert not (root / "started.json").exists()
-
-
-@pytest.mark.parametrize("fault", ["wrong-volume", "nested-mount", "read-only"])
-def test_backup_rejects_wrong_or_shadowed_data_mounts(deployment, fault):
-    state, run, root = deployment
-    mounts = state["containers"][0]["Mounts"]
-    if fault == "wrong-volume":
-        mounts[0]["Name"] = "different_typedb-data"
-    elif fault == "nested-mount":
-        mounts.append(mount("unexpected", "/var/lib/typedb/data/one-database"))
-    else:
-        mounts[0]["RW"] = False
-    result = run()
-    assert result.returncode != 0
-    assert not (root / "started.json").exists()
-
-
-def test_restore_does_not_adopt_production_external_volumes(deployment):
-    state, run, root = deployment
-    state["containers"] = [state["containers"][0]]
+    state["containers"] = f"{service} {status}\n"
     result = run("restore", "--from-drive", "latest")
     assert result.returncode != 0
-    assert not (root / "started.json").exists()
+    assert not (root / "invocation.json").exists()
 
 
-def test_backup_uses_the_private_production_overlay(deployment):
-    _, run, root = deployment
-    overlay = root / "production.yml"
-    overlay.write_text("services: {}\n")
-    overlay.chmod(0o600)
-    result = run(overlay=overlay)
+def test_local_restore_mounts_only_the_archive_readonly(deployment):
+    state, run, root = deployment
+    state["containers"] = "backend exited\nhocuspocus exited\ntypedb running\n"
+    archive = root / "paired backup.tar.gz"
+    archive.write_bytes(b"archive")
+    result = run("restore", archive.name)
     assert result.returncode == 0, result.stderr
-    invocation = json.loads((root / "started.json").read_text())
-    assert str(overlay) in invocation
+    invocation = json.loads((root / "invocation.json").read_text())
+    assert invocation[invocation.index("--volume") + 1] == f"{archive}:/backup-input/archive.tar.gz:ro"
+    assert invocation[-2:] == ["restore", "/backup-input/archive.tar.gz"]
+    assert "--no-deps" in invocation
 
 
-def test_backup_rejects_an_overlay_writable_by_other_users(deployment):
+def test_missing_restore_archive_does_not_launch_a_container(deployment):
     _, run, root = deployment
-    overlay = root / "production.yml"
-    overlay.write_text("services: {}\n")
-    overlay.chmod(0o666)
-    result = run(overlay=overlay)
+    result = run("restore", str(root / "missing.tar.gz"))
     assert result.returncode != 0
-    assert not (root / "started.json").exists()
+    assert not (root / "invocation.json").exists()
+
+
+def test_release_passes_the_requested_maintenance_owner(deployment):
+    _, run, root = deployment
+    owner = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    result = run("release", owner)
+    assert result.returncode == 0, result.stderr
+    invocation = json.loads((root / "invocation.json").read_text())
+    assert invocation[-2:] == ["release", owner]
+
+
+@pytest.mark.parametrize(("operation", "arguments"), [
+    ("backup", ()),
+    ("restore", ("--from-drive", "latest")),
+    ("release", ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",)),
+    ("compose", ("ps",)),
+])
+def test_commands_default_to_the_server_env_file(deployment, operation, arguments):
+    _, run, root = deployment
+    result = run(operation, *arguments, env_file=None)
+    assert result.returncode == 0, result.stderr
+    invocation = json.loads((root / "invocation.json").read_text())
+    assert invocation[invocation.index("--env-file") + 1] == "/srv/kennisbaas/.env"
+
+
+@pytest.mark.parametrize("partial_request", [
+    b"",
+    b"POST /backup HTTP/1.1\r",
+    b"POST /backup HTTP/1.1\r\nHost: localhost\r\nX-Incomplete:",
+])
+def test_idle_or_incomplete_request_cannot_block_a_later_backup(backup_server, partial_request):
+    server, state, accepted = backup_server
+    with socket.create_connection(server.server_address, timeout=1) as idle:
+        idle.sendall(partial_request)
+        assert accepted.wait(1), "Server did not accept the incomplete request"
+        with httpx.Client(trust_env=False, timeout=1) as client:
+            response = client.post(f"http://127.0.0.1:{server.server_port}/backup")
+        assert response.status_code == 200
+        assert response.json() == {"archive": ARCHIVE}
+        assert state["backups"] == 1
+
+
+@pytest.mark.parametrize("partial_request", [
+    b"",
+    b"POST /backup HTTP/1.1\r\nHost: localhost\r\nX-Incomplete:",
+])
+def test_idle_or_incomplete_request_cannot_block_shutdown(backup_server, partial_request):
+    server, state, accepted = backup_server
+    with socket.create_connection(server.server_address, timeout=1) as idle:
+        idle.sendall(partial_request)
+        assert accepted.wait(1), "Server did not accept the incomplete request"
+        shutdown = Thread(target=server.shutdown, daemon=True)
+        shutdown.start()
+        try:
+            shutdown.join(timeout=1)
+            assert not shutdown.is_alive(), "Shutdown remained blocked by request headers"
+            assert state["backups"] == 0
+        finally:
+            # Closing the client also releases an unfixed server after failure.
+            idle.close()
+            shutdown.join()
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_slow_backup_finishes_before_next_backup_despite_header_timeout(
+    backup_server, monkeypatch, disconnect,
+):
+    from app.backup import http_server
+
+    server, _, _ = backup_server
+    started = Event()
+    release = Event()
+    finished = Event()
+    next_started = Event()
+
+    def create_backup():
+        if not started.is_set():
+            started.set()
+            if not release.wait(2):
+                raise RuntimeError("Test did not release the active backup")
+            finished.set()
+        else:
+            next_started.set()
+        return ARCHIVE
+
+    monkeypatch.setattr(http_server, "create_backup", create_backup)
+    request = b"POST /backup HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\n\r\n"
+    try:
+        with socket.create_connection(server.server_address, timeout=1) as first:
+            first.sendall(request)
+            assert started.wait(1), "Server did not start the first backup"
+            if disconnect:
+                first.shutdown(socket.SHUT_RDWR)
+                first.close()
+            with socket.create_connection(server.server_address, timeout=1) as second:
+                second.sendall(request)
+                assert not next_started.wait(HEADER_READ_TIMEOUT * 2)
+                release.set()
+                with HTTPResponse(second) as response:
+                    response.begin()
+                    assert response.status == 200
+                    assert json.loads(response.read()) == {"archive": ARCHIVE}
+                assert finished.is_set()
+                assert next_started.is_set()
+            if not disconnect:
+                with HTTPResponse(first) as response:
+                    response.begin()
+                    assert response.status == 200
+                    assert json.loads(response.read()) == {"archive": ARCHIVE}
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize("headers", [
+    {"Origin": "https://untrusted.example"},
+    {"Origin": "null"},
+    {"Host": "rebinding.example"},
+])
+def test_browser_requests_cannot_trigger_a_backup(local_backup, headers):
+    client, state = local_backup
+    response = client.post("/backup", headers=headers)
+    assert response.status_code == 403
+    assert state["backups"] == 0
+
+
+def test_unknown_management_path_does_not_trigger_a_backup(local_backup):
+    client, state = local_backup
+    response = client.post("/not-a-backup")
+    assert response.status_code == 404
+    assert state["backups"] == 0
+
+
+def test_backup_failures_are_non_successful_without_disclosing_credentials(deployment, caplog):
+    state, run, _ = deployment
+    state["failure"] = "https://private-share.example/secret-token password=private-password"
+    result = run()
+    assert result.returncode != 0
+    assert state["backups"] == 1
+    assert "secret-token" not in result.stdout + result.stderr + caplog.text
+    assert "private-password" not in result.stdout + result.stderr + caplog.text
+
+
+@pytest.mark.asyncio
+async def test_backup_is_not_registered_on_the_public_api(monkeypatch):
+    from app.main import app
+
+    monkeypatch.delenv("FULL_BACKUP_LOCK_DIR", raising=False)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://public") as client:
+        response = await client.post("/backup")
+    assert response.status_code == 404
+
+
+def test_http_backup_publishes_verified_bytes_before_returning(local_backup, monkeypatch, tmp_path):
+    from app.backup import full_backup, http_server
+    from app.backup.webdav import WebDavClient
+
+    client, _ = local_backup
+    files = {}
+    staged = []
+    for key, value in {
+        "FULL_BACKUP_RELEASE": "test-release", "FULL_BACKUP_LOCK_DIR": str(tmp_path),
+        "JOURNAL_PATH": str(tmp_path / "journal.sqlite"),
+        "RESEARCH_DRIVE_URL": "https://drive.test/", "RESEARCH_DRIVE_USER": "test",
+        "RESEARCH_DRIVE_PASSWORD": "test", "RESEARCH_DRIVE_FOLDER": "",
+        "BACKUP_RETENTION_DAYS": "0",
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    def stage(work, journal, locks, release, timeout):
+        archive = work / ARCHIVE
+        archive.write_bytes(b"paired snapshot")
+        staged.append(archive)
+        return archive
+
+    def dav(request):
+        name = request.url.path.rsplit("/", 1)[-1]
+        if request.method == "PUT":
+            files[name] = request.read()
+            return httpx.Response(201)
+        if request.method == "GET":
+            return httpx.Response(200, content=files[name])
+        if request.method == "MOVE":
+            files[ARCHIVE] = files.pop(name)
+            return httpx.Response(201)
+        raise AssertionError(request.method)
+
+    monkeypatch.setattr(full_backup, "stage_archive", stage)
+    monkeypatch.setattr(full_backup, "WebDavClient", lambda *args: WebDavClient(
+        *args, transport=httpx.MockTransport(dav), retry_delay_seconds=0,
+    ))
+    monkeypatch.setattr(http_server, "create_backup", full_backup.create_backup)
+    response = client.post("/backup")
+    assert response.status_code == 200
+    assert response.json() == {"archive": ARCHIVE}
+    assert files == {ARCHIVE: b"paired snapshot"}
+    assert not staged[0].exists()

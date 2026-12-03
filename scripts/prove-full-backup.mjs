@@ -179,6 +179,7 @@ async function protocolClient(phase) {
   const { MessageType } = await import('@hocuspocus/server');
   const { writeAuthentication, readAuthMessage } = await import('@hocuspocus/common');
   const { markdownToYDoc, yDocToMarkdown } = await import(pathToFileURL('/app/src/lexical/wiki-serializer.js'));
+  const { createEntityRecord, readGraphRecord, setGraphField } = await import(pathToFileURL('/app/src/graph-records.js'));
   const api = (route, options) => json(`http://backend:8000${route}`, options);
   const proof = (route, options = {}) => json(`http://proof-drive:8090/proof/${route}`, { ...options, token: process.env.PROOF_IO_TOKEN });
   const login = (email, password) => api('/auth/login', { body: { email, password } });
@@ -189,13 +190,18 @@ async function protocolClient(phase) {
     const startup = await json(`http://hocuspocus:1235/startup-status/${room}`, { token });
     assert.equal(startup.status, 'ok');
     assert.equal(typeof startup.room_generation, 'string');
+    assert.equal(startup.graph_record_format, 3);
+    assert.equal(startup.activity_capture_format, 6);
+    const schema = await api(`/schema/knowledgebases/${context.slug}/concept-types`, { token: (await account()).token });
     const document = new Y.Doc();
-    const socket = new WebSocket(`ws://hocuspocus:1234/?roomGeneration=${encodeURIComponent(startup.room_generation)}`);
+    const parameters = new URLSearchParams({ roomGeneration: startup.room_generation, graphRecordFormat: '3', activityCaptureFormat: '6' });
+    const socket = new WebSocket(`ws://hocuspocus:1234/?${parameters}`);
     socket.binaryType = 'arraybuffer';
     let authenticated = false;
     let synced = false;
     let failure;
     const replies = new Map();
+    const commandOrigin = Symbol('proof-graph-command');
     const frame = (type, payload) => {
       const encoder = enc.createEncoder();
       enc.writeVarString(encoder, room);
@@ -232,18 +238,54 @@ async function protocolClient(phase) {
     await until('real WebSocket authentication', () => { if (failure) throw failure; return authenticated; }, 15_000);
     frame(MessageType.Sync, (encoder) => sync.writeSyncStep1(encoder, document));
     await until('Yjs initial sync', () => { if (failure) throw failure; return synced; }, 15_000);
-    const onUpdate = (update, origin) => { if (origin !== 'remote') frame(MessageType.Sync, (encoder) => sync.writeUpdate(encoder, update)); };
+    const onUpdate = (update, origin) => {
+      if (origin !== 'remote' && origin !== commandOrigin) frame(MessageType.Sync, (encoder) => sync.writeUpdate(encoder, update));
+    };
     document.on('update', onUpdate);
+    async function request(type, payload, responseType) {
+      const id = randomUUID();
+      frame(MessageType.Stateless, (encoder) => enc.writeVarString(encoder, JSON.stringify({ ...payload, type, request_id: id, room_generation: startup.room_generation })));
+      await until(`${responseType} reply`, () => { if (failure) throw failure; return replies.has(id); }, 20_000);
+      const reply = replies.get(id);
+      replies.delete(id);
+      assert.equal(reply.type, responseType);
+      assert.equal(reply.room_generation, startup.room_generation);
+      assert.equal(reply.status, 'ok', reply.errorCode);
+      return reply;
+    }
+    async function command(kind, mutation, labelInputId) {
+      const vector = Y.encodeStateVector(document);
+      document.transact(mutation, commandOrigin);
+      const commandId = randomUUID();
+      const reply = await request('changes-command', {
+        command_id: commandId, command_kind: kind, target_ids: [context.concept_uuid],
+        update: Buffer.from(Y.encodeStateAsUpdate(document, vector)).toString('base64'),
+        ...(labelInputId ? { label_input_id: labelInputId } : {}),
+      }, 'changes-command-result');
+      assert.equal(reply.command_id, commandId);
+    }
     return {
       document,
+      async createConcept() {
+        await command('create', () => {
+          document.getMap('entities').set(context.concept_uuid, createEntityRecord({
+            concept_uuid: context.concept_uuid, type_name: 'musician', label: originalLabel, position_x: 10, position_y: 20,
+          }, schema));
+        });
+      },
+      async setLabel(label) {
+        const scope = { label_input_id: randomUUID(), object_kind: 'concept', object_id: context.concept_uuid, property: 'label' };
+        const start = await request('changes-label-input', { ...scope, operation: 'start' }, 'changes-label-input-result');
+        assert.equal(start.label_input_id, scope.label_input_id);
+        await command('set-field', () => {
+          assert.equal(setGraphField(document.getMap('entities').get(context.concept_uuid), 'label', label, schema), true);
+        }, scope.label_input_id);
+        const commit = await request('changes-label-input', { ...scope, operation: 'commit' }, 'changes-label-input-result');
+        assert.equal(commit.label_input_id, scope.label_input_id);
+      },
       async accept() {
-        const id = randomUUID();
-        frame(MessageType.Stateless, (encoder) => enc.writeVarString(encoder, JSON.stringify({ type: 'accept', request_id: id, room_generation: startup.room_generation })));
-        await until('ordered durable acceptance receipt', () => { if (failure) throw failure; return replies.has(id); }, 20_000);
-        const receipt = replies.get(id);
-        assert.equal(receipt.type, 'acceptance');
-        assert.equal(receipt.room_generation, startup.room_generation);
-        assert.equal(receipt.status, 'ok', receipt.errorCode);
+        // A processed command or label-input reply is not durable acceptance.
+        const receipt = await request('accept', {}, 'acceptance');
         assert.equal(receipt.kb_id, context.kb_id);
         return receipt;
       },
@@ -266,12 +308,11 @@ async function protocolClient(phase) {
     context = { slug: kb.slug, kb_id: kb.kb_id, concept_uuid: randomUUID(), user_id: user.user_id };
     const client = await connect(await enter(user.token));
     try {
-      client.document.transact(() => {
-        client.document.getMap('entities').set(context.concept_uuid, { concept_uuid: context.concept_uuid, type_name: 'musician', label: originalLabel, position_x: 10, position_y: 20 });
-        client.document.getArray('entityIds').push([context.concept_uuid]);
-        markdownToYDoc(wikiText, client.document, `wiki-root-${context.concept_uuid}`);
-        client.document.getMap('wikis').set(context.concept_uuid, 'registered');
-      });
+      await client.createConcept();
+      // Keep the serializer's real Lexical binding origin and send wiki updates
+      // through ordinary Yjs sync, separately from guarded graph commands.
+      markdownToYDoc(wikiText, client.document, `wiki-root-${context.concept_uuid}`);
+      client.document.getMap('wikis').set(context.concept_uuid, 'registered');
       await flush(await client.accept());
       assert.equal((await savedWiki(user.token)).wiki_content.trim(), wikiText);
       assert.ok((await savedGraph(user.token)).concepts.some((concept) => concept.concept_uuid === context.concept_uuid && concept.label === originalLabel));
@@ -284,9 +325,8 @@ async function protocolClient(phase) {
     const client = await connect(token);
     try {
       await proof('block', { body: {} });
-      const entity = client.document.getMap('entities').get(context.concept_uuid);
-      assert.equal(entity.label, originalLabel);
-      client.document.getMap('entities').set(context.concept_uuid, { ...entity, label: pendingLabel });
+      assert.equal(readGraphRecord(client.document.getMap('entities').get(context.concept_uuid)).label, originalLabel);
+      await client.setLabel(pendingLabel);
       const receipt = await client.accept();
       assert.ok(receipt.accepted_sequence > receipt.applied_sequence, 'Edit must be durably accepted but not projected before invoking backup');
       await until('injected delta failure', async () => (await proof('status')).blockedRequests > 0);
@@ -310,11 +350,11 @@ async function protocolClient(phase) {
     assert.equal((await savedGraph(user.token)).concepts.find((concept) => concept.concept_uuid === context.concept_uuid).label, pendingLabel);
     let client = await connect(await enter(user.token));
     try {
-      assert.equal(client.document.getMap('entities').get(context.concept_uuid).label, pendingLabel);
+      assert.equal(readGraphRecord(client.document.getMap('entities').get(context.concept_uuid)).label, pendingLabel);
       assert.equal(yDocToMarkdown(client.document, `wiki-root-${context.concept_uuid}`).trim(), wikiText);
-      const entity = client.document.getMap('entities').get(context.concept_uuid);
-      client.document.getMap('entities').set(context.concept_uuid, { ...entity, label: restoredLabel });
+      await client.setLabel(restoredLabel);
       const receipt = await client.accept();
+      assert.equal(receipt.data_epoch, context.receipt.data_epoch, 'Restore must preserve the accepted stream epoch');
       assert.ok(receipt.accepted_sequence > context.receipt.accepted_sequence, 'Restored journal must continue its sequence');
       await flush(receipt);
     } finally { client.close(); }
@@ -322,7 +362,7 @@ async function protocolClient(phase) {
     const reloadedUser = await account();
     client = await connect(await enter(reloadedUser.token));
     try {
-      assert.equal(client.document.getMap('entities').get(context.concept_uuid).label, restoredLabel);
+      assert.equal(readGraphRecord(client.document.getMap('entities').get(context.concept_uuid)).label, restoredLabel);
       assert.equal(yDocToMarkdown(client.document, `wiki-root-${context.concept_uuid}`).trim(), wikiText);
       assert.equal((await savedWiki(reloadedUser.token)).wiki_content.trim(), wikiText);
       assert.equal((await savedGraph(reloadedUser.token)).concepts.find((concept) => concept.concept_uuid === context.concept_uuid).label, restoredLabel);
@@ -338,15 +378,12 @@ async function disposableProof() {
   const target = `full-backup-proof-${suffix}-restore`;
   const directory = await mkdtemp(path.join(tmpdir(), 'full-backup-proof-'));
   await chmod(directory, 0o700);
-  const lockDirectory = path.join(directory, 'locks');
-  await mkdir(lockDirectory, { mode: 0o700 });
   const composeFiles = ['docker-compose.yml', 'docker-compose.server.yml', 'docker-compose.full-backup.yml'];
   const variables = new Set(['PROOF_USER_EMAIL', 'PROOF_USER_PASSWORD', 'PROOF_IO_TOKEN']);
   for (const filename of composeFiles) {
     for (const match of (await readFile(path.join(ROOT, filename), 'utf8')).matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)/g)) variables.add(match[1]);
   }
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !variables.has(key) && !key.startsWith('COMPOSE_') && !key.startsWith('FULL_BACKUP_')));
-  const commandEnvironment = { ...inherited, FULL_BACKUP_HOST_LOCK_DIR: lockDirectory };
+  const commandEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !variables.has(key) && !key.startsWith('COMPOSE_') && !key.startsWith('FULL_BACKUP_')));
   async function run(command, args, { capture = false, check = true, environment = commandEnvironment } = {}) {
     return await new Promise((resolve, reject) => {
       const child = spawn(command, args, { cwd: ROOT, env: environment, stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
@@ -375,6 +412,7 @@ async function disposableProof() {
     SMTP_USERNAME: 'unused-local-proof', SMTP_PASSWORD: secret(), EMAIL_FROM: 'proof@example.test', SEED_EXAMPLE_DATA: 'false', ROOM_IDLE_MAX_WARM_DOCUMENTS: '4',
   };
   const envFile = path.join(directory, 'private.env');
+  commandEnvironment.ENV_FILE = envFile;
   await writeFile(envFile, Object.entries(settings).map(([key, value]) => `${key}=${value}\n`).join(''), { mode: 0o600 });
   const overlay = path.join(directory, 'proof.yml');
   // Reuse built images across projects, but never their data volumes.
@@ -411,13 +449,12 @@ volumes:
   proof-state:
 `);
   const sourceOverlay = path.join(directory, 'source.yml');
-  await writeFile(sourceOverlay, 'services:\n  hocuspocus:\n    environment:\n      BACKEND_URL: http://proof-drive:8090/backend\n');
+  await writeFile(sourceOverlay, 'services:\n  backend:\n    ports: !override\n      - "127.0.0.1::8001"\n  hocuspocus:\n    environment:\n      BACKEND_URL: http://proof-drive:8090/backend\n');
   const composeArgs = (project) => ['compose', '--project-name', project, '--env-file', envFile,
     '-f', 'docker-compose.yml', '-f', 'docker-compose.server.yml', '-f', 'docker-compose.full-backup.yml', '-f', overlay,
     ...(project === source ? ['-f', sourceOverlay] : [])];
   const compose = (project, args, options) => run('docker', [...composeArgs(project), ...args], options);
   const client = (project, phase) => compose(project, ['run', '--rm', '--no-deps', '-T', '-v', `${SELF}:/app/full-backup-proof.mjs:ro`, '--entrypoint', 'node', 'hocuspocus', '/app/full-backup-proof.mjs', '--client', phase]);
-  const runner = (project, ...args) => run(path.join(ROOT, 'scripts/full-backup'), [project, envFile, ...args]);
   let sourceCreated = false;
   let targetCreated = false;
   try {
@@ -437,13 +474,13 @@ volumes:
     await client(source, 'seed');
     await client(source, 'pending');
     // These are the actual operator commands, not a substitute backup implementation.
-    await runner(source, 'backup');
+    await run(path.join(ROOT, 'scripts/backup'), [source]);
     await client(source, 'fenced');
     targetCreated = true;
     await compose(target, ['up', '-d', '--wait', '--wait-timeout', '180', 'typedb']);
     const ioContainer = await compose(source, ['ps', '-q', 'proof-io'], { capture: true });
     await run('docker', ['network', 'connect', '--alias', 'proof-drive', `${target}_default`, ioContainer]);
-    await runner(target, 'restore', '--from-drive', 'latest');
+    await run(path.join(ROOT, 'scripts/restore'), [target, '--from-drive', 'latest']);
     const runningOutput = await compose(target, ['ps', '--format', 'json', '--status', 'running'], { capture: true });
     const running = runningOutput.startsWith('[') ? JSON.parse(runningOutput) : runningOutput.split('\n').filter(Boolean).map((line) => JSON.parse(line));
     assert.ok(running.every((service) => !['backend', 'hocuspocus', 'frontend'].includes(service.Service)), 'Restore must leave application writers stopped');

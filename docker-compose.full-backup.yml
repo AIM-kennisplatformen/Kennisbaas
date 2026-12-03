@@ -1,10 +1,13 @@
 # Standalone paired backup overlay. Always select base + server + this file
-# explicitly through scripts/full-backup. Regular `up` excludes full-backup.
+# explicitly through scripts/compose. Regular `up` excludes full-backup.
 services:
   backup:
     profiles: [legacy-typedb-backup]
 
   backend:
+    ports:
+      - "127.0.0.1:${BACKUP_HOST_PORT:-${PORT_PREFIX:-}8001}:8001"
+    stop_grace_period: 5m
     environment:
       FULL_BACKUP_LOCK_DIR: /backup-lock
       FULL_BACKUP_RELEASE: "${FULL_BACKUP_RELEASE:?Set the deployed release identifier}"
@@ -13,8 +16,17 @@ services:
       TYPEDB_DATABASE_PREFIX: "${TYPEDB_DATABASE_PREFIX:-}"
       TYPEDB_USERNAME: "${TYPEDB_USERNAME:-admin}"
       TYPEDB_PASSWORD: "${TYPEDB_PASSWORD:-password}"
+      BACKUP_FENCE_TIMEOUT_SECONDS: "${BACKUP_FENCE_TIMEOUT_SECONDS:-90}"
+      JOURNAL_PATH: /backup-journal/journal.sqlite
+      RESEARCH_DRIVE_URL: "${RESEARCH_DRIVE_URL:-}"
+      RESEARCH_DRIVE_USER: "${RESEARCH_DRIVE_USER:-}"
+      RESEARCH_DRIVE_PASSWORD: "${RESEARCH_DRIVE_PASSWORD:-}"
+      RESEARCH_DRIVE_FOLDER: "${RESEARCH_DRIVE_FOLDER:-}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-30}"
+      BACKUP_MONTHLY_KEEP: "${BACKUP_MONTHLY_KEEP:-12}"
     volumes:
       - backup-lock:/backup-lock
+      - collaboration-journal:/backup-journal:ro
 
   hocuspocus:
     environment:
@@ -22,10 +34,10 @@ services:
 
   full-backup:
     profiles: [full-backup]
-    # Share the backend's built image, rather than a separately drifting tag.
+    # Offline restore and emergency fence release use the backend's built image.
     image: "${COMPOSE_PROJECT_NAME:?Set an explicit Compose project}-backend"
     pull_policy: never
-    command: [python, -m, app.backup.full_backup, backup]
+    command: [python, -m, app.backup.full_backup, restore]
     init: true
     restart: "no"
     stop_grace_period: 5m
