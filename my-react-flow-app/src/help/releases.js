@@ -21,6 +21,15 @@
  */
 export const RELEASES = [
   {
+    version: '0.19',
+    date: '2026-12-10',
+    title: 'Optional smart guides',
+    changes: [
+      'Open the dotted **Snap grid** menu and uncheck **Smart Guides** to turn off alignment lines and snapping to nearby cards. **Show Grid** still controls the dotted grid and its snapping.',
+      'The bottom toolbar uses matching menu arrows and square hover highlights.',
+    ],
+  },
+  {
     version: '0.18',
     date: '2026-11-20',
     title: 'Undo, Changes, and easier layout',
