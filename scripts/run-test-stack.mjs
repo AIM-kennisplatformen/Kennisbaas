@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { BACKEND_ROOT, backendPytestEnvironment } from './run-backend-pytest.mjs';
+import { reportLane } from './test-all-events.mjs';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../', import.meta.url));
 const FRONTEND_ROOT = path.join(REPOSITORY_ROOT, 'my-react-flow-app');
@@ -404,11 +405,13 @@ async function runTests(mode, commandArguments, smoke, endpoints) {
     ];
     let exitCode = 0;
     for (const [lane, args] of lanes) {
+      reportLane(lane);
       const result = await run('npx', ['playwright', 'test', ...args], {
         cwd: FRONTEND_ROOT,
         env: { ...e2eEnvironment, E2E_REPORT_LANE: lane },
         check: false,
       });
+      reportLane(lane, result.code);
       if (result.code !== 0 && exitCode === 0) exitCode = result.code;
     }
     return { code: exitCode };

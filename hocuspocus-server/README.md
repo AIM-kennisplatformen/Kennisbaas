@@ -12,11 +12,18 @@ The guarantee covers HP/process crashes and container replacement with the journ
 
 A knowledgebase holds at most 10,000 nodes and edges combined. The frontend refuses additions that do not fit, and a node created together with its edge either fits completely or is not created. The server enforces the limit authoritatively in `beforeSync`, serializing concurrent clients so they cannot both take the final slot, and closes the connection with `GRAPH_LIMIT_EXCEEDED` without applying the update. The client then reloads the current server document instead of replaying the rejected change. Edits, moves and deletions of existing records remain possible at the limit. The backend rejects an overflowing delta batch atomically with HTTP 409 `GRAPH_LIMIT_EXCEEDED`.
 
-## Quick Start
+## Quick start
 
-### Local Development
+For normal development, use the [repository Compose quickstart](../README.md#running-the-full-stack-with-docker-compose).
 
-Use Node.js 22.13 or newer. Supply `BACKEND_URL`, `HOCUSPOCUS_SERVICE_TOKEN`, `ROOM_IDLE_MAX_WARM_DOCUMENTS`, and a persistent local `JOURNAL_PATH`. Node's SQLite API currently emits an experimental-feature warning; the exercised container uses Node 22.23.3.
+### Run Hocuspocus on the host
+
+Use Node.js 22.13 or newer and keep the backend and TypeDB running. From
+`hocuspocus-server/`, set `HOCUSPOCUS_SERVICE_TOKEN` to the token configured on
+the backend and set a positive `ROOM_IDLE_MAX_WARM_DOCUMENTS`. Set `BACKEND_URL`
+if the API is not at `http://localhost:8000`. Point `JOURNAL_PATH` at a persistent
+local file, or keep the default `./data/journal.sqlite`. Node's SQLite API can
+emit an experimental-feature warning.
 
 ```bash
 # Install dependencies
@@ -29,15 +36,11 @@ npm start
 npm run dev
 ```
 
-The server will start on `ws://localhost:1234`.
+The default listeners are `ws://localhost:1234` for sync and
+`http://localhost:1235` for health, startup status, and control routes. Stop the
+Compose Hocuspocus service before using those same host ports.
 
-### Docker
-
-From the repository root:
-
-```bash
-docker compose up --build -d typedb backend hocuspocus frontend
-```
+### Journal volume in Compose
 
 Compose mounts `collaboration-journal` at `/app/data`; `JOURNAL_PATH` is `/app/data/journal.sqlite`. Keep the directory, including WAL files, outside the container filesystem. Recreating or rebuilding HP does not replace the volume. Do not run `docker compose down -v` on a journal whose accepted edits must survive.
 
@@ -45,22 +48,12 @@ Compose mounts `collaboration-journal` at `/app/data`; `JOURNAL_PATH` is `/app/d
 
 ### Manual Testing
 
-1. Start the Hocuspocus server:
-   ```bash
-   cd hocuspocus-server && npm start
-   ```
-
-2. Start the frontend (in another terminal):
-   ```bash
-   cd my-react-flow-app && npm run dev
-   ```
-
-3. Open two browser windows at `http://localhost:5173`
-
-4. Perform actions in one window and observe sync in the other:
-   - Drag a node → Position updates in other window
-   - Edit entity fields → Changes appear in other window
-   - Create/delete nodes → Graph updates in other window
+1. Start the full stack using the [repository quickstart](../README.md#running-the-full-stack-with-docker-compose).
+2. Open [http://localhost:5173](http://localhost:5173) in two tabs. Sign in
+   and open the same knowledge base in both, with edit access in at least one.
+3. Move a concept or edit its wiki in one tab and check that the other tab
+   reflects the edit. Live sync is not a save receipt. Check the editing tab's
+   save status to confirm journal acceptance.
 
 ### E2E Testing with Playwright
 
@@ -80,6 +73,7 @@ Complete features and suites are user-owned runs. The focused scenario stops Typ
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `1234` | WebSocket server port |
+| `HEALTH_PORT` | `PORT + 1` (`1235` by default) | Separate HTTP listener for `/health`, `/startup-status/*`, and service-authenticated control routes |
 | `NODE_ENV` | `development` | Set to `production` to reduce logging |
 | `DEBUG` | `false` | Enable debug logging |
 | `MEMORY_LOG_INTERVAL_MS` | `30000` | Interval for periodic `[MEMORY]` process, connection, and loaded-document metrics; set to `0` to disable periodic snapshots |
@@ -88,7 +82,7 @@ Complete features and suites are user-owned runs. The focused scenario stops Typ
 | `ROOM_IDLE_MAX_WARM_DOCUMENTS` | required | Positive warm-room LRU capacity; production must set this after measuring heap use against the deployment memory limit |
 | `ROOM_EVICTION_DRAIN_TIMEOUT_MS` | `5000` | Browser/pending-auth drain window; use the same value in HP, backend and E2E workers |
 | `ROOM_STORE_SETTLE_TIMEOUT_MS` | `30000` | Each protected-operation/final-acceptance window; use the same value in HP, backend and E2E workers |
-| `BACKEND_URL` | local backend in standalone configuration | Backend graph/schema and delta endpoint origin |
+| `BACKEND_URL` | `http://localhost:8000` when run on the host | Backend graph/schema and delta endpoint origin |
 | `HOCUSPOCUS_SERVICE_TOKEN` | required | Service-to-service credential; never stored in journal batches |
 | `JOURNAL_PATH` | `./data/journal.sqlite` | SQLite file on a persistent local filesystem; Compose uses `/app/data/journal.sqlite` |
 | `VITE_OFFLINE_EDIT_GRACE_MS` | `120000` | Frontend-only user editing grace after connection loss |
@@ -284,10 +278,10 @@ existing guarded binding API. Sparse tombstones and persistence reconstruction
 are not new user clears or lifecycle events. Routine property capture reads only
 changed ownerships; no full-record hydration or unchanged endpoint read is added.
 The frontend uses existing schema/display metadata for property/type labels.
-Capability 4 prevents older renderers from receiving these new categories and
-older backends from silently dropping them. Semantic format 3 and SQLite schema
-2 remain unchanged; accepted legacy payloads still replay with their original
-bytes and hashes. This adds no new editing or appearance controls. Client undo
+The current activity capability check prevents incompatible renderers from
+receiving these categories and incompatible backends from silently dropping
+them. Semantic format 3 and SQLite schema 2 remain unchanged. Accepted legacy
+payloads still replay with their original bytes and hashes. Client undo
 ([ADR-0007](../docs/adr/0007-collaborative-undo.md)) sends its inverse as an
 ordinary command and changes nothing in this capture.
 
@@ -384,9 +378,10 @@ the response. The endpoint is not available with a user or knowledgebase token.
 
 If the frontend cannot connect to Hocuspocus:
 
-1. Check the server is running on port 1234
-2. Verify `VITE_HOCUSPOCUS_URL` in frontend `.env`
-3. Check browser console for WebSocket errors
+1. Check the WebSocket listener and `VITE_HOCUSPOCUS_URL` (default port `1234`).
+2. Check `VITE_HOCUSPOCUS_STATUS_URL` separately (default port `1235`). The
+   browser checks room status over HTTP before it can sync over WebSocket.
+3. Check the browser's network panel for failed startup or WebSocket requests.
 
 ### Sync Not Working
 
