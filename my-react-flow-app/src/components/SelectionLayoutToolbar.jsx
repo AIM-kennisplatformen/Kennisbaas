@@ -1,10 +1,10 @@
 import { ChevronDown, LayoutGrid } from 'lucide-react';
 
 import { GRID_COLUMN_OPTIONS } from '../utils/graphLayoutGeometry';
-import { Button } from './ui/button';
 import { Hint } from './Hint';
 import {
   Menubar,
+  MenubarCheckboxItem,
   MenubarContent,
   MenubarGroup,
   MenubarItem,
@@ -17,7 +17,7 @@ import {
 } from './ui/menubar';
 
 export function SelectionLayoutToolbar({ layoutTools }) {
-  const { gridEnabled, toggleGrid, selectedCount, canArrange, arrange, onMenuOpen } = layoutTools;
+  const { gridEnabled, setGridEnabled, smartGuidesEnabled, changeSmartGuides, selectedCount, canArrange, arrange, onMenuOpen } = layoutTools;
   const canSnap = canArrange && selectedCount >= 1;
   const canArrangeSelection = canArrange && selectedCount >= 2;
   const selectionHint = !canArrange
@@ -35,28 +35,36 @@ export function SelectionLayoutToolbar({ layoutTools }) {
       data-action-section=""
       className="graph-action-section"
     >
-      <Hint label="Snap grid" detail="Show a 12-unit grid and snap movement to it" describes sideOffset={8}>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Snap grid"
-          aria-pressed={gridEnabled}
-          onClick={toggleGrid}
-          className="graph-action-button graph-action-icon"
-          style={gridEnabled ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
-        >
-          <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" data-icon="inline-start" aria-hidden="true">
-            <circle cx="5" cy="5" r="1.5" /><circle cx="12" cy="5" r="1.5" /><circle cx="19" cy="5" r="1.5" />
-            <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
-            <circle cx="5" cy="19" r="1.5" /><circle cx="12" cy="19" r="1.5" /><circle cx="19" cy="19" r="1.5" />
-          </svg>
-        </Button>
-      </Hint>
       <Menubar
         className="h-auto border-0 bg-transparent p-0 shadow-none"
         onValueChange={(value) => { if (value) onMenuOpen?.(); }}
       >
+        <MenubarMenu>
+          <Hint label="Snap grid" detail="Grid and Smart Guides settings" describes sideOffset={8}>
+            <MenubarTrigger
+              aria-label="Snap grid"
+              className="graph-action-button graph-action-icon justify-center gap-0.5"
+              style={gridEnabled ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+            >
+              <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="5" r="1.5" /><circle cx="12" cy="5" r="1.5" /><circle cx="19" cy="5" r="1.5" />
+                <circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" />
+                <circle cx="5" cy="19" r="1.5" /><circle cx="12" cy="19" r="1.5" /><circle cx="19" cy="19" r="1.5" />
+              </svg>
+              <ChevronDown className="size-4" aria-hidden="true" />
+            </MenubarTrigger>
+          </Hint>
+          <MenubarContent side="top" align="start" alignOffset={0} sideOffset={8}>
+            <MenubarGroup>
+              <MenubarCheckboxItem checked={gridEnabled} onCheckedChange={setGridEnabled}>
+                Show Grid
+              </MenubarCheckboxItem>
+              <MenubarCheckboxItem checked={smartGuidesEnabled} onCheckedChange={changeSmartGuides}>
+                Smart Guides
+              </MenubarCheckboxItem>
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
         <MenubarMenu>
           <Hint label="Selection layout" detail={selectionHint} describes sideOffset={8}>
             <MenubarTrigger aria-label="Selection layout" className="graph-action-button gap-2">

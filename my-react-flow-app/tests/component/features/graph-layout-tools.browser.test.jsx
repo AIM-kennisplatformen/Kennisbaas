@@ -59,7 +59,12 @@ async function choose(label) {
   }
   await screen.getByRole('menuitem', { name: label, exact: true }).click();
 }
-async function toggleGrid() { await screen.getByRole('button', { name: 'Snap grid', exact: true }).click(); }
+const snapMenu = () => screen.getByRole('menuitem', { name: 'Snap grid', exact: true });
+const snapOption = (name) => screen.getByRole('menuitemcheckbox', { name, exact: true });
+async function toggleGrid() {
+  await snapMenu().click();
+  await snapOption('Show Grid').click();
+}
 const undo = () => screen.getByRole('button', { name: /^Undo / }).click();
 const expectLayoutInProgress = () => expect.element(screen.getByRole('button', { name: /^Fit map$/i })).toHaveAttribute('aria-disabled', 'true');
 function canvasPosition(id) {
@@ -85,6 +90,8 @@ async function moveDrag(dx, dy) {
 }
 async function stopDrag(dx, dy) {
   dispatchMouse(window, 'mouseup', pointer.x + dx, pointer.y + dy, 0);
+  pointer = null;
+  guideDx = null;
   await frames();
 }
 function movingBounds() {
@@ -216,11 +223,13 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I undo the arrangement', undo);
     Then('all four concepts have their original positions', () => expect.poll(allPositions).toEqual(ORIGINAL));
   });
-  Scenario('The grid toggle controls a canvas-anchored 12-unit grid', ({ Given, When, Then }) => {
+  Scenario('Show Grid controls a canvas-anchored 12-unit grid', ({ Given, When, Then }) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
     When('I turn on the grid', toggleGrid);
     Then('a 12-unit dotted grid is visible and no concept has moved', async () => {
-      await expect.element(screen.getByRole('button', { name: 'Snap grid', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await snapMenu().click();
+      await expect.element(snapOption('Show Grid')).toHaveAttribute('aria-checked', 'true');
+      await userEvent.keyboard('{Escape}');
       await expect.element(screen.getByTestId('snap-grid')).toBeVisible();
       const pattern = screen.getByTestId('snap-grid').element().querySelector('pattern');
       expect(pattern.querySelector('circle')).not.toBeNull();
@@ -270,6 +279,44 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     When('I move the pointer beyond the snapping distance', () => nearBorder(-10));
     Then('the concept leaves the border', () => expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeGreaterThan(3));
+  });
+  Scenario('Smart Guides can be turned off independently of the grid', ({ Given, When, And, Then }) => {
+    Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
+    When('I turn off Smart Guides', async () => {
+      await expect.element(snapMenu()).toBeVisible();
+      await snapMenu().click();
+      await expect.element(snapOption('Smart Guides')).toHaveAttribute('aria-checked', 'true');
+      await snapOption('Smart Guides').click();
+    });
+    And('I drag within six screen pixels of the target border', () => nearBorder(5));
+    Then('the concept follows the pointer without showing guides', async () => {
+      expect(document.querySelector('[data-testid="graph-snap-lines"]')).toBeNull();
+      const distance = guideTarget - card('a').getBoundingClientRect().left;
+      expect(distance).toBeGreaterThan(3);
+      expect(distance).toBeLessThan(7);
+      const dragged = canvasPosition('a');
+      await stopDrag(guideDx - 5, 0);
+      expect(position('a')).toEqual(dragged);
+    });
+    When('I turn on the grid', toggleGrid);
+    And('I drag near the same border with the grid on', () => nearBorder(2));
+    Then('the concept snaps to the grid without showing guides', async () => {
+      await expect.element(screen.getByTestId('snap-grid')).toBeVisible();
+      expect(document.querySelector('[data-testid="graph-snap-lines"]')).toBeNull();
+      expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeGreaterThan(1);
+      await stopDrag(guideDx - 2, 0);
+      expect(position('a').x % 12).toBe(0);
+    });
+    When('I turn Smart Guides back on', async () => {
+      await snapMenu().click();
+      await expect.element(snapOption('Smart Guides')).toHaveAttribute('aria-checked', 'false');
+      await snapOption('Smart Guides').click();
+    });
+    And('I drag near the same border with both options on', () => nearBorder(-5));
+    Then('a vertical guide appears and takes precedence over the grid', () => {
+      expect(xGuides().length).toBeGreaterThan(0);
+      expect(Math.abs(card('a').getBoundingClientRect().left - guideTarget)).toBeLessThan(1);
+    });
   });
   Scenario('Snap lines override the enabled grid', ({ Given, And, When, Then }) => {
     Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
@@ -356,7 +403,9 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     Then('the dots are hidden but the grid toggle stays on', async () => {
       await expect.element(screen.getByTestId('snap-grid')).not.toBeInTheDocument();
-      await expect.element(screen.getByRole('button', { name: 'Snap grid', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await snapMenu().click();
+      await expect.element(snapOption('Show Grid')).toHaveAttribute('aria-checked', 'true');
+      await userEvent.keyboard('{Escape}');
     });
     When('I zoom in until grid dots are three screen pixels apart', async () => {
       await flow.setViewport({ x: 0, y: 0, zoom: 0.25 });

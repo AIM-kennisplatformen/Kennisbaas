@@ -305,7 +305,7 @@ export const MANUAL_TABS = [
           {
             id: 'snap-grid',
             term: 'Show the grid',
-            body: '**Snap grid** in the bottom toolbar shows or hides dots at the intersections of a 12-unit grid. While it is on, moving cards snaps them to it. Zooming out hides dots once they are less than 3 screen pixels apart, without turning snapping off. Turning the grid on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
+            body: 'Open the dotted **Snap grid** menu in the bottom toolbar and check **Show Grid** to show a 12-unit grid and snap cards to it as you move them. The grid is off by default. Zooming out hides dots once they are less than 3 screen pixels apart, without turning snapping off. Turning the grid on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
           },
           {
             id: 'selection-layout',
@@ -330,7 +330,7 @@ export const MANUAL_TABS = [
           {
             id: 'border-snap-lines',
             term: 'Align while dragging',
-            body: 'Dashed guides align matching card borders or centers, appearing and snapping at the same distance: within 6 screen pixels. They use the grid-dot color with a stronger stroke, 6-pixel dashes and 3-pixel gaps. Move the pointer farther to release a snap. A dragged selection aligns by its outer bounds and center without changing its internal spacing. Guides override the grid. Only visible cards within 67% of the canvas size along the guide can supply one: height for vertical guides, width for horizontal guides. Nearly coincident guides keep the nearer source.',
+            body: '**Smart Guides** are on by default. To turn off both the dashed lines and their snapping, uncheck **Smart Guides** in the **Snap grid** menu. This does not change **Show Grid**. Guides appear and snap matching card borders or centers within 6 screen pixels. Move the pointer farther to release a snap. A dragged selection aligns by its outer bounds and center without changing its internal spacing. Guides override the grid. Only visible cards within 67% of the canvas size along the guide can supply one: height for vertical guides, width for horizontal guides. Nearly coincident guides keep the nearer source.',
           },
         ],
       },
