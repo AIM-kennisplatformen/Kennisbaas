@@ -379,7 +379,7 @@ export const MANUAL_TABS = [
           {
             id: 'copy-image',
             term: 'Paste into another application',
-            body: '**Copy** and **Cut**, from the keyboard, toolbar or menu, also put a PNG picture on the clipboard alongside the editable concepts and a plain-text list of their titles. The picture includes the copied cards and the relations between them, even off screen, on a white background without selection highlights or fading. It does not show wiki articles; those remain included in the editable graph. Large pictures are scaled down. The receiving application chooses which format to paste. If the image cannot be copied, a message says so; the concepts remain available to paste.',
+            body: '**Copy** and **Cut**, from the keyboard, toolbar or menu, also put a PNG picture on the clipboard alongside the editable concepts and a plain-text list of their titles. The picture includes the copied cards and the relations between them, even off screen, on a white background without selection highlights or fading. Card titles stay dark even when the editor uses the dark theme. It does not show wiki articles; those remain included in the editable graph. Large pictures are scaled down. The receiving application chooses which format to paste. If the image cannot be copied, a message says so; the concepts remain available to paste.',
           },
           {
             id: 'copy-text',

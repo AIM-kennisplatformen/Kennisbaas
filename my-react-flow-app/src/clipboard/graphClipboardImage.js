@@ -1,25 +1,22 @@
-import { toBlob } from 'html-to-image';
+import { getFontEmbedCSS } from 'html-to-image';
 
 const PADDING = 24;
 const PIXEL_RATIO = 2;
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 16_000_000;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const OMIT = '.react-flow__handle, .react-flow__edge-interaction, .react-flow__edgeupdater, .react-flow__nodesselection, .react-flow__selection';
 
-// Freeze only the selected DOM, before font loading or image encoding can yield
-// to a collaborator's edit or a cut removing the source cards. Computed styles
-// also retain variables inherited from the live canvas's ancestors.
-function cloneStyled(source) {
+// Freeze the selected markup before a collaborator or Cut can change it.
+function cloneForExport(source) {
   if (source.nodeType === Node.TEXT_NODE) return source.cloneNode();
   if (!(source instanceof Element) || source.matches(OMIT)) return null;
   const clone = source.cloneNode(false);
-  const style = getComputedStyle(source);
-  for (const property of style) clone.style.setProperty(property, style.getPropertyValue(property));
   clone.style.setProperty('animation', 'none', 'important');
   clone.style.setProperty('transition', 'none', 'important');
   clone.classList.remove('selected');
   for (const child of source.childNodes) {
-    const copied = cloneStyled(child);
+    const copied = cloneForExport(child);
     if (copied) clone.append(copied);
   }
   return clone;
@@ -67,7 +64,7 @@ function neutralEdge(clone) {
 }
 
 function copyMarkers(flow, edges, svg) {
-  const definitions = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  const definitions = document.createElementNS(SVG_NS, 'defs');
   const prefix = `clipboard-${crypto.randomUUID()}`;
   const copied = new Map();
   const originals = new Map(Array.from(flow.querySelectorAll('marker'), (marker) => [marker.id, marker]));
@@ -81,7 +78,7 @@ function copyMarkers(flow, edges, svg) {
         if (!nextId) {
           const original = originals.get(id);
           if (!original) throw new Error('The copied relation has no arrowhead definition');
-          const marker = cloneStyled(original);
+          const marker = cloneForExport(original);
           nextId = `${prefix}-${copied.size}`;
           marker.id = nextId;
           for (const shape of marker.querySelectorAll('path, polyline, polygon')) {
@@ -99,11 +96,63 @@ function copyMarkers(flow, edges, svg) {
   svg.prepend(definitions);
 }
 
+function readExportStyles() {
+  const rules = [];
+  for (const sheet of document.styleSheets) {
+    if (sheet.disabled || (sheet.media.length && !matchMedia(sheet.media.mediaText).matches)) continue;
+    // App styles are bundled on the same origin. Ignore unrelated stylesheets
+    // whose rules the browser does not allow us to read.
+    let cssRules;
+    try {
+      cssRules = sheet.cssRules;
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+      continue;
+    }
+    for (const rule of cssRules) {
+      if (rule.type !== CSSRule.FONT_FACE_RULE) rules.push(rule.cssText);
+    }
+  }
+  return rules.join('\n');
+}
+
+async function rasterizeFrame(frame, width, height, css, rootFontSize) {
+  // An SVG loaded as an image cannot load the page's stylesheets or fonts.
+  // Embed the shared rules once, with font files inlined, instead of copying
+  // every computed declaration onto every card and arrow descendant.
+  const fontCSS = await getFontEmbedCSS(frame, { preferredFontFormat: 'woff2' });
+  const style = document.createElement('style');
+  style.textContent = `${css}\n${fontCSS}`;
+  frame.prepend(style);
+
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.style.fontSize = rootFontSize;
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+  const content = document.createElementNS(SVG_NS, 'foreignObject');
+  content.setAttribute('width', '100%');
+  content.setAttribute('height', '100%');
+  content.append(frame);
+  svg.append(content);
+
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  await image.decode();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * PIXEL_RATIO;
+  canvas.height = height * PIXEL_RATIO;
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('The graph image could not be encoded');
+  return blob;
+}
+
 /**
  * Snapshot selected rendered cards and their internal relations, then encode a
  * PNG without touching the live viewport. All DOM reads and cloning happen
- * synchronously before the first await, so Cut can safely remove its originals
- * after the clipboard write settles. Offscreen mounted cards are included.
+ * synchronously before the first await, so the rasterizer never needs the live
+ * source again. Offscreen mounted cards are included.
  */
 export async function captureGraphPng(flow, { nodeIds, edgeIds }) {
   const viewport = flow?.querySelector('.react-flow__viewport');
@@ -115,8 +164,9 @@ export async function captureGraphPng(flow, { nodeIds, edgeIds }) {
   const wantedEdges = new Set(edgeIds);
   const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
   const scene = document.createElement('div');
+  scene.className = viewport.className;
   Object.assign(scene.style, { position: 'absolute', inset: '0', transformOrigin: '0 0' });
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const svg = document.createElementNS(SVG_NS, 'svg');
   Object.assign(svg.style, { position: 'absolute', overflow: 'visible', width: '1px', height: '1px' });
   scene.append(svg);
   const edges = [];
@@ -125,7 +175,7 @@ export async function captureGraphPng(flow, { nodeIds, edgeIds }) {
     // getBBox includes the curved path and its label, even when distance styling
     // currently makes the label transparent. These coordinates are flow-space.
     includeBounds(bounds, source.getBBox());
-    const edge = cloneStyled(source);
+    const edge = cloneForExport(source);
     neutralEdge(edge);
     svg.append(edge);
     edges.push(edge);
@@ -139,7 +189,7 @@ export async function captureGraphPng(flow, { nodeIds, edgeIds }) {
     const x = (rect.left - origin.left) / zoom;
     const y = (rect.top - origin.top) / zoom;
     includeBounds(bounds, { x, y, width: source.offsetWidth, height: source.offsetHeight });
-    const node = cloneStyled(source);
+    const node = cloneForExport(source);
     Object.assign(node.style, {
       position: 'absolute', left: '0', top: '0',
       transform: `translate(${x}px, ${y}px)`,
@@ -155,24 +205,24 @@ export async function captureGraphPng(flow, { nodeIds, edgeIds }) {
   const scale = Math.min(1, MAX_SIDE / (width * PIXEL_RATIO), MAX_SIDE / (height * PIXEL_RATIO),
     Math.sqrt(MAX_PIXELS / (width * height * PIXEL_RATIO ** 2)));
   scene.style.transform = `matrix(${scale}, 0, 0, ${scale}, ${(PADDING - bounds.left) * scale}, ${(PADDING - bounds.top) * scale})`;
+  const frameWidth = Math.max(1, Math.floor(width * scale));
+  const frameHeight = Math.max(1, Math.floor(height * scale));
   const frame = document.createElement('div');
+  frame.className = flow.className;
+  if (flow.closest('.dark')) frame.classList.add('dark');
+  // Preserve the cascade inherited from the live canvas's ancestors.
+  const inherited = getComputedStyle(flow);
+  for (const property of inherited) {
+    if (property.startsWith('--')) frame.style.setProperty(property, inherited.getPropertyValue(property));
+  }
+  frame.style.fontFamily = inherited.fontFamily;
+  frame.style.fontSize = inherited.fontSize;
+  frame.style.lineHeight = inherited.lineHeight;
+  frame.style.direction = inherited.direction;
   Object.assign(frame.style, {
     position: 'relative', overflow: 'hidden', backgroundColor: 'white',
-    width: `${Math.max(1, Math.floor(width * scale))}px`, height: `${Math.max(1, Math.floor(height * scale))}px`,
+    width: `${frameWidth}px`, height: `${frameHeight}px`,
   });
   frame.append(scene);
-  const holder = document.createElement('div');
-  holder.setAttribute('aria-hidden', 'true');
-  holder.inert = true;
-  Object.assign(holder.style, { position: 'fixed', left: '-100000px', top: '0', pointerEvents: 'none' });
-  holder.append(frame);
-  document.body.append(holder);
-  try {
-    await document.fonts.ready;
-    const blob = await toBlob(frame, { pixelRatio: PIXEL_RATIO, preferredFontFormat: 'woff2' });
-    if (!blob) throw new Error('The graph image could not be encoded');
-    return blob;
-  } finally {
-    holder.remove();
-  }
+  return rasterizeFrame(frame, frameWidth, frameHeight, readExportStyles(), getComputedStyle(document.documentElement).fontSize);
 }
