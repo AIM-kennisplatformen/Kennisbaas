@@ -28,6 +28,7 @@ export const RELEASES = [
       'Open the dotted **Snap grid** menu and uncheck **Smart Guides** to turn off alignment lines and snapping to nearby cards. **Show Grid** still controls the dotted grid and its snapping.',
       'The bottom toolbar uses matching menu arrows and square hover highlights.',
       'Typing in a **Data** field keeps the cursor in that field instead of sending letters into the wiki text.',
+      '**Cut** and **Copy** put a picture of the selected cards and their relations on the clipboard. Large selections are ready sooner, and card titles stay readable in the dark theme.',
     ],
   },
   {
