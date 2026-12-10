@@ -11,8 +11,9 @@ link out to deeper docs rather than duplicating them.
 | `backend/` | FastAPI + TypeDB backend (Python 3.13, `uv`). |
 | `hocuspocus-server/` | Y.js collaboration server (headless Lexical ↔ Y.js V2 serializer). |
 | `knowledge-graph/` | Sample schema + seed data. |
-| `docker-compose.yml` | Full stack: `typedb`, `backend`, `hocuspocus`, `frontend`. **Base = demo/Dokploy config** (frontend points at hosted `demopreview.nl`). |
-| `docker-compose.override.yml` | **Auto-merged by `docker compose up`** for local dev/tests; repoints the frontend at the local containers. Dokploy ignores it. |
+| `docker-compose.yml` | Full stack: `typedb`, `backend`, `hocuspocus`, `frontend`. Production frontend build; public endpoints default to hosted `demopreview.nl` services. |
+| `docker-compose.server.yml` | Standalone server overlay; requires explicit public URLs and credentials. Use with explicit `-f` flags so the local override is excluded. |
+| `docker-compose.override.yml` | **Auto-merged by `docker compose up`** for local dev/tests; repoints the frontend at the local containers. |
 | `docker-compose.e2e-production.yml` | E2E-only overlay: serves a production build of the frontend. Applied by the stack runner by default; nothing else reads it. |
 
 ## Database schema migrations
@@ -24,19 +25,32 @@ migrations, or deploying schema changes to existing databases.
 
 `docker-compose.yml` builds a production static frontend served by Nginx on
 port 5173. Its build-time public endpoints default to the hosted
-`*.kennisbaas.demopreview.nl` services. Dokploy reads **only** this file.
+`*.kennisbaas.demopreview.nl` services.
 
 `docker-compose.override.yml` is **auto-merged** by a bare `docker compose up`
 (no `-f` flags). It selects the Vite development image with bind mounts and HMR,
 and repoints the frontend at local containers. It is **committed on purpose**.
 
 - **Local dev / tests:** `docker compose up` → base + override → local URLs.
-- **Demo / deploy (or to reproduce demo locally):**
+- **Hosted-endpoint build locally:**
   `docker compose -f docker-compose.yml up --build` → base only → demo URLs.
+- **Standalone server:** base + `docker-compose.server.yml` + explicit env file.
+  Read [`README.md`](README.md#reusable-server-deployment) for configuration.
 
 Production `VITE_*` values are build args. Endpoint changes require rebuilding
 the frontend image; runtime environment cannot rewrite the bundle. See
 [`README.md`](README.md#production-frontend-image) for deployment details.
+
+## Production deployment
+
+Production runs standalone Docker Compose behind Caddy on
+`rholwerda@145.38.207.13`, not Dokploy. Releases live under
+`/srv/kennisbaas/releases/<revision>/` and use revision-tagged application images.
+The live stack also uses `docker-compose.full-backup.yml` and the server-owned
+`/etc/kennisbaas/compose.production.yml` overlay. Preserve those overlays and the
+existing data volumes when deploying. Building and activating a server release
+is a separate, explicit operation; follow [MIGRATING.md](MIGRATING.md) for schema
+changes.
 
 ## Several instances on one machine
 
@@ -174,11 +188,13 @@ a Docker rebuild; the version shown is the newest entry in `releases.js`.
 `development`, not `main`. Because merges do not land on the default branch,
 GitHub does **not** auto-close linked issues; close them by hand after merging.
 
-`main` is the **deployed branch**: Dokploy deploys it automatically on every
-push. Nobody commits to `main` directly; it is moved forward to a tested
-`development` commit to release. A push to `development` deploys nothing.
-Before moving `main`, check the commits it gains for deployment steps that
-must run first (volume or data migrations, new build args).
+`main` is the **release branch**. Normally it is moved forward to a tested
+`development` commit rather than receiving direct commits.
+**Pushing to `main` or `development` does not deploy automatically.** There is
+no deployment workflow or repository webhook. Deploy separately using the
+production setup above. Before activating a release, check the commits it gains
+for required deployment steps such as volume or data migrations and new build
+args.
 
 This branch was called `editing` until 3 Sep 2026. `main` was a stale February
 snapshot; it was reset to `development` at commit `4cf1a48`. The old tip
