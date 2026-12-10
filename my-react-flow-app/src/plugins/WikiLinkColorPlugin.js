@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getNodeByKey, $getRoot, $isTextNode } from 'lexical';
+import { $getNodeByKey, $getRoot, $isTextNode, SKIP_DOM_SELECTION_TAG } from 'lexical';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { getEntityColor } from '../utils/colorUtils';
+
+const LINK_RESOLUTION_TAGS = ['wiki-link-resolution', SKIP_DOM_SELECTION_TAG];
 
 /**
  * Resolves WikiLinkNodes against the complete shared entity list (including
@@ -21,10 +23,8 @@ export function WikiLinkColorPlugin({ entities }) {
   const [editor] = useLexicalComposerContext();
   const { schema } = useSchemaDiscovery();
 
-  useEffect(() => {
-    if (!entities || entities.length === 0) {
-      return;
-    }
+  const resolveLink = useMemo(() => {
+    if (!entities?.length) return null;
 
     // entity label (case-insensitive) -> type_name
     const entityTypeMap = new Map();
@@ -74,7 +74,7 @@ export function WikiLinkColorPlugin({ entities }) {
     /**
      * Apply UUID-first resolution to a WikiLinkNode if anything changed.
      */
-    function applyToNode(node) {
+    return function resolveLink(node) {
       const targetId = node.getTargetId();
       const target = node.getTarget();
       const displayText = node.getDisplayText();
@@ -103,9 +103,15 @@ export function WikiLinkColorPlugin({ entities }) {
         writableNode = writableNode.setEntityType(resolvedType);
       }
       if (color !== writableNode.getColor()) writableNode.setColor(color);
-    }
+    };
+  }, [entities, schema]);
 
-    // Register a node transform for WikiLinkNode
+  const resolverRef = useRef(resolveLink);
+  resolverRef.current = resolveLink;
+
+  useEffect(() => {
+    // Registration dirties existing links. Keep the transform registered when the graph changes.
+    const applyToNode = (node) => resolverRef.current?.(node);
     const removeTransform = editor.registerNodeTransform(WikiLinkNode, applyToNode);
     // V2 hydration skips transforms; resolve only its newly created link nodes.
     const removeCreatedListener = editor.registerMutationListener(WikiLinkNode, (mutations) => {
@@ -115,28 +121,33 @@ export function WikiLinkColorPlugin({ entities }) {
         createdKeys ??= [];
         createdKeys.push(key);
       }
-      if (createdKeys === null) return;
+      if (createdKeys === null || !resolverRef.current) return;
       editor.update(() => {
         for (const key of createdKeys) {
           const node = $getNodeByKey(key);
           if ($isWikiLinkNode(node)) applyToNode(node);
         }
-      }, { tag: 'wiki-link-resolution' });
+      }, { tag: LINK_RESOLUTION_TAGS });
     }, { skipInitialization: true });
-    const processLinks = () => {
-      const walk = (current) => {
-        if ($isWikiLinkNode(current)) applyToNode(current);
-        if (typeof current.getChildren === 'function') current.getChildren().forEach(walk);
-      };
-      $getRoot().getChildren().forEach(walk);
-    };
-
-    editor.update(processLinks, { tag: 'wiki-link-resolution' });
 
     return () => {
       removeCreatedListener();
       removeTransform();
     };
-  }, [editor, entities, schema]);
+  }, [editor]);
+
+  useEffect(() => {
+    if (!resolveLink) return;
+    // Refresh link metadata without restoring the wiki caret over a Data field.
+    const processLinks = () => {
+      const walk = (current) => {
+        if ($isWikiLinkNode(current)) resolveLink(current);
+        if (typeof current.getChildren === 'function') current.getChildren().forEach(walk);
+      };
+      $getRoot().getChildren().forEach(walk);
+    };
+
+    editor.update(processLinks, { tag: LINK_RESOLUTION_TAGS });
+  }, [editor, resolveLink]);
   return null;
 }

@@ -21,6 +21,7 @@ import { createGraphProjection } from '@/utils/graphProjection';
 import musicSchema from '../../fixtures/musicSchema.json';
 import { mswWorker } from '../msw-worker';
 import { act as reactAct } from '../react-act';
+import { GraphWorkspace } from '../renderers/render-graph-workspace';
 import '@xyflow/react/dist/style.css';
 import '@/App.css';
 
@@ -284,6 +285,37 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       expect(labelValue()).toBe('Pressed-away draft');
     });
   });
+  Scenario('Typing in a data field leaves the wiki text unchanged', ({ Given, When, Then }) => {
+    const paragraph = 'Early recordings.';
+    const linkedConcept = 'The Neon Collective';
+    const birthPlace = () => screen.getByRole('textbox', { name: /^Birth Place:/ });
+    const wiki = () => screen.getByTestId('detail-panel').element().querySelector('[contenteditable="true"]');
+
+    Given("a musician's wiki contains an internal link and the caret is in the wiki text", async () => {
+      screen = await render(<GraphWorkspace
+        realDetailPanel
+        schemaContext={{ kbSlug: 'field-editing', teamId: 'team' }}
+        initialWiki={`${paragraph}\n\n[[${linkedConcept}]]`}
+      />);
+      await expect.element(screen.getByRole('link', { name: linkedConcept, exact: true })).toBeVisible();
+      wiki().focus();
+      window.getSelection().collapse(screen.getByText(paragraph, { exact: true }).element().firstChild, 1);
+      await userEvent.keyboard('{ArrowRight}');
+    });
+    When('I switch to Birth Place and type Oslo', async () => {
+      await birthPlace().click();
+      await expect.element(birthPlace()).toHaveFocus();
+      await userEvent.keyboard('O');
+      await userEvent.keyboard('slo');
+    });
+    Then('Birth Place keeps focus and contains Oslo, and the wiki text is unchanged', async () => {
+      expect({ birthPlace: birthPlace().element().value, wiki: wiki().textContent }).toEqual({
+        birthPlace: 'Oslo', wiki: `${paragraph}${linkedConcept}`,
+      });
+      await expect.element(birthPlace()).toHaveFocus();
+    });
+  });
+
   Scenario('Rapid arrow label typing remains live and cancellable', ({ Given, When, Then }) => {
     const draft = 'A long forward arrow label typed rapidly without losing any provisional content';
     Given('the forward arrow label input is open', openArrowEditor);
