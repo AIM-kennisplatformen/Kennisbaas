@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$#" -ne 1 ]; then
+    echo 'Usage: scripts/backup PROJECT' >&2
+    exit 2
+fi
+address=$("$(dirname "$0")/compose" "$1" port backend 8001)
+exec curl --fail --silent --show-error --noproxy '*' --request POST "http://$address/backup"

@@ -1,0 +1,16 @@
+[Unit]
+Description=Paired Kennisbaas TypeDB and Hocuspocus backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/srv/kennisbaas
+UMask=0077
+# Read credentials only through the private Compose env file.
+Environment=ENV_FILE=/etc/kennisbaas/full-backup.env
+ExecStart=/srv/kennisbaas/scripts/backup kennisbaas
+TimeoutStartSec=4h

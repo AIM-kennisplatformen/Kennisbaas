@@ -100,6 +100,12 @@ services:
       mailpit:
         condition: service_started
 
+  backup:
+    # Local/dev only: run the host's backup code without rebuilding the image.
+    volumes:
+      - ./backend/app:/app/app
+    restart: "no"
+
   hocuspocus:
     environment:
       HOCUSPOCUS_SERVICE_TOKEN: ${HOCUSPOCUS_SERVICE_TOKEN:-local-dev-hocuspocus-service-token}

@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from type_bridge_core import VersionError
 
 from app.config import get_settings
+from app.backup.write_fence import WriteFenceMiddleware, application_lifespan_gate
+from app.backup.http_server import backup_listener
 
 from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
@@ -60,13 +62,20 @@ def _bootstrap_registry() -> None:
             exc_info=True,
         )
 
+
+def _initialize_registry() -> None:
+    with application_lifespan_gate():
+        _bootstrap_registry()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await run_in_threadpool(_bootstrap_registry)
+    await run_in_threadpool(_initialize_registry)
     retention = ChangesRetentionWorker(knowledgebases=knowledgebase_service, typedb=typedb_service)
     retention.start()
     try:
-        yield
+        async with backup_listener():
+            yield
     finally:
         # Joining before closing the driver prevents an in-flight bounded
         # cleanup transaction from outliving its database ownership.
@@ -141,3 +150,6 @@ app = CORSMiddleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Keep the fence outside CORS too, including preflight short-circuit responses.
+app = WriteFenceMiddleware(app)

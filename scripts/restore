@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Restore a paired archive while the project's application writers are stopped."""
+
+from pathlib import Path
+import subprocess
+import sys
+
+
+def main() -> int:
+    if len(sys.argv) < 3:
+        sys.exit("Usage: scripts/restore PROJECT ARCHIVE | --from-drive latest|NAME")
+    project, *arguments = sys.argv[1:]
+    mounts = []
+    if len(arguments) == 1 and not arguments[0].startswith("-"):
+        archive = Path(arguments[0]).resolve(strict=True)
+        if not archive.is_file() or any(character in str(archive) for character in ":\n\r"):
+            raise ValueError("Archive must be a file with no colon or newline in its path")
+        mounts = ["--volume", f"{archive}:/backup-input/archive.tar.gz:ro"]
+        arguments = ["/backup-input/archive.tar.gz"]
+    elif len(arguments) != 2 or arguments[0] != "--from-drive":
+        raise ValueError("Restore takes an archive path or --from-drive latest|NAME")
+
+    output = subprocess.check_output([
+        "docker", "ps", "--all", "--filter", f"label=com.docker.compose.project={project}",
+        "--format", '{{.Label "com.docker.compose.service"}} {{.State}}',
+    ], text=True)
+    for line in output.splitlines():
+        service, _, state = line.rpartition(" ")
+        if service in ("backend", "hocuspocus") and state not in ("created", "exited", "dead"):
+            raise ValueError("Stop backend and Hocuspocus before restoring")
+
+    return subprocess.call([
+        str(Path(__file__).with_name("compose")), project,
+        "run", "--rm", "--no-deps", "-T", *mounts,
+        "full-backup", "python", "-m", "app.backup.full_backup", "restore", *arguments,
+    ], stdin=subprocess.DEVNULL)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except (OSError, ValueError) as error:
+        print(f"restore: {error}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

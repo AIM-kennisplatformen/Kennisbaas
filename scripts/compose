@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Run Compose with this repository's production files and optional overlay."""
+
+import os
+from pathlib import Path
+import sys
+
+
+if len(sys.argv) < 3:
+    sys.exit("Usage: scripts/compose PROJECT COMMAND [ARGS...]")
+
+project, *arguments = sys.argv[1:]
+env_file = os.environ.get("ENV_FILE", "/srv/kennisbaas/.env")
+root = Path(__file__).resolve().parent.parent
+command = [
+    "docker", "compose", "--project-name", project,
+    "--project-directory", str(root), "--env-file", str(Path(env_file).resolve()),
+]
+for filename in ("docker-compose.yml", "docker-compose.server.yml", "docker-compose.full-backup.yml"):
+    command.extend(("--file", str(root / filename)))
+if overlay := os.environ.get("FULL_BACKUP_COMPOSE_OVERLAY"):
+    command.extend(("--file", str(Path(overlay).resolve())))
+os.execvp("docker", command + arguments)
