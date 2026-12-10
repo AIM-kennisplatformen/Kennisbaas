@@ -36,33 +36,12 @@ have not reached TypeDB yet.
 Feature branches target `development`. `main` is the deployed branch. See
 [branches and review](AGENTS.md#branches-and-review) for the release workflow.
 
-## Run only the frontend on your machine
-
-The Compose quickstart already gives you Vite hot reload. If you prefer to run
-Vite on the host, leave TypeDB, the backend, and Hocuspocus running in Compose.
-With Node.js 22.16 or later in the 22.x series and the default local ports, run
-these commands from the repository root:
-
-```bash
-docker compose stop frontend
-docker compose up --build -d typedb backend hocuspocus
-cd my-react-flow-app
-npm ci
-npm run dev -- --strictPort
-```
-
-This still uses [http://localhost:5173](http://localhost:5173). Vite alone does
-not provide sign-in, graph data, or collaboration. See the [frontend setup notes](my-react-flow-app/README.md#local-development)
-for host Node and endpoint settings.
-
 ## Available commands
 
 Run these from `my-react-flow-app/` after `npm ci`. For a first check that needs
 neither Docker nor a browser, run `npm run test:unit`.
 
-- `npm run dev` - Start Vite
 - `npm run build` - Build for production
-- `npm run preview` - Preview the production build
 - `npm run lint` - ESLint check
 - `npm --silent run test:all` - Run every test lane sequentially, ending with the full E2E suite
 

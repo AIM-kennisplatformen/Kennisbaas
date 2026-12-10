@@ -7,17 +7,10 @@ shortcuts, and release notes, open the [editor manual](http://localhost:5173/hel
 
 ## Local development
 
-For a host install, use Node.js 22.16 or later in the 22.x series. That fits both
+For frontend checks on the host, use Node.js 22.16 or later in the 22.x series. That fits both
 the locked Vite version and the Node range declared by `typedb-driver-http` in
 the [lockfile](package-lock.json). The [frontend container](Dockerfile) still
 uses Node 20, outside the driver's declared range.
-
-Use the [host Vite workflow](../README.md#run-only-the-frontend-on-your-machine)
-if you want to run Vite outside Compose. The default endpoints are the backend
-at `http://localhost:8000`, the collaboration WebSocket at `ws://localhost:1234`,
-and room startup status at `http://localhost:1235`. If your stack uses other
-ports, copy [`.env.example`](.env.example) to `.env.local` and set the three
-URLs. Keep the dev server's origin in the backend's allowed origins.
 
 ## Where to start in the code
 
