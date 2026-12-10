@@ -237,7 +237,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-data',
             term: 'Data',
-            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. A field marked * is required.',
+            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a field to edit it without changing the wiki text. A field marked * is required.',
           },
         ],
       },

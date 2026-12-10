@@ -15,6 +15,11 @@ Feature: Field-grained collaborative graph editing
     When I replace the birth year with another value
     Then the original birth year remains visible and stored
 
+  Scenario: Typing in a data field leaves the wiki text unchanged
+    Given a musician's wiki contains an internal link and the caret is in the wiki text
+    When I switch to Birth Place and type Oslo
+    Then Birth Place keeps focus and contains Oslo, and the wiki text is unchanged
+
   Scenario: An open arrow label input keeps its original field when the displayed direction changes
     Given the forward arrow label input is open
     When another collaborator flips the arrow and changes its backward label
