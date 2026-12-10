@@ -1,30 +1,49 @@
-# Kennisbaas (Demand project)
+# Kennisbaas
 
 For a tour of the system, see the [architecture guide](ARCHITECTURE.md).
 
-## Main Application
+Kennisbaas is a collaborative editor for knowledge graphs and the wiki pages
+attached to their concepts. The DEMAND Knowledge Cloud is a separate, read-only
+view built from the DEMAND seed data.
 
-The primary application is located in the [`my-react-flow-app`](my-react-flow-app/) directory. This is an interactive wiki-and-knowledge-graph editing tool built with React Flow, HocusPocus and TypeDB.
+## Running the full stack with Docker Compose
 
-### Getting Started
-
-To run the React Flow application locally:
+Start here on a new checkout. With Docker running, run this from the repository
+root without `-f` so Compose picks up the local development override:
 
 ```bash
-cd my-react-flow-app
-npm install
-docker compose up -d --build
+docker compose up --build -d typedb backend hocuspocus frontend
 ```
 
-The application will start on `http://localhost:5173` (or the next available port).
+Open [http://localhost:5173](http://localhost:5173) once the services are healthy.
+Sign in with `admin@example.com` / `change-me-admin` and choose a seeded
+knowledge base. These credentials are for local development only. For controls,
+shortcuts, and release notes, open the [editor manual](http://localhost:5173/help/basics),
+including its [Changes guide](http://localhost:5173/help/advanced/together#changes).
 
-### Available Commands
+Use `docker compose down` to stop the stack and keep its data. **Do not add `-v`
+unless you intend to erase it.** That option removes both `typedb-data` and
+`collaboration-journal`. The journal may contain durably accepted edits that
+have not reached TypeDB yet.
 
-- `npm run dev` - Start the development server
+## Find your way around
+
+- [Frontend](my-react-flow-app/README.md): React Flow graph, Lexical wiki editor, and browser test conventions.
+- [Backend](#backend): FastAPI endpoints, authentication, and TypeDB storage. See [MIGRATING.md](MIGRATING.md) before changing schemas.
+- [Hocuspocus](hocuspocus-server/README.md): live collaboration, durable saves, and room recovery.
+- [Knowledge Cloud](knowledge-cloud/README.md): build and smoke-test the read-only `/cloud.html` view.
+
+Feature branches target `development`. `main` is the deployed branch. See
+[branches and review](AGENTS.md#branches-and-review) for the release workflow.
+
+## Available commands
+
+Run these from `my-react-flow-app/` after `npm ci`. For a first check that needs
+neither Docker nor a browser, run `npm run test:unit`.
+
 - `npm run build` - Build for production
-- `npm run preview` - Preview the production build
 - `npm run lint` - ESLint check
-- `npm run test:all` - Run every test lane sequentially, ending with the full E2E suite
+- `npm --silent run test:all` - Run every test lane sequentially, ending with the full E2E suite
 
 Run `test:all` from `my-react-flow-app/`. It runs frontend unit/component tests,
 Awareness lifecycle checks in ESM and CJS, provider-retention checks, Hocuspocus
@@ -35,21 +54,29 @@ services. Use test data: these suites mutate the local databases.
 The stack owner acquires its lock before fingerprinting source files, so a
 second runner rejects an active owner without scanning the source tree.
 
-The command mirrors combined stdout and stderr to the terminal and overwrites
-`my-react-flow-app/test-output.txt` on each run. It uses Bash's `pipefail` so a
-failed test still produces a nonzero exit status even when `tee` succeeds.
+In an interactive terminal, the bottom panel shows whole-run totals, the
+current lane, its run/skip counts, and the tests running in parallel. When
+discovery is incomplete, the lane counts are marked `found so far`. The skip
+count includes tests already marked to skip and updates when a test skips at
+runtime. Tests filtered out of a lane do not count as skipped.
+A blank line separates the live panel from completed test results.
+Vitest and Playwright show only the last two title segments, with the final
+segment in bold in an interactive terminal.
+
+`PASS`, `FAIL`, and `SKIP` use white text on green, red, and blue backgrounds,
+respectively. The command summarizes each lane it started, even if a failure
+stops the run early. Zero-count labels in the summary are uncolored.
+Redirected output uses plain text and prints a `RUNNING` line for each test
+start. Runner stdout and stderr overwrite
+`my-react-flow-app/test-output.txt` on each run. `--silent` hides npm's own
+script banner without affecting what the runners log.
 
 ```bash
 cd my-react-flow-app
-npm run test:all
+npm --silent run test:all
 ```
 
-## Running the Full Stack with Docker Compose
-
-The full application (TypeDB, backend, Hocuspocus, frontend) runs via Docker Compose from the repository root. The E2E test suite also uses this stack as its single source of truth.
-
-```bash
-docker compose up --build -d 
+## Deployment and frontend builds
 
 ### Reusable server deployment
 
@@ -147,7 +174,7 @@ docker compose --env-file .env.server \
 Dokploy must rebuild the Compose frontend image after changes in its Environment
 tab. Deployment no longer uses Vite's host allowlist or development server.
 The local override selects the `development` target, supplies runtime Vite
-environment values, and keeps source bind mounts, dependency volume, and HMR.
+environment values, and bind-mounts source for hot reload.
 `vite preview` remains a local preview command, not a production server.
 
 ### Help pages and PDF
@@ -174,8 +201,6 @@ docker compose up --build -d frontend
 ```
 
 A skipped rebuild shows up as a Vite 500 (`Failed to resolve import …`) and a blank app / failing E2E tests.
-
-> Note: `docker compose down -v` removes the `typedb-data` volume, wiping persisted graph data. That is usually fine for local dev / E2E (the stack re-seeds on boot).
 
 ## Authentication & the users registry
 

@@ -19,8 +19,10 @@
     "test:unit": "vitest run --project unit",
     "test:component": "vitest run --project component",
     "test:frontend": "npm run test:unit && npm run test:component",
-    "test:all": "bash -o pipefail -c '(npm run test:frontend && npm run test:awareness && npm run test:provider-retention && npm --prefix ../hocuspocus-server test && node --test ../scripts/*.test.mjs && node ../scripts/run-backend-pytest.mjs && node ../scripts/run-test-stack.mjs api-integration && npm run test:e2e) 2>&1 | tee test-output.txt'",
-    "test:awareness": "node --expose-gc --test tests/native/awareness-lifecycle.test.mjs && AWARENESS_MODULE_FORMAT=cjs node --expose-gc --test tests/native/awareness-lifecycle.test.mjs",
+    "test:all": "node ../scripts/run-test-all.mjs",
+    "test:awareness": "npm run test:awareness:esm && npm run test:awareness:cjs",
+    "test:awareness:esm": "node --expose-gc --test tests/native/awareness-lifecycle.test.mjs",
+    "test:awareness:cjs": "AWARENESS_MODULE_FORMAT=cjs node --expose-gc --test tests/native/awareness-lifecycle.test.mjs",
     "test:provider-retention": "node --test tests/native/provider-retention.test.mjs"
   },
   "dependencies": {

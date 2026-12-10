@@ -58,6 +58,9 @@ export default defineConfig({
     [fileURLToPath(new URL('./e2e/support/redacting-reporter.ts', import.meta.url))],
     ['list', { printSteps: false }],
     ['json', { outputFile: `test-results/e2e-${reportLane}.json` }],
+    ...(process.env.TEST_ALL_EVENT_FILE
+      ? [[fileURLToPath(new URL('../scripts/test-all-playwright-reporter.mjs', import.meta.url))] as [string]]
+      : []),
   ],
 
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
