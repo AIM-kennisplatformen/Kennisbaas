@@ -14,6 +14,7 @@ Feature: A graph copy also carries a picture
       | copy   | menu     | present |
       | cut    | keyboard | removed |
       | cut    | menu     | removed |
+      | cut    | toolbar  | removed |
 
   Scenario: A pending cut cannot overwrite a newer text copy
     Given a cut from the menu is waiting for its picture
