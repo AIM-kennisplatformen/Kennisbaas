@@ -441,6 +441,10 @@
   }
 }
 
+.shared-drawer-panel :is(button:enabled, select:enabled, label:has(> select:enabled)) {
+  cursor: pointer;
+}
+
 /* Keep the hit area fixed while an overlapped row makes room beside a drawer tab. */
 [data-drawer-item] {
   padding-left: var(--drawer-item-left, 0px);

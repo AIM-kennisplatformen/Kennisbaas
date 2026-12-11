@@ -82,7 +82,7 @@ function DrawerHandle({ active, variant, label, hint = null, combo, children, on
       className={cn(
         'relative flex w-8 items-center justify-center text-white shadow-lg transition-transform duration-300 motion-reduce:transition-none',
         search ? 'h-32 flex-col gap-2' : 'h-24',
-        'pointer-events-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+        'pointer-events-auto cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
         'bg-[hsl(var(--drawer-hue)_14%_40%)] hover:bg-[hsl(var(--drawer-hue)_14%_35%)]',
         active ? 'rounded-l-lg' : 'rounded-r-lg',
       )}

@@ -64,7 +64,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-todo',
             term: 'Left edge',
-            body: 'The **To-do** and **Changes** tabs share a panel on the left edge. To-do lists unfinished concepts. Changes shows who changed what in this knowledge base. Click a tab to open it or switch panels; click the active tab again, click outside the panel, or press `Esc` inside it to close.',
+            body: 'Three tabs share a panel on the left edge: **To-do** (red), **Changes** (green), and **Search** (blue). To-do lists unfinished concepts, and Changes shows who changed what. Search finds and filters concepts without dimming the map. Click a tab to open or switch panels; click the active tab again to close it. The pointer turns into a hand over tabs and enabled controls. The search field keeps its text cursor.',
           },
         ],
       },
