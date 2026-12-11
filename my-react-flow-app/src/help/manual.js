@@ -248,7 +248,7 @@ export const MANUAL_TABS = [
           {
             id: 'unfinished',
             term: 'Unfinished',
-            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title then shows in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
             figure: 'unfinished',
           },
           {
@@ -505,7 +505,7 @@ export const MANUAL_TABS = [
           {
             id: 'link-unmentioned',
             term: 'Not yet mentioned',
-            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**, or drag it into the text. Dropped inside a word, the link goes before or after that word, whichever is nearer, and gets a space to separate it from the words around it.',
+            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**, or drag the colored concept pill into the text. Dropped inside a word, the link goes before or after that word, whichever is nearer, and gets a space to separate it from the words around it.',
           },
         ],
       },
