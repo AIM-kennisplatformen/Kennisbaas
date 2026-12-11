@@ -28,6 +28,11 @@ const C = {
   badge: '#dc2626',
   handle: '#64748b',
   slate: '#cbd5e1',
+  chipFill: '#f0f9ff',
+  chipBorder: '#7dd3fc',
+  chipInk: '#082f49',
+  heldOutline: '#94a3b8',
+  badgeInk: '#475569',
 };
 const SANS = 'Overpass, ui-sans-serif, system-ui, sans-serif';
 
@@ -279,6 +284,43 @@ const DRAWINGS = {
       <Label x={118} y={32.7} size={4.4} color="#fff" weight={600}>+2</Label>
       <Label x={84} y={54} size={5}>you</Label>
       <Label x={110} y={54} size={5}>others</Label>
+    </>
+  ),
+
+  // The search box: a finished term as a chip, a key being typed, and the value list with counts (SearchBox).
+  'search-box': () => (
+    <>
+      <rect x={10} y={4} width={112} height={15} rx={5} fill="#fff" stroke={C.slate} strokeWidth={0.8} />
+      <circle cx={17} cy={11} r={2.2} fill="none" stroke={C.inkSoft} strokeWidth={0.7} />
+      <path d="M18.7 12.7l2 2" fill="none" stroke={C.inkSoft} strokeWidth={0.7} strokeLinecap="round" />
+      <rect x={25} y={7.5} width={34} height={8} rx={4} fill={C.chipFill} stroke={C.chipBorder} strokeWidth={0.6} />
+      <Label x={29} y={13} size={4.4} color={C.chipInk} anchor="start">type song</Label>
+      <path d="M54.2 10.2l2.6 2.6 M56.8 10.2l-2.6 2.6" fill="none" stroke={C.chipInk} strokeWidth={0.5} />
+      <Label x={63} y={13.3} size={5} color={C.ink} anchor="start">year:</Label>
+      <line x1={77} y1={8.5} x2={77} y2={14.5} stroke={C.ink} strokeWidth={0.6} />
+      <rect x={10} y={22} width={112} height={38} rx={4} fill="#fff" stroke={C.slate} strokeWidth={0.8} />
+      <Label x={15} y={28.5} size={4.4} color={C.muted} anchor="start" weight={600}>Values</Label>
+      {[['1924', '3', 33], ['1925', '2', 40.5], ['1920..1929', '9', 48], ['1930..1939', '4', 55.5]].map(([label, count, y], index) => (
+        <g key={label}>
+          {index === 0 && <rect x={12} y={y - 5} width={108} height={7.5} rx={1.5} fill="#f1f5f9" />}
+          <Label x={15} y={y} size={5} color={C.ink} anchor="start" weight={600}>{label}</Label>
+          <Label x={118} y={y} size={4.8} color={C.inkSoft} anchor="end">{count}</Label>
+        </g>
+      ))}
+    </>
+  ),
+
+  // A held card: shown although the filter does not match it, dashed outline, `+N` badge for hidden neighbours
+  // (CustomNode, HiddenNeighboursBadge).
+  'held-card': () => (
+    <>
+      <rect x={38} y={16} width={46} height={26} rx={6} fill="none" stroke={C.heldOutline} strokeWidth={1.2} strokeDasharray="3 2" />
+      <Card x={40} y={18} w={42} h={22} title="Held" />
+      <rect x={76} y={14} width={12} height={8} rx={4} fill="#fff" stroke={C.heldOutline} strokeWidth={0.7} />
+      <Label x={82} y={19.6} size={4.8} color={C.badgeInk} weight={600}>+2</Label>
+      <Label x={93} y={17} size={4.4} anchor="start">hidden</Label>
+      <Label x={93} y={22} size={4.4} anchor="start">neighbours</Label>
+      <Label x={61} y={55} size={4.4}>dashed: stays until Refresh</Label>
     </>
   ),
 };

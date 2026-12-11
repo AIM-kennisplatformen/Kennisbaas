@@ -21,6 +21,20 @@
  */
 export const RELEASES = [
   {
+    version: '0.19',
+    date: '2026-12-11',
+    title: 'Find and filter the map',
+    changes: [
+      'Press `/` to search the map. Type a word to find concepts by title, or a field such as `type:song`. Matches get a blue ring and `Enter` selects them.',
+      'The list under the box suggests keys, values with the number of concepts each would match, and concepts to open.',
+      'Choose **Show only** or press `Shift+Enter` to hide every concept that does not match. A row under the box shows the filter, how many concepts are shown, and **Clear**.',
+      'Concepts you create, paste, open or bring back stay on a filtered map with a dashed outline until you choose **Refresh**. A `+2` badge on a card shows its hidden neighbours.',
+      'The type list for a new concept opens on the type the filter asks for, and the new concept gets the domain the filter names.',
+      'Naming a concept after one the filter hides tells you so, with **Show it**.',
+      'The filter is part of the web address, so reloading, sharing the link and the browser’s Back button keep it.',
+    ],
+  },
+  {
     version: '0.18',
     date: '2026-11-20',
     title: 'Undo, Changes, and easier layout',
