@@ -7,6 +7,7 @@ import {
   $getRoot,
   $getSelection,
   $isRangeSelection,
+  SKIP_DOM_SELECTION_TAG,
 } from 'lexical';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { OPEN_WIKI_LINK_AUTOCOMPLETE_COMMAND } from './WikiLinkAutocompletePlugin';
@@ -198,21 +199,20 @@ export function WikiLinkStatusPlugin({
     });
   }, [index]);
 
-  // Register the status node transform + re-run on graph changes.
+  const applyToNode = useCallback((node) => {
+    const nextStatus = computeStatus(
+      node.getTargetId(),
+      node.getTarget(),
+      indexRef.current,
+    );
+    if (node.getLinkStatus() !== nextStatus) {
+      node.setLinkStatus(nextStatus);
+    }
+  }, []);
+
+  useEffect(() => editor.registerNodeTransform(WikiLinkNode, applyToNode), [editor, applyToNode]);
+
   useEffect(() => {
-    const applyToNode = (node) => {
-      const nextStatus = computeStatus(
-        node.getTargetId(),
-        node.getTarget(),
-        indexRef.current,
-      );
-      if (node.getLinkStatus() !== nextStatus) {
-        node.setLinkStatus(nextStatus);
-      }
-    };
-
-    const removeTransform = editor.registerNodeTransform(WikiLinkNode, applyToNode);
-
     // Re-evaluate all existing links whenever entities/edges/CCN change.
     editor.update(() => {
       const root = $getRoot();
@@ -225,10 +225,8 @@ export function WikiLinkStatusPlugin({
         }
       };
       root.getChildren().forEach(walk);
-    });
-
-    return removeTransform;
-  }, [editor, index]);
+    }, { tag: SKIP_DOM_SELECTION_TAG });
+  }, [editor, index, applyToNode]);
 
   // Intercept non-healthy links before navigation: filtered links are inert,
   // while broken/orphaned links open the repair menu.

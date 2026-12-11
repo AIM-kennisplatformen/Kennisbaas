@@ -77,3 +77,24 @@ test('large selections scale to a bounded PNG without dropping the far card', as
   const right = context.getImageData(canvas.width - 10, 0, 10, canvas.height).data;
   expect([...right].filter((_value, index) => index % 4 === 2).some((blue, index) => blue > 150 && right[index * 4] < 150)).toBe(true);
 });
+
+test.each(['light', 'dark'])('a %s theme card keeps its badge and a readable title in the PNG', async (theme) => {
+  const flow = graph();
+  flow.classList.add(theme);
+  const style = document.createElement('style');
+  style.textContent = `
+    .react-flow { --image-test-badge: rgb(22 87 140); }
+    .react-flow .image-test-badge { background-color: var(--image-test-badge); }
+    .react-flow.dark [data-graph-title] { color: white; }
+  `;
+  flow.prepend(style);
+  flow.querySelector('[data-id="a"] [data-graph-card]').innerHTML = `
+    <div class="image-test-badge" style="height:8px"></div>
+    <div data-graph-title style="font:16px sans-serif">Graph title</div>`;
+
+  const { context, at } = await pixels(await captureGraphPng(flow, { nodeIds: ['a'], edgeIds: [] }));
+  expect(at(60, 54)).toEqual([22, 87, 140, 255]);
+  expect(at(190, 92)).toEqual([247, 243, 237, 255]);
+  const title = context.getImageData(48, 64, 140, 36).data;
+  expect(title.some((red, index) => index % 4 === 0 && red < 80)).toBe(true);
+});

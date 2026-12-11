@@ -43,7 +43,7 @@ Feature: Arranging selected concepts and snapping while dragging
       | Make circle  |
       | Make network |
 
-  Scenario: The grid toggle controls a canvas-anchored 12-unit grid
+  Scenario: Show Grid controls a canvas-anchored 12-unit grid
     Given three selected concepts and one unselected concept
     When I turn on the grid
     Then a 12-unit dotted grid is visible and no concept has moved
@@ -67,6 +67,18 @@ Feature: Arranging selected concepts and snapping while dragging
     Then a vertical snap line appears and the concept snaps to it immediately
     When I move the pointer beyond the snapping distance
     Then the concept leaves the border
+
+  Scenario: Smart Guides can be turned off independently of the grid
+    Given a dragged concept and a nearby visible alignment target
+    When I turn off Smart Guides
+    And I drag within six screen pixels of the target border
+    Then the concept follows the pointer without showing guides
+    When I turn on the grid
+    And I drag near the same border with the grid on
+    Then the concept snaps to the grid without showing guides
+    When I turn Smart Guides back on
+    And I drag near the same border with both options on
+    Then a vertical guide appears and takes precedence over the grid
 
   Scenario: Snap lines override the enabled grid
     Given a dragged concept and a nearby visible alignment target

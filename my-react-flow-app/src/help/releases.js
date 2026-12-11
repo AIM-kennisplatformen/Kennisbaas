@@ -23,7 +23,7 @@ export const RELEASES = [
   {
     version: '0.19',
     date: '2026-12-11',
-    title: 'Find and filter the map',
+    title: 'Find and filter the map, optional smart guides',
     changes: [
       'Press `/` to search the map. Type a word to find concepts by title, or a field such as `type:song`. Matches get a blue ring and `Enter` selects them.',
       'The list under the box suggests keys, values with the number of concepts each would match, and concepts to open.',
@@ -32,6 +32,10 @@ export const RELEASES = [
       'The type list for a new concept opens on the type the filter asks for, and the new concept gets the domain the filter names.',
       'Naming a concept after one the filter hides tells you so, with **Show it**.',
       'The filter is part of the web address, so reloading, sharing the link and the browser’s Back button keep it.',
+      'Open the dotted **Snap grid** menu and uncheck **Smart Guides** to turn off alignment lines and snapping to nearby cards. **Show Grid** still controls the dotted grid and its snapping.',
+      'The bottom toolbar uses matching menu arrows and square hover highlights.',
+      'Typing in a **Data** field keeps the cursor in that field instead of sending letters into the wiki text.',
+      '**Cut** and **Copy** put a picture of the selected cards and their relations on the clipboard. Large selections are ready sooner, and card titles stay readable in the dark theme.',
     ],
   },
   {

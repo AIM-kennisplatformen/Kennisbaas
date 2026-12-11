@@ -48,6 +48,7 @@ describeFeature(feature, ({ AfterEachScenario, ScenarioOutline, Scenario }) => {
     let document;
     Given('two selected concepts, one with a formatted wiki article', async () => {
       screen = await render(<GraphWorkspace clipboard
+        clipboardToolbar={variables.surface === 'toolbar'}
         initialSelectedIds={['entity-a', 'entity-b']}
         initialWiki="# Luna Rivers\n\n**Private article text**"
         onDocumentReady={(value) => { document = value; }}
@@ -59,6 +60,8 @@ describeFeature(feature, ({ AfterEachScenario, ScenarioOutline, Scenario }) => {
       if (variables.surface === 'keyboard') {
         if (variables.action === 'copy') await userEvent.copy();
         else await userEvent.cut();
+      } else if (variables.surface === 'toolbar') {
+        await screen.getByTestId(`clipboard-${variables.action}-button`).click();
       } else {
         await screen.getByTestId('rf__node-entity-b').click({ button: 'right' });
         await screen.getByTestId(`context-menu-${variables.action}`).click();

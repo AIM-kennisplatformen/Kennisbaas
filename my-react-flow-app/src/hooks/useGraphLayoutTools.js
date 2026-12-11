@@ -43,6 +43,7 @@ export function useGraphLayoutTools({
 }) {
   const { getNodes, getEdges, getViewport, setViewport } = useReactFlow();
   const [gridEnabled, setGridEnabled] = useState(false);
+  const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true);
   const [guides, setGuides] = useState(null);
   const dragRef = useRef(null);
   const documentRef = useRef(ydoc);
@@ -58,7 +59,10 @@ export function useGraphLayoutTools({
   const stopSelectionAnimation = useCallback((reason = 'stopped') => animationRef.current?.cancel(reason), []);
   const canArrange = canUserMutate && !isAnimating && !selectionAnimating && !isDragging;
 
-  const toggleGrid = useCallback(() => setGridEnabled((enabled) => !enabled), []);
+  const changeSmartGuides = useCallback((enabled) => {
+    setSmartGuidesEnabled(enabled);
+    if (!enabled) setGuides(null);
+  }, []);
   const arrange = useCallback((options) => {
     if (!canArrange || !ydoc || documentRef.current !== ydoc) return false;
     onMenuOpen?.();
@@ -139,21 +143,23 @@ export function useGraphLayoutTools({
     const canvas = containerRef.current?.querySelector('.react-flow') ?? containerRef.current;
     if (!primary || !canvas) return;
     const moving = primary.selected ? nodes.filter((node) => node.selected && !node.hidden) : [primary];
-    const ids = new Set(moving.map((node) => String(node.id)));
+    let guideGeometry;
     const origins = new Map(moving.map((node) => [String(node.id), { ...node.position }]));
-    const viewport = getViewport();
-    const frame = canvas.getBoundingClientRect();
-    const elements = new Map(Array.from(canvas.querySelectorAll('.react-flow__node'), (element) => [element.dataset.id, element]));
-    const movingBounds = unionBounds(moving.map((node) => visualBounds(node, elements.get(String(node.id)), viewport, frame)));
-    const targets = nodes.filter((node) => !ids.has(String(node.id)) && !node.hidden).map((node) => ({
-      id: String(node.id), ...visualBounds(node, elements.get(String(node.id)), viewport, frame),
-    }));
+    if (smartGuidesEnabled) {
+      const viewport = getViewport();
+      const frame = canvas.getBoundingClientRect();
+      const elements = new Map(Array.from(canvas.querySelectorAll('.react-flow__node'), (element) => [element.dataset.id, element]));
+      const movingBounds = unionBounds(moving.map((node) => visualBounds(node, elements.get(String(node.id)), viewport, frame)));
+      const targets = nodes.filter((node) => !origins.has(String(node.id)) && !node.hidden).map((node) => ({
+        id: String(node.id), ...visualBounds(node, elements.get(String(node.id)), viewport, frame),
+      }));
+      guideGeometry = { movingBounds, targets, size: { width: frame.width, height: frame.height } };
+    }
     dragRef.current = {
-      document: ydoc, ids, origins, logicalBounds: getNodesFlowBounds(moving), movingBounds, targets,
-      size: { width: frame.width, height: frame.height }, positions: origins,
+      document: ydoc, origins, logicalBounds: getNodesFlowBounds(moving), guideGeometry, positions: origins,
     };
     setGuides(null);
-  }, [containerRef, getNodes, getViewport, stopSelectionAnimation, ydoc]);
+  }, [containerRef, getNodes, getViewport, smartGuidesEnabled, stopSelectionAnimation, ydoc]);
 
   // Runs before the canvas's state updater, never from inside a replayable React updater.
   const adjustChanges = useCallback((changes) => {
@@ -196,22 +202,28 @@ export function useGraphLayoutTools({
     const origin = drag.origins.get(String(primary.id));
     const dx = primary.position.x - origin.x;
     const dy = primary.position.y - origin.y;
-    const rawBounds = { ...drag.movingBounds, x: drag.movingBounds.x + dx, y: drag.movingBounds.y + dy };
-    const result = resolveSnapLines({ movingBounds: rawBounds, targets: drag.targets, viewport: getViewport(), size: drag.size });
-    const logical = { x: drag.logicalBounds.x + dx, y: drag.logicalBounds.y + dy };
-    const grid = gridEnabled ? snapPositionToGrid(logical) : logical;
-    const correction = {
-      x: result.snapped.x ? result.offset.x : grid.x - logical.x,
-      y: result.snapped.y ? result.offset.y : grid.y - logical.y,
-    };
+    let correctionX = 0, correctionY = 0;
+    if (gridEnabled) {
+      const logical = { x: drag.logicalBounds.x + dx, y: drag.logicalBounds.y + dy };
+      const grid = snapPositionToGrid(logical);
+      correctionX = grid.x - logical.x;
+      correctionY = grid.y - logical.y;
+    }
+    if (smartGuidesEnabled && drag.guideGeometry) {
+      const { movingBounds, targets, size } = drag.guideGeometry;
+      // Pointer-derived bounds let the node leave a snap as the pointer moves farther away.
+      const rawBounds = { ...movingBounds, x: movingBounds.x + dx, y: movingBounds.y + dy };
+      const result = resolveSnapLines({ movingBounds: rawBounds, targets, viewport: getViewport(), size });
+      if (result.snapped.x) correctionX = result.offset.x;
+      if (result.snapped.y) correctionY = result.offset.y;
+      setGuides(result.lines.length ? { document: ydoc, lines: result.lines } : null);
+    }
     const corrected = new Map();
-    for (const [id, start] of drag.origins) corrected.set(id, { x: start.x + dx + correction.x, y: start.y + dy + correction.y });
+    for (const [id, start] of drag.origins) corrected.set(id, { x: start.x + dx + correctionX, y: start.y + dy + correctionY });
     drag.positions = corrected;
-    // Only pointer-derived bounds drive attraction, so moving farther releases a snap.
-    setGuides({ document: ydoc, lines: result.lines });
     return changes.map((change) => change.type === 'position' && change.position && corrected.has(String(change.id))
       ? { ...change, position: corrected.get(String(change.id)) } : change);
-  }, [canUserMutate, getViewport, gridEnabled, syncAllPositions, ydoc]);
+  }, [canUserMutate, getViewport, gridEnabled, smartGuidesEnabled, syncAllPositions, ydoc]);
 
   const endDrag = useCallback(() => {
     const drag = dragRef.current;
@@ -222,7 +234,8 @@ export function useGraphLayoutTools({
   }, [ydoc]);
 
   return {
-    gridEnabled, toggleGrid, selectedCount, canArrange, arrange, onMenuOpen,
+    gridEnabled, setGridEnabled, smartGuidesEnabled, changeSmartGuides,
+    selectedCount, canArrange, arrange, onMenuOpen,
     beginDrag, adjustChanges, endDrag,
     layoutRun: { isAnimating: selectionAnimating, stopAnimation: stopSelectionAnimation },
     lines: canUserMutate && guides?.document === ydoc ? guides.lines : EMPTY_LINES,
