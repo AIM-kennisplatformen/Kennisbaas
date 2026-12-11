@@ -698,6 +698,12 @@
   filter: brightness(0.94);
 }
 
+/* An item can be dragged into the text while it is editable. */
+.unmentioned-relation-item[draggable='true'],
+.unmentioned-relation-item[draggable='true'] .wiki-chip {
+  cursor: grab;
+}
+
 /* Muted relation-label prefix before the coloured target chip. */
 .unmentioned-relation-label {
   font-size: 12px;

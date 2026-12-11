@@ -4,6 +4,9 @@ import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
+import { IS_MAC } from '@/utils/platform';
+
+const MODIFIER = IS_MAC ? 'Meta' : 'Control';
 const feature = await loadFeature('./wiki-link-uuid.feature');
 
 let screen;
@@ -24,12 +27,16 @@ function wikiLink() {
   return screen.getByTestId('component-detail-panel').getByRole('link');
 }
 
+function pointerOverWikiLink() {
+  return window.getComputedStyle(wikiLink().element()).cursor;
+}
+
 describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   AfterEachScenario(() => cleanup());
 
   Background(({ Given }) => {
-      onNavigate = vi.fn();
     Given('an isolated graph workspace with a seeded link to "The Neon Collective"', async () => {
+      onNavigate = vi.fn();
       screen = await render(
         <GraphWorkspace
           initialWiki={'# Luna Rivers\n\n[[The Neon Collective]]'}
@@ -67,6 +74,43 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     Then('navigation targets UUID "entity-b"', () => {
       expect(onNavigate).toHaveBeenLastCalledWith('entity-b');
+    });
+  });
+
+  Scenario('A platform-modifier click on a wiki link follows it', ({ When, Then }) => {
+    When('I click the wiki link while holding the platform modifier', async () => {
+      await wikiLink().click({ modifiers: [MODIFIER] });
+    });
+    Then('navigation targets UUID "entity-b"', () => {
+      expect(onNavigate).toHaveBeenLastCalledWith('entity-b');
+    });
+  });
+
+  Scenario('A plain click on a wiki link only puts the caret in it', ({ When, Then, And }) => {
+    When('I click the wiki link', async () => {
+      await wikiLink().click();
+    });
+    Then('the internal link popover is shown', async () => {
+      await expect.element(screen.getByTestId('wiki-link-edit-target-chip')).toHaveTextContent('The Neon Collective');
+    });
+    And('no navigation happened', () => {
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
+  });
+
+  Scenario('The pointer over a wiki link is an i-beam unless the platform modifier is held', ({ Then, And }) => {
+    Then('the pointer over the wiki link is an i-beam', () => {
+      expect(pointerOverWikiLink()).toBe('text');
+    });
+    // One step: Vitest releases held keys at the end of every step.
+    And('the pointer over the wiki link is a hand only while I hold the platform modifier', async () => {
+      await userEvent.keyboard(`{${MODIFIER}>}`);
+      try {
+        await expect.poll(pointerOverWikiLink).toBe('pointer');
+      } finally {
+        await userEvent.keyboard(`{/${MODIFIER}}`);
+      }
+      await expect.poll(pointerOverWikiLink).toBe('text');
     });
   });
 });

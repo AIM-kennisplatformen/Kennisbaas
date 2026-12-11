@@ -1,12 +1,22 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $isLinkNode } from '@lexical/link';
 import {
   $createParagraphNode,
+  $createRangeSelection,
+  $createTextNode,
+  $getNearestNodeFromDOMNode,
   $getRoot,
   $getSelection,
+  $isElementNode,
   $isRangeSelection,
+  $isRootNode,
+  $isTextNode,
   $setSelection,
+  COMMAND_PRIORITY_HIGH,
+  DRAGOVER_COMMAND,
+  DROP_COMMAND,
 } from 'lexical';
 import { $createWikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
@@ -15,6 +25,103 @@ import { getWikiLinkChipStyle } from '../utils/colorUtils';
 const UNRESOLVED_LABEL = '????';
 const POPUP_GAP_PX = 6;
 const POPUP_EDGE_MARGIN_PX = 8;
+// Carries the concept id of a relation dragged from the list into the text.
+const CONCEPT_DRAG_TYPE = 'application/x-kennisbaas-concept';
+const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' });
+const ENDS_IN_WORD = /[\p{L}\p{N}\p{M}]$/u;
+const STARTS_WITH_WORD = /^[\p{L}\p{N}\p{M}]/u;
+
+function caretAtPoint(x, y) {
+  if (typeof document.caretPositionFromPoint === 'function') {
+    const position = document.caretPositionFromPoint(x, y);
+    return position ? { node: position.offsetNode, offset: position.offset } : null;
+  }
+  const range = document.caretRangeFromPoint?.(x, y);
+  return range ? { node: range.startContainer, offset: range.startOffset } : null;
+}
+
+/** The text nodes next to each other around `node`, which together hold its words. */
+function $textRun(node) {
+  let first = node;
+  while ($isTextNode(first.getPreviousSibling())) first = first.getPreviousSibling();
+  const run = [];
+  for (let current = first; $isTextNode(current); current = current.getNextSibling()) run.push(current);
+  return run;
+}
+
+/**
+ * Move a point inside a word to that word's nearer edge (its end on a tie).
+ * A word may span text nodes, for instance when part of it is bold.
+ */
+function $snapToWordBoundary(node, offset) {
+  const run = $textRun(node);
+  let position = offset;
+  for (const current of run) {
+    if (current.is(node)) break;
+    position += current.getTextContentSize();
+  }
+
+  const word = WORD_SEGMENTER.segment(run.map((current) => current.getTextContent()).join('')).containing(position);
+  if (word?.isWordLike && word.index < position) {
+    const end = word.index + word.segment.length;
+    position = position - word.index < end - position ? word.index : end;
+  }
+
+  let index = 0;
+  while (position > run[index].getTextContentSize()) {
+    position -= run[index].getTextContentSize();
+    index += 1;
+  }
+  return { node: run[index], offset: position };
+}
+
+/** Put a space between `link` and a letter or digit right next to it. */
+function $separateFromWords(link) {
+  const before = link.getPreviousSibling();
+  if (before && ENDS_IN_WORD.test(before.getTextContent())) {
+    if ($isTextNode(before)) before.setTextContent(`${before.getTextContent()} `);
+    else link.insertBefore($createTextNode(' '));
+  }
+  const after = link.getNextSibling();
+  if (after && STARTS_WITH_WORD.test(after.getTextContent())) {
+    if ($isTextNode(after)) after.setTextContent(` ${after.getTextContent()}`);
+    else link.insertAfter($createTextNode(' '));
+  }
+}
+
+/**
+ * A collapsed selection where a drag was dropped. A drop inside a word lands
+ * at the word's nearer edge; a drop inside a link lands just after it,
+ * because links do not nest. Drops beside the text land at its end.
+ */
+function $selectionAtPoint(x, y, rootElement) {
+  const hit = caretAtPoint(x, y);
+  const node = hit && rootElement?.contains(hit.node) ? $getNearestNodeFromDOMNode(hit.node) : null;
+  if (!node || $isRootNode(node)) {
+    return $getRoot().selectEnd();
+  }
+
+  let link = null;
+  for (let current = node; current && !$isRootNode(current); current = current.getParent()) {
+    if ($isWikiLinkNode(current) || $isLinkNode(current)) link = current;
+  }
+
+  const selection = $createRangeSelection();
+  if (link) {
+    const offset = link.getIndexWithinParent() + 1;
+    selection.anchor.set(link.getParentOrThrow().getKey(), offset, 'element');
+  } else if ($isTextNode(node)) {
+    const point = $snapToWordBoundary(node, Math.min(hit.offset, node.getTextContentSize()));
+    selection.anchor.set(point.node.getKey(), point.offset, 'text');
+  } else if ($isElementNode(node)) {
+    selection.anchor.set(node.getKey(), Math.min(hit.offset, node.getChildrenSize()), 'element');
+  } else {
+    const offset = node.getIndexWithinParent() + 1;
+    selection.anchor.set(node.getParentOrThrow().getKey(), offset, 'element');
+  }
+  selection.focus.set(selection.anchor.key, selection.anchor.offset, selection.anchor.type);
+  return selection;
+}
 
 /**
  * Build a lookup of every concept by UUID + a case-insensitive title index.
@@ -139,12 +246,15 @@ export function getUnmentionedRelations({
  * editor content, the visible concepts related to the current concept (CCN) by
  * a full-graph edge that are NOT yet linked anywhere in the wiki text.
  *
- * Each item is a colour-coded chip reading "<relation> <target>". Clicking a
- * chip opens a small popup with:
+ * Each item is a colour-coded chip reading "<relation> <target>". Pointing at
+ * a chip opens a small popup with:
  *   - "Insert in text" → inserts a WikiLinkNode (display text = target title)
  *     at the last caret position, or appends a trailing paragraph if the editor
  *     was never focused.
  *   - "Go to …"        → navigates to the related concept (makes it the CCN).
+ * While the text is editable, a chip can also be dragged into it: the link is
+ * inserted where it is dropped, moved out of a word to its nearer edge, with a
+ * space wherever it would touch a letter or digit.
  *
  * The list updates live for both editor links and active subset projection
  * changes.
@@ -158,6 +268,9 @@ export function UnmentionedRelations({
 }) {
   const [editor] = useLexicalComposerContext();
   const { schema } = useSchemaDiscovery();
+  const [editable, setEditable] = useState(() => editor.isEditable());
+
+  useEffect(() => editor.registerEditableListener(setEditable), [editor]);
 
   // Set of concept ids (UUID, plus lower-cased title for legacy links) already
   // referenced by a WikiLinkNode anywhere in the document.
@@ -237,6 +350,46 @@ export function UnmentionedRelations({
     mentionedTitles: mentioned.titles,
   }), [edges, entities, mentioned, normalizedCcnId, visibleIds]);
 
+  // A drop resolves its concept against the current list, so only a relation
+  // still listed (and visible) can be dropped into the text.
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  // Lexical dispatches these only while the text is editable, inside an update.
+  useEffect(() => {
+    const isConceptDrag = (event) => event.dataTransfer?.types.includes(CONCEPT_DRAG_TYPE) ?? false;
+
+    const removeDragOver = editor.registerCommand(DRAGOVER_COMMAND, (event) => {
+      if (!isConceptDrag(event)) return false;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      return true;
+    }, COMMAND_PRIORITY_HIGH);
+
+    const removeDrop = editor.registerCommand(DROP_COMMAND, (event) => {
+      if (!isConceptDrag(event)) return false;
+      event.preventDefault();
+      const conceptId = event.dataTransfer.getData(CONCEPT_DRAG_TYPE);
+      const item = itemsRef.current.find((candidate) => candidate.conceptId === conceptId);
+      if (!item) return true;
+
+      const selection = $selectionAtPoint(event.clientX, event.clientY, editor.getRootElement());
+      $setSelection(selection);
+      const link = $createWikiLinkNode(item.title, null, item.conceptId);
+      selection.insertNodes([link]);
+      $separateFromWords(link);
+      window.requestAnimationFrame(() => editor.focus());
+      return true;
+    }, COMMAND_PRIORITY_HIGH);
+
+    return () => {
+      removeDragOver();
+      removeDrop();
+    };
+  }, [editor]);
+
   // If a live subset update hides the open chip, dismiss its portalled actions
   // too; otherwise an invisible relation would remain actionable until blur.
   useEffect(() => {
@@ -278,6 +431,14 @@ export function UnmentionedRelations({
     const rect = event.currentTarget.getBoundingClientRect();
     setOpenMenu({ item, rect });
   }, [clearHideTimeout]);
+
+  const handleChipDragStart = useCallback((event, item) => {
+    closeMenu();
+    event.dataTransfer.setData(CONCEPT_DRAG_TYPE, item.conceptId);
+    // Elsewhere, such as a text field, the drag reads as the concept's title.
+    event.dataTransfer.setData('text/plain', item.title);
+    event.dataTransfer.effectAllowed = 'copy';
+  }, [closeMenu]);
 
   /**
    * Insert a WikiLinkNode for the related concept at the last known caret. If
@@ -353,6 +514,8 @@ export function UnmentionedRelations({
                 className="unmentioned-relation-item"
                 data-testid="unmentioned-relation-item"
                 data-concept-id={item.conceptId}
+                draggable={editable}
+                onDragStart={(event) => handleChipDragStart(event, item)}
                 onMouseEnter={(event) => handleChipEnter(event, item)}
                 onMouseLeave={scheduleHide}
               >

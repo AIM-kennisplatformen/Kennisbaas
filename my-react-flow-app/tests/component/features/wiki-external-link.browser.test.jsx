@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
@@ -228,6 +228,26 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     And('exact text "external-link-unlink" remains in the editor', () => {
       expect(editorElement().textContent).toContain('external-link-unlink');
+    });
+  });
+
+  Scenario('A platform-modifier click on a web link opens it in a new tab', ({ Given, When, Then }) => {
+    let openCalls;
+    Given('an external link "external-link-follow" points to "https://example.com/follow"', async () => {
+      await createExternalLink('external-link-follow', 'https://example.com/follow');
+      await expect.element(exactLink('external-link-follow')).toHaveAttribute('href', 'https://example.com/follow');
+    });
+    When('I click external link "external-link-follow" while holding the platform modifier', async () => {
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+      try {
+        await exactLink('external-link-follow').click({ modifiers: [IS_MAC ? 'Meta' : 'Control'] });
+        openCalls = [...open.mock.calls];
+      } finally {
+        open.mockRestore();
+      }
+    });
+    Then('"https://example.com/follow" opens in a new tab', () => {
+      expect(openCalls).toEqual([['https://example.com/follow', '_blank', 'noopener,noreferrer']]);
     });
   });
 

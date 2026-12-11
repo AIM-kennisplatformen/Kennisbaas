@@ -232,7 +232,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-change-link',
             term: 'Change a link',
-            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**.',
+            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**. `Mod` + click follows a link at once: a concept link goes to that concept, a web link opens in a new tab. While you hold `Mod`, the pointer over a link becomes a hand.',
           },
           {
             id: 'wiki-data',
@@ -411,7 +411,7 @@ export const MANUAL_TABS = [
           {
             id: 'link-unmentioned',
             term: 'Not yet mentioned',
-            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**.',
+            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**, or drag it into the text. Dropped inside a word, the link goes before or after that word, whichever is nearer, and gets a space to separate it from the words around it.',
           },
         ],
       },
@@ -745,6 +745,7 @@ export const MANUAL_TABS = [
           { id: 'key-bullet-list', term: keysMarkup(SHORTCUTS.bulletList), body: 'Bullet list on or off.' },
           { id: 'key-numbered-list', term: keysMarkup(SHORTCUTS.numberedList), body: 'Numbered list on or off.' },
           { id: 'key-link-concept', term: `\`[[\`, ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}`, body: 'Open the link suggestions: a concept, or **Link to URL…** for a web page.' },
+          { id: 'key-follow-link', term: '`Mod` + click', body: 'Follow the link under the pointer: go to its concept, or open its web page in a new tab.' },
           { id: 'key-close-panel', term: '`Esc`', body: 'Close the panel.' },
         ],
       },
