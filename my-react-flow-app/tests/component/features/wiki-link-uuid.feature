@@ -19,3 +19,16 @@ Feature: Wiki links target concepts by UUID
     When the target concept is renamed to "Neon Reborn" through the graph UI
     And I open the UUID-bound wiki link
     Then navigation targets UUID "entity-b"
+
+  Scenario: A platform-modifier click on a wiki link follows it
+    When I click the wiki link while holding the platform modifier
+    Then navigation targets UUID "entity-b"
+
+  Scenario: A plain click on a wiki link only puts the caret in it
+    When I click the wiki link
+    Then the internal link popover is shown
+    And no navigation happened
+
+  Scenario: The pointer over a wiki link is an i-beam unless the platform modifier is held
+    Then the pointer over the wiki link is an i-beam
+    And the pointer over the wiki link is a hand only while I hold the platform modifier

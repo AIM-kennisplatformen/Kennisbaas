@@ -50,6 +50,11 @@ Feature: External links in the wiki editor
     Then no anchor wraps exact text "external-link-unlink"
     And exact text "external-link-unlink" remains in the editor
 
+  Scenario: A platform-modifier click on a web link opens it in a new tab
+    Given an external link "external-link-follow" points to "https://example.com/follow"
+    When I click external link "external-link-follow" while holding the platform modifier
+    Then "https://example.com/follow" opens in a new tab
+
   Scenario: Clicking into a wiki link shows the internal link popover
     Given the wiki contains a UUID-bound link to "The Neon Collective"
     When I place a real caret inside the wiki link

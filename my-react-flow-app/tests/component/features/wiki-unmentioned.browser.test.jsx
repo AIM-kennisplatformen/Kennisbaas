@@ -1,5 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { expect, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from '../renderers/render-graph-workspace';
@@ -27,7 +28,7 @@ async function openMenu() {
   await expect.element(screen.getByTestId('unmentioned-relation-menu')).toBeVisible();
 }
 
-describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
+describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(() => cleanup());
 
   Scenario('An edge with no matching wiki link appears as an unmentioned relation', ({ Given, Then }) => {
@@ -61,6 +62,37 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     });
     Then('navigation targets UUID "entity-b"', () => {
       expect(onNavigate).toHaveBeenLastCalledWith('entity-b');
+    });
+  });
+
+  ScenarioOutline('A relation dropped inside a word is linked at the word\'s nearer edge', ({ Given, When, Then, And }, variables) => {
+    const text = () => screen.getByTestId('component-detail-panel').getByText('Luna plays in a band.');
+    // Inside the text, a quarter into the first character after `prefix`.
+    const pointAfter = (prefix) => {
+      const span = text().element();
+      const range = document.createRange();
+      range.setStart(span.firstChild, prefix.length);
+      range.setEnd(span.firstChild, prefix.length + 1);
+      const character = range.getBoundingClientRect();
+      const box = span.getBoundingClientRect();
+      return { x: character.left - box.left + character.width / 4, y: character.top - box.top + character.height / 2 };
+    };
+    Given('an isolated wiki whose text "Luna plays in a band." does not mention a related concept', async () => {
+      await renderWorkspace('# Luna Rivers\n\nLuna plays in a band.');
+      await expect.element(text()).toBeVisible();
+      await expect.element(unmentionedItem()).toHaveAttribute('data-concept-id', 'entity-b');
+    });
+    When('I drop the unmentioned relation "The Neon Collective" between "<before>" and "<after>"', async () => {
+      expect(`${variables.before}${variables.after}`).toBe('Luna plays in a band.');
+      await userEvent.dragAndDrop(unmentionedItem(), text(), { targetPosition: pointAfter(variables.before) });
+    });
+    Then('that text reads "<result>" with a UUID-bound link to "The Neon Collective"', async () => {
+      const link = screen.getByTestId('component-detail-panel').getByRole('link', { name: 'The Neon Collective' });
+      await expect.element(link).toHaveAttribute('data-wiki-target-id', 'entity-b');
+      expect(link.element().closest('p')?.textContent).toBe(variables.result);
+    });
+    And('the unmentioned relation "The Neon Collective" is no longer listed', async () => {
+      await expect.element(screen.getByTestId('unmentioned-relations')).not.toBeInTheDocument();
     });
   });
 
