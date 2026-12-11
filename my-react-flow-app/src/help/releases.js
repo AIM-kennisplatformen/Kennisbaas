@@ -21,6 +21,16 @@
  */
 export const RELEASES = [
   {
+    version: '0.20',
+    date: '2026-12-11',
+    title: 'Follow links and drag relations into wiki text',
+    changes: [
+      'Hold `Mod` and click a link in the wiki text to follow it. Click without `Mod` to place the cursor for editing.',
+      'Drag a concept from **Relations not (yet) mentioned** into the wiki text. If you drop inside a word, the link lands at the nearer edge of the word.',
+      'Empty dropdowns in **Data** keep their normal height without showing a value.',
+    ],
+  },
+  {
     version: '0.19',
     date: '2026-12-10',
     title: 'Optional smart guides',
