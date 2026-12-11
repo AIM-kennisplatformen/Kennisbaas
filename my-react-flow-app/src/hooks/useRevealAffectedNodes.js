@@ -7,6 +7,8 @@ import { readGraphRecord } from '../yjs/graphRecords';
 /** How long to wait for a concept that is in the document to arrive as a node before showing the others. */
 const NODE_WAIT_MS = 1000;
 
+const NO_HOLD = () => {};
+
 /**
  * After an undo or redo: select what it changed and move the viewport to it,
  * but only when that is not entirely on screen. The move jumps, it does not
@@ -23,15 +25,16 @@ const NODE_WAIT_MS = 1000;
  *
  * @param {Object} options
  * @param {Object[]} options.nodes - the current React Flow nodes
- * @param {Set<string>} options.visibleConceptIds - the concepts the canvas shows (those of the graph subset); current with the document
+ * @param {Set<string>} options.visibleConceptIds - the concepts the team may see (those of the graph subset, whatever the filter hides); current with the document
  * @param {Set<string>} options.visibleArrowIds - the arrows the canvas shows; current with the document
  * @param {(conceptIds: string[]) => void} options.select - makes exactly these concepts the selection
  * @param {(arrowId: string) => void} options.selectArrow - makes this arrow the selection
+ * @param {(conceptIds: string[]) => void} [options.holdConcepts] - holds the concepts to show, so that a filter that does not match them still draws them (design section 6)
  * @param {() => number} [options.getInsetLeft] - pixels at the left of the canvas that a panel or drawer covers
  * @returns {(affected: { conceptIds: string[], arrowIds: string[] }) => void} reveal
  */
 export function useRevealAffectedNodes({
-  nodes, visibleConceptIds, visibleArrowIds, select, selectArrow, getInsetLeft = () => 0,
+  nodes, visibleConceptIds, visibleArrowIds, select, selectArrow, getInsetLeft = () => 0, holdConcepts = NO_HOLD,
 }) {
   const { ydoc } = useYjs();
   const { getViewport, setViewport } = useReactFlow();
@@ -70,9 +73,11 @@ export function useRevealAffectedNodes({
       show();
       return undefined;
     }
+    // A concept the filter hides has no node: hold it, and its node arrives.
+    holdConcepts(wanted.filter((id) => !byId.has(id)));
     const timer = setTimeout(show, Math.max(0, pending.since + NODE_WAIT_MS - Date.now()));
     return () => clearTimeout(timer);
-  }, [pending, nodes, visibleConceptIds, visibleArrowIds, ydoc, select, selectArrow, getInsetLeft, getViewport, setViewport, store]);
+  }, [pending, nodes, visibleConceptIds, visibleArrowIds, ydoc, select, selectArrow, getInsetLeft, holdConcepts, getViewport, setViewport, store]);
 
   return reveal;
 }

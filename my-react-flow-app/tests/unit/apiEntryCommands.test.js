@@ -146,6 +146,7 @@ describe('command registry', () => {
       'navigation.deselectAll',
       'view.fitMap',
       'view.zoomTo100',
+      'search.focus',
     ].sort());
   });
 });

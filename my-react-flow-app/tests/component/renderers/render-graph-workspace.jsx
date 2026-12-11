@@ -32,7 +32,7 @@ import { useGraphUndoControls } from '@/hooks/useGraphUndoControls';
 import { useGraphUndo } from '@/hooks/useGraphUndo';
 import { useHistoryShortcuts } from '@/hooks/useHistoryShortcuts';
 import { createEntityRecord, createEdgeRecord, readGraphRecord, replaceGraphType } from '@/yjs/graphRecords';
-import { createGraphProjection } from '@/utils/graphProjection';
+import { collectHiddenNeighbours, createGraphProjection } from '@/utils/graphProjection';
 import { isPlainNodeClick } from '@/utils/conceptClick';
 import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
@@ -41,12 +41,17 @@ import { useGraphLayoutTools } from '@/hooks/useGraphLayoutTools';
 import { GraphLayoutOverlay } from '@/components/GraphLayoutOverlay';
 import { applyFlowNodeChanges, restoreNodePositions } from '@/utils/flowNodeChanges';
 import { useYjs } from '@/contexts/YjsContext';
-import schema from '../../fixtures/musicSchema.json';
+import musicSchema from '../../fixtures/musicSchema.json';
 import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
 import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
 import { graphNoticeAtom } from '@/store/graphNoticeAtom';
 import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
 import { contextMenuTargetIds } from '@/commands/targeting';
+import { SearchBox } from '@/components/SearchBox';
+import { useMapFilter, usePublishHeldIds, usePublishHiddenNeighbours } from '@/hooks/useMapFilter';
+import { usePublishDuplicateTitle } from '@/hooks/usePublishDuplicateTitle';
+import { subsetInitialValues, suggestedTypeName } from '@/search/prefill';
+import { useMapSearch, useSearchShortcut } from '@/hooks/useMapSearch';
 
 const DEFAULT_ENTITIES = [
   { concept_uuid: 'entity-a', type_name: 'musician', label: 'Luna Rivers', has_wiki: true, position_x: 40, position_y: 60 },
@@ -76,6 +81,7 @@ function createAwareness(states = new Map()) {
 const NOOP = () => {};
 // The renderer shows every concept, as a knowledgebase without a subset does.
 const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
+const NO_HIDDEN_NEIGHBOURS = new Map();
 
 /**
  * Opt-in production clipboard wiring for clipboard scenarios. Mounted inside
@@ -85,7 +91,7 @@ const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
  */
 function ClipboardBridge({
   ydoc, kbSlug, canMutate, nodes, insertGraphFragment, deleteEntities, capacityError, getSelectedIds, selectExactly,
-  getFocusedConceptId, cancelPendingFocus, onFocusedConceptRemoved, requestDelete, onReady,
+  getFocusedConceptId, cancelPendingFocus, onFocusedConceptRemoved, requestDelete, onReady, holdConcepts, schema,
 }) {
   const { screenToFlowPosition } = useReactFlow();
   const canvas = useCanvasClipboard({
@@ -103,6 +109,7 @@ function ClipboardBridge({
     insertGraphFragment,
     deleteEntities,
     requestDelete,
+    holdConcepts,
   });
   useEffect(() => {
     onReady({ canvas, screenToFlowPosition });
@@ -128,10 +135,9 @@ registerBuiltinCommands();
 
 // The graph history and layout wiring of App's FlowContent: the same hooks, over this renderer's node and arrow state.
 function UndoLayer({
-  nodes, edges, arrowIds, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
+  nodes, edges, arrowIds, subsetIds, holdConcepts, setNodes, clearArrowSelection, selectArrow, coveringPanelWidth, sharedDrawerOpen, setContextMenu, onLayoutReady,
   selectedId, clearCcn, clipboard, layoutTools, onAnimatingChange,
 }) {
-  const visibleConceptIds = useMemo(() => new Set(nodes.map((node) => node.id)), [nodes]);
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
   const contextMenuOpenRef = useRef(false);
   const { fitView } = useReactFlow();
@@ -150,8 +156,9 @@ function UndoLayer({
   useEffect(() => { onLayoutReady({ runAutoSeededLayout }); }, [runAutoSeededLayout, onLayoutReady]);
   const { history, feedback } = useGraphUndoControls({
     nodes,
-    visibleConceptIds,
+    visibleConceptIds: subsetIds,
     visibleArrowIds,
+    holdConcepts,
     setNodes,
     clearArrowSelection,
     selectArrow,
@@ -178,6 +185,41 @@ function UndoLayer({
   );
 }
 
+/**
+ * Opt-in search box. Mounted inside the Jotai and React Flow providers so it runs the same `useMapSearch` as
+ * App; only how this renderer opens a concept and stores selection is supplied here.
+ */
+function SearchLayer({ schema, filter, inputRef, nodes, setNodes, clearArrowSelection, openConcept, insetLeft }) {
+  const getInsetLeft = useCallback(() => insetLeft, [insetLeft]);
+  const search = useMapSearch({
+    filter, inputRef, schema, nodes, setNodes, clearArrowSelection, openConcept, getInsetLeft,
+  });
+  // The graph pane is the first grid column here (App's is the whole window): the box centres over it, not over the detail panel.
+  return (
+    <div style={{ position: 'absolute', gridColumn: 1, gridRow: 1, inset: 0, pointerEvents: 'none' }}>
+      <SearchBox search={search} filter={filter} insetLeft={insetLeft} />
+    </div>
+  );
+}
+
+/** The held concepts for the cards; the renderer calls `useMapFilter` above the Jotai provider the cards read. */
+function HeldPublisher({ heldIds }) {
+  usePublishHeldIds(heldIds);
+  return null;
+}
+
+/** The duplicate-title lookup and message for the cards, which read them through the store. */
+function DuplicateTitlePublisher({ filter }) {
+  usePublishDuplicateTitle(filter);
+  return null;
+}
+
+/** The `+N` counts for the cards, as `App` publishes them from the projection. */
+function HiddenNeighboursPublisher({ hiddenNeighbours, holdConcepts }) {
+  usePublishHiddenNeighbours(hiddenNeighbours, holdConcepts);
+  return null;
+}
+
 export function GraphWorkspace(props) {
   return (
     <ReactFlowProvider>
@@ -190,6 +232,10 @@ function GraphWorkspaceBody({
   initialEntities = DEFAULT_ENTITIES,
   initialEdges = DEFAULT_EDGES,
   initialWiki = '# Luna Rivers',
+  // The team subset of the filter scenarios (a knowledge base's subset field and assigned values); every concept by default.
+  teamSubset = NO_SUBSET,
+  // The schema the document, the type menu's writes and the filter use; the music schema by default.
+  schema = musicSchema,
   initialDocumentState = null,
   onNavigate = NOOP,
   onDocumentReady = NOOP,
@@ -226,14 +272,23 @@ function GraphWorkspaceBody({
   minZoom = 0.5,
   // Opt-in: App's window-level Escape listener.
   appKeyboard = false,
+  // Opt-in: the search box and the filter over this renderer's concepts. App keeps the filter text in the URL;
+  // this renderer has no router, so the same hook gets it from local state.
+  searchBox = false,
+  initialFilter = '',
+  // The concept that is open at the start (the CCN): the first one by default, `null` for none, as App starts.
+  initialOpenId = String(initialEntities[0].concept_uuid),
 }) {
-  const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
+  const [selectedId, setSelectedId] = useState(initialOpenId);
   const [entitiesState, setEntitiesState] = useState(initialEntities);
   const [edgesState, setEdgesState] = useState(initialEdges);
   const [selectedIds, setSelectedIds] = useState(() => new Set(initialSelectedIds));
   const [menuState, setMenuState] = useState(null);
   const createdCountRef = useRef(0);
   const [tsmOpen, setTsmOpen] = useState(false);
+  const [filterText, setFilterText] = useState(initialFilter);
+  const filterSource = useMemo(() => ({ filterText, setFilterText }), [filterText]);
+  const searchInputRef = useRef(null);
   const pendingWikiNodeRef = useRef(null);
   const pendingNavigationRef = useRef(null);
   useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
@@ -273,7 +328,7 @@ function GraphWorkspaceBody({
     document.getMap('wikis').set(primaryId, 'registered');
     document.getXmlElement(`wiki-root-${primaryId}`).setAttribute('seed-markdown', initialWiki);
     return document;
-  }, [initialDocumentState, initialEdges, initialEntities, initialWiki]);
+  }, [initialDocumentState, initialEdges, initialEntities, initialWiki, schema]);
   const provider = useMemo(() => {
     if (!realProvider) {
       return { awareness: createAwareness(collaborators), document: ydoc, synced: true, on: NOOP, off: NOOP };
@@ -419,7 +474,7 @@ function GraphWorkspaceBody({
         return ydoc.getMap('entities').get(String(id))?.get('typed') ?? null;
       },
     };
-  }, [canUserMutate, collaborationSession.editBlockAt, editingState, graphUndo, initialEntities, initialWiki, onEntitiesChange, provider, store,
+  }, [canUserMutate, collaborationSession.editBlockAt, editingState, graphUndo, initialEntities, initialWiki, onEntitiesChange, provider, schema, store,
     userMutationGuard, ydoc, writeEntityField, startLabelInput, commitLabelInput, cancelLabelInput, syncAllPositions]);
 
   // The Changes consumer must see replacement records through current flat
@@ -566,6 +621,8 @@ function GraphWorkspaceBody({
       setEntitiesState((current) => [...current, entity]);
       setEdgesState((current) => [...current, edge]);
       pendingWikiNodeRef.current = conceptUuid;
+      // A concept you create stays on a filtered map until you refresh.
+      mapFilter.holdConcepts([conceptUuid]);
       setTimeout(() => setTsmOpen(true), 80);
       result = { conceptUuid, edgeUuid };
     });
@@ -577,11 +634,45 @@ function GraphWorkspaceBody({
     setTsmOpen(false);
     pendingWikiNodeRef.current = null;
     if (conceptUuid && typeName !== 'unidentified_flying_concept') {
-      yjs.updateEntityType(conceptUuid, typeName);
+      // As App's `selectEntityType`: the subset field the type owns gets the team's or the filter's domain.
+      const current = readGraphRecord(ydoc.getMap('entities').get(conceptUuid));
+      const initialValues = subsetInitialValues({ schema, typeName, graphSubset: teamSubset, current, filterTerms: mapFilter.terms });
+      yjs.updateEntityType(conceptUuid, typeName, initialValues);
     }
   };
 
-  const nodes = entitiesState.map((entity) => ({
+  // The filter, as App wires it: the team subset is everything here, and the canvas draws what the filter shows.
+  const mapFilter = useMapFilter({
+    source: filterSource,
+    entities: entitiesState,
+    schema,
+    schemaReady: true,
+    graphSubset: teamSubset,
+    openId: selectedId,
+  });
+  const hiddenNeighbours = useMemo(
+    () => (mapFilter.active
+      ? collectHiddenNeighbours(edgesState, mapFilter.subsetIds, mapFilter.shownIds, undefined)
+      : NO_HIDDEN_NEIGHBOURS),
+    [edgesState, mapFilter.active, mapFilter.shownIds, mapFilter.subsetIds],
+  );
+  const shownEntitiesState = useMemo(
+    () => (mapFilter.active ? entitiesState.filter((entity) => mapFilter.shownIds.has(String(entity.concept_uuid))) : entitiesState),
+    [entitiesState, mapFilter.active, mapFilter.shownIds],
+  );
+  const drawnEdgesState = useMemo(
+    () => (mapFilter.active
+      ? edgesState.filter((edge) => mapFilter.shownIds.has(String(edge.source_concept_uuid))
+        && mapFilter.shownIds.has(String(edge.target_concept_uuid)))
+      : edgesState),
+    [edgesState, mapFilter.active, mapFilter.shownIds],
+  );
+  // A hidden concept is never selected: hiding a selected one deselects it (App keeps selection in the nodes it drops).
+  if (mapFilter.active && [...selectedIds].some((id) => !mapFilter.shownIds.has(id))) {
+    setSelectedIds(new Set([...selectedIds].filter((id) => mapFilter.shownIds.has(id))));
+  }
+
+  const nodes = shownEntitiesState.map((entity) => ({
     id: String(entity.concept_uuid),
     type: 'concept',
     position: localPositions?.get(String(entity.concept_uuid)) ?? { x: Number(entity.position_x), y: Number(entity.position_y) },
@@ -597,7 +688,7 @@ function GraphWorkspaceBody({
   });
 
 
-  const edges = edgesState.map((edge) => ({
+  const edges = drawnEdgesState.map((edge) => ({
     id: String(edge.arrow_uuid),
     source: String(edge.source_concept_uuid),
     target: String(edge.target_concept_uuid),
@@ -605,7 +696,7 @@ function GraphWorkspaceBody({
     zIndex: 5,
   }));
   const projectedInput = realSharedDrawer ? {
-    normalizedGraphEdges: edges.map((edge, index) => ({ ...edgesState[index], ...edge })),
+    normalizedGraphEdges: edges.map((edge, index) => ({ ...drawnEdgesState[index], ...edge })),
     topologyNodes: nodes, topologyEdges: edges,
   } : null;
   const renderedEdges = projectedInput ? graphProjection.projectEdges(
@@ -657,7 +748,9 @@ function GraphWorkspaceBody({
     setContextMenu: setMenuState,
     contextMenuOpenRef,
     clearCcn,
+    focusSearch: () => searchInputRef.current?.focus(),
   });
+  useSearchShortcut(dispatch);
   const { onBeforeDelete, onNodesDelete, onContextDeleteNodes } = useConceptDeletion({
     deleteEntities,
     dispatch,
@@ -673,10 +766,13 @@ function GraphWorkspaceBody({
   return (
     <JotaiProvider store={store}>
       <YjsProvider value={yjs}>
+        <HeldPublisher heldIds={mapFilter.heldIds} />
+        <DuplicateTitlePublisher filter={mapFilter} />
+        <HiddenNeighboursPublisher hiddenNeighbours={hiddenNeighbours} holdConcepts={mapFilter.holdConcepts} />
         <div
           ref={layoutContainerRef}
           data-testid="graph-workspace"
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650, ...(undoToolbar ? { position: 'relative' } : {}) }}
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: 1000, height: 650, ...(undoToolbar || searchBox ? { position: 'relative' } : {}) }}
           onKeyDown={(event) => {
             if (event.key === 'Escape' && event.target.closest?.('[contenteditable="true"]')) {
               setSelectedId(null);
@@ -783,6 +879,8 @@ function GraphWorkspaceBody({
                 deleteEntities={deleteEntities}
                 capacityError={binding.capacityError}
                 requestDelete={onContextDeleteNodes}
+                holdConcepts={mapFilter.holdConcepts}
+                schema={schema}
                 {...clipboardHandlers}
               />
             )}
@@ -797,7 +895,9 @@ function GraphWorkspaceBody({
               <UndoLayer
                 nodes={nodes}
                 edges={edges}
-                arrowIds={edgesState.map((edge) => String(edge.arrow_uuid))}
+                arrowIds={drawnEdgesState.map((edge) => String(edge.arrow_uuid))}
+                subsetIds={mapFilter.subsetIds}
+                holdConcepts={mapFilter.holdConcepts}
                 setNodes={setFlowNodes}
                 clearArrowSelection={clearArrowSelection}
                 selectArrow={selectArrow}
@@ -810,6 +910,18 @@ function GraphWorkspaceBody({
                 clipboard={clipboardToolbar ? clipboardBridge?.canvas.toolbar : null}
                 layoutTools={layoutTools}
                 onAnimatingChange={setLayoutAnimating}
+              />
+            )}
+            {searchBox && (
+              <SearchLayer
+                schema={schema}
+                filter={mapFilter}
+                inputRef={searchInputRef}
+                nodes={nodes}
+                setNodes={setFlowNodes}
+                clearArrowSelection={clearArrowSelection}
+                openConcept={(id) => { setSelectedId(String(id)); onNavigate(String(id)); }}
+                insetLeft={coveringPanelWidth === null ? 0 : coveringPanelWidth + 24}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (
@@ -854,6 +966,7 @@ function GraphWorkspaceBody({
             anchorPosition={{ x: 500, y: 300 }}
             mode="creation"
             currentTypeName="unidentified_flying_concept"
+            suggestedTypeName={suggestedTypeName(mapFilter.terms, schema.concept_types.map((type) => type.type_name))}
             onSelect={selectWikiEntityType}
           />
           {/* Keep the absolute detail panel inside its own grid column. */}
@@ -865,7 +978,7 @@ function GraphWorkspaceBody({
                 nodePosition={nodes.find((node) => node.id === selectedId)?.position ?? { x: 0, y: 0 }}
                 viewport={{ x: 0, y: 0, zoom: 1 }}
                 graphEdges={edgesState}
-                visibleEntityIds={new Set(entitiesState.map((entity) => String(entity.concept_uuid)))}
+                visibleEntityIds={mapFilter.subsetIds}
                 onClose={() => setSelectedId(null)}
                 onWikiLinkClick={(payload) => {
                   const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : payload;
@@ -881,7 +994,7 @@ function GraphWorkspaceBody({
                 entityId={selectedId}
                 entities={entitiesState}
                 edges={edgesState}
-                visibleEntityIds={new Set(entitiesState.map((entity) => String(entity.concept_uuid)))}
+                visibleEntityIds={mapFilter.subsetIds}
                 onWikiLinkClick={(payload) => {
                   const targetId = typeof payload === 'object' && payload !== null ? payload.targetId : payload;
                   setSelectedId(String(targetId));

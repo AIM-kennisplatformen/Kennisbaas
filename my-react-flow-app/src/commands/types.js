@@ -130,4 +130,5 @@
  * @property {(options?: {clearNodeSelection?: boolean}) => void} clearCcn
  * @property {() => void} closeDetailPanel
  * @property {(nodeId: string) => void} dispatchRenameNode
+ * @property {() => void} focusSearch - Put the cursor in the search box
  */

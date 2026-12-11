@@ -29,6 +29,8 @@ const FILTER_THRESHOLD = 4;
  * - anchorPosition  {{ x: number, y: number }}   Screen-space position to anchor the popover.
  * - mode            {'creation' | 'change-type'} Determines Escape behaviour.
  * - currentTypeName {string}                     The current type_name of the target node.
+ * - suggestedTypeName {string | null}              The type that is highlighted when the menu opens in creation mode, so that
+ *                                                  `Enter` chooses it (the filter's one `type:` value).
  * - onSelect        {(typeName: string) => void} Called when a type is chosen.
  * - onCancel        {() => void}                 Called when the operation is cancelled (change-type mode only).
  */
@@ -37,6 +39,7 @@ export function TypeSelectorMenu({
   anchorPosition,
   mode = 'creation',
   currentTypeName,
+  suggestedTypeName = null,
   onSelect,
   onCancel,
 }) {
@@ -152,7 +155,9 @@ export function TypeSelectorMenu({
         }}
         data-testid="type-selector-menu"
       >
+        {/* The menu mounts its list when it opens, so the default value is the highlight it opens with. */}
         <Command
+          defaultValue={mode === 'creation' ? suggestedTypeName ?? undefined : undefined}
           shouldFilter={true}
           className="rounded-lg border-none shadow-none"
         >
@@ -161,6 +166,21 @@ export function TypeSelectorMenu({
             Choose a type for this concept
           </p>
 
+          {/* Filter input — always in DOM for cmdk keyboard nav,
+              but visually hidden when there are few types */}
+          <div className={showFilter ? '' : 'sr-only'}>
+            <CommandInput
+              aria-label="Filter types"
+              placeholder="Filter types…"
+              value={search}
+              onValueChange={setSearch}
+              className="text-xs h-8"
+              data-testid="tsm-search-input"
+            />
+          </div>
+
+          {/* One list for every item: cmdk finds the highlighted item through the last list it mounts, so a second
+              list for "Keep it untyped" would leave Enter nothing to choose among the types. */}
           <CommandList className="max-h-[260px]">
             <CommandEmpty className="py-3 text-xs">No types found.</CommandEmpty>
 
@@ -190,26 +210,11 @@ export function TypeSelectorMenu({
                 );
               })}
             </CommandGroup>
-          </CommandList>
 
-          {/* Filter input — always in DOM for cmdk keyboard nav,
-              but visually hidden when there are few types */}
-          <div className={showFilter ? '' : 'sr-only'}>
-            <CommandInput
-              aria-label="Filter types"
-              placeholder="Filter types…"
-              value={search}
-              onValueChange={setSearch}
-              className="text-xs h-8"
-              data-testid="tsm-search-input"
-            />
-          </div>
-
-          {/* UFC — at the bottom; only shown when the node is currently UFC */}
-          {showUfc && (
-            <>
-              <CommandSeparator />
-              <CommandList>
+            {/* UFC — at the bottom; only shown when the node is currently UFC */}
+            {showUfc && (
+              <>
+                <CommandSeparator />
                 <CommandGroup>
                   <CommandItem
                     value={UFC_TYPE_NAME}
@@ -232,9 +237,9 @@ export function TypeSelectorMenu({
                     </span>
                   </CommandItem>
                 </CommandGroup>
-              </CommandList>
-            </>
-          )}
+              </>
+            )}
+          </CommandList>
         </Command>
       </PopoverContent>
     </Popover>

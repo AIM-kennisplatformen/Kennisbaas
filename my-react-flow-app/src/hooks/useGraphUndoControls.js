@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { getDetailPanelFrame, getSharedDrawerWidth } from '../utils/flowLayoutGeometry';
+import { getCoveredLeftInset } from '../utils/flowLayoutGeometry';
 import { applyNodesSelection } from '../utils/flowNodeChanges';
 import { useGraphHistory } from './useGraphHistory';
 import { useRevealAffectedNodes } from './useRevealAffectedNodes';
@@ -17,7 +17,8 @@ import { useRevealAffectedNodes } from './useRevealAffectedNodes';
  *
  * @param {Object} options
  * @param {Object[]} options.nodes - the current React Flow nodes
- * @param {Set<string>} options.visibleConceptIds - the concepts the canvas shows
+ * @param {Set<string>} options.visibleConceptIds - the concepts of the team subset (a filter does not narrow them)
+ * @param {(conceptIds: string[]) => void} [options.holdConcepts] - holds a concept the filter hides before it is selected
  * @param {Set<string>} options.visibleArrowIds - the arrows the canvas shows
  * @param {(update: (nodes: Object[]) => Object[]) => void} options.setNodes - React Flow's node state setter
  * @param {() => void} options.clearArrowSelection - an arrow selection must not outlive a new node selection
@@ -29,7 +30,7 @@ import { useRevealAffectedNodes } from './useRevealAffectedNodes';
  * @returns {{ history: import('../commands/types').GraphHistory, feedback: { text: string, id: number } | null, notify: (text: string) => void }}
  */
 export function useGraphUndoControls({
-  nodes, visibleConceptIds, visibleArrowIds, setNodes, clearArrowSelection, selectArrow,
+  nodes, visibleConceptIds, visibleArrowIds, holdConcepts, setNodes, clearArrowSelection, selectArrow,
   detailPanelOpen, detailPanelWidth, sharedDrawerOpen, layoutRun,
 }) {
   const select = useCallback((conceptIds) => {
@@ -44,19 +45,13 @@ export function useGraphUndoControls({
   }, [selectArrow, setNodes]);
 
   // A concept behind the detail panel or the drawer is not on screen.
-  const getInsetLeft = useCallback(() => Math.max(
-    detailPanelOpen
-      ? getDetailPanelFrame({
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        panelWidth: detailPanelWidth,
-      }).right
-      : 0,
-    sharedDrawerOpen ? getSharedDrawerWidth(window.innerWidth) : 0,
-  ), [detailPanelOpen, detailPanelWidth, sharedDrawerOpen]);
+  const getInsetLeft = useCallback(
+    () => getCoveredLeftInset({ detailPanelOpen, detailPanelWidth, sharedDrawerOpen }),
+    [detailPanelOpen, detailPanelWidth, sharedDrawerOpen],
+  );
 
   const reveal = useRevealAffectedNodes({
-    nodes, visibleConceptIds, visibleArrowIds, select, selectArrow: selectOneArrow, getInsetLeft,
+    nodes, visibleConceptIds, visibleArrowIds, select, selectArrow: selectOneArrow, getInsetLeft, holdConcepts,
   });
   return useGraphHistory(reveal, layoutRun);
 }
