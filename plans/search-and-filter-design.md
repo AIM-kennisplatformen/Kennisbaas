@@ -1,0 +1,281 @@
+# Search and filter on the map: design
+
+Status: design for review, 10 Dec 2026. Branch `search-and-filter`.
+Scope: the editor's map, concepts only. Frontend (`my-react-flow-app`). No server, schema or WebSocket-contract change, no new dependency.
+Covers the editor part of [#119](https://github.com/AIM-kennisplatformen/Kennisbaas/issues/119) (search) and [#120](https://github.com/AIM-kennisplatformen/Kennisbaas/issues/120) (filters). Section 12 lists the acceptance criteria of those issues that this design does not meet.
+Implementation steps: [search-and-filter-implementation.md](search-and-filter-implementation.md).
+
+## 0. Decisions at a glance
+
+| Topic | Decision |
+| --- | --- |
+| Model | One search box. Its query can be used three ways: go to one concept, select all matches, or show only the matches. |
+| Search | Selects. Never hides anything. |
+| Filter | Hides concepts that do not match. Relations to a hidden concept are not drawn. |
+| Subject | Concepts only. Relations are not searched or filtered. |
+| Query | Bare words match the title. `key:value` terms match fields. Keys and existing values are offered while typing. |
+| Key spelling | `birth_year`, `birthYear`, `birth-year`, `"birth year"` and the field's label all name the same field. |
+| New and edited concepts | A concept you create, paste, open or edit stays on the map when it does not match. It leaves on **Refresh**, on a filter change or on reload. |
+| Prefill | A filter on exactly one type preselects that type for a new concept. A filter on exactly one domain fills in that domain. Nothing else is prefilled. |
+| Persistence | The filter is in the URL (`?filter=`). It survives reload and can be shared. Each filter change is a browser history entry. |
+| Shortcut | `/` on the map puts the cursor in the search box. |
+| Layout | The **Layout** menu already acts on the selection only, and hidden concepts are never selected. Nothing changes. |
+| Hidden relations | A card shows `+N` when N of its related concepts are hidden by the filter. Clicking it shows them. |
+| Duplicate titles | Naming a concept like one the filter hides gives a message with **Show it**. |
+| Wiki text | Not searched in this version. The `wiki:` key is reserved for it. |
+
+## 1. Vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| Open concept | The concept whose page is open in the detail panel (CCN in the code). |
+| Selection | The cards selected with Shift-click, a box or `Mod+A`. |
+| Team subset | The domains an administrator assigned to the team. It decides which concepts a team may see. |
+| Query | The text in the search box: terms separated by spaces. |
+| Draft | The query being typed. It selects or highlights, and hides nothing. |
+| Filter | The applied query. It hides. It is the only part stored in the URL. |
+| Match | A concept for which the query is true. |
+| Shown | Inside the team subset, and a match of the filter or held. With no filter, every concept in the team subset is shown. |
+| Hidden | Inside the team subset, not shown. |
+| Held | Shown although it does not match the filter. |
+
+"Visible" keeps its existing meaning in the manual: inside the viewport.
+
+## 2. Findings that drive the design
+
+1. **One visibility set serves two purposes today.** `getVisibleGraphEntities` (`utils/graphProjection.js`) applies the team subset. Its result, `visibleEntityIds`, feeds the canvas and also `WikiLinkStatusPlugin` (a link to a concept outside the set reads "This concept is outside your team's domains"), `UnmentionedRelations`, the Changes links (`navigationTargets`) and `useRevealAffectedNodes`. A filter that reuses this set would mislabel wiki links and stop undo from revealing concepts.
+2. **A concept with no domain is already kept visible** by the subset rule, and `selectEntityType` (`App.jsx`) already fills in the domain when the team has exactly one. Holding and prefill follow existing behaviour.
+3. **A new concept is `unidentified_flying_concept` titled `????`.** It fails any type or field filter at the moment it is created. So does a concept created from a wiki link.
+4. **Fields belong to types.** The schema payload lists `base_attributes` and, per concept type, `attributes[]` with `name`, `label`, `value_type` (`string`, `integer`, `double`, `boolean`, `datetime`), `multi_valued` and sometimes `options`. There is no field `year`; the music schema has `birth_year`, `formed_year` and `release_year`.
+5. **The URL already carries the open concept** as `/kb/:slug/node/:id`. Three `navigate()` calls in `App.jsx` build that path by hand and drop the query string: `clearCcn`, the open-concept-to-URL effect, and the fallback for a concept that does not exist.
+6. **The parts exist.** `components/ui/command.jsx` (cmdk 1.1), `components/ui/popover.jsx`, `utils/fuzzyMatch.js` (fuzzysort), `components/Hint.jsx`, and the `?` key guard in `help/helpShortcut.js`.
+7. **Selection is destructive.** `Backspace` deletes the selection without asking, and `Mod+A` selects every card including those off screen.
+8. **The detail panel renames a duplicate title to "Title (2)" without saying so** (`ensureUniqueLabel`); renaming on the card does not check at all.
+9. **The automatic first layout of a seeded knowledge base waits until every concept has a measured card** (`nodes.length === entities.length`). A filter that removes cards would block it forever.
+10. **All concepts and wiki pages are in the browser's shared document** once the map has loaded (`hydrateWikiRoots` writes every wiki root at load; read in the code, not run). Search can therefore run in the browser.
+
+## 3. The query language
+
+### Terms
+
+| Form | Meaning |
+| --- | --- |
+| `miles` | The title contains "miles". |
+| `"miles davis"` | The title contains that phrase. |
+| `birth_year:1924` | The field equals the value. |
+| `birth_place:new*` | `*` stands for any text, at either end or both. |
+| `birth_year:>1900`, `>=`, `<`, `<=` | Comparison, for numbers and dates. |
+| `birth_year:1920..1929` | Range, both ends included. |
+| `birth_year:*` | The field has a value. |
+| `-birth_year:*` | The field has no value, or the concept's type does not have the field. |
+| `-type:band` | Negation of any term, including a bare word. |
+| `type:band,musician` | Several values for one key: any of them. |
+
+Rules:
+
+- Different keys must all match. The same key given twice means either value, and is written back as one comma list. Negated terms must all hold.
+- Text compares without regard to case or accents. A value with a space or a comma takes quotes: `birth_place:"New Orleans"`.
+- A multi-valued field matches when any of its values matches. Negated, none may match.
+- A date value may be a year, a year and month, or a full date; it matches every moment inside that period.
+- Booleans accept `true`, `false`, `yes` and `no`.
+- A concept whose type does not have the field never matches a positive term on it.
+
+### Keys
+
+| Key | Matches |
+| --- | --- |
+| Any field name of the schema | That field, on the types that have it. |
+| `title`, `description` | The two fields every concept has. A bare word is short for `title:*word*`. |
+| `type` | The concept type. `type:untyped` is the concept without a type. |
+| `domain` | The knowledge base's subset field, when it has one. The field's own name and label work too. |
+| `is` | `is:unfinished` and `is:finished`, by the rule the To-do tab uses. |
+| `has` | `has:wiki`. |
+| `wiki` | Reserved. In this version it is reported as "not available yet". |
+
+Reserved keys win over a schema field of the same name. The music schema has no such field; the demand and culinary schemas were not checked, and the catalogue reports a collision when it finds one (implementation step 2).
+
+### Spelling of keys
+
+A key is compared after lowercasing it and removing everything except letters and digits. `birth_year`, `birthYear`, `birth-year`, `Birth Year` (the label) and `birthyear` are the same key. Type names and option values in `type:` and `domain:` compare the same way.
+
+A key with a space needs help, because a space ends a term:
+
+- In the search box, choosing the key from the suggestions writes it for you.
+- In typed or pasted text, quote it: `"birth year":1924`.
+- Without quotes, the words directly before the colon are joined to the key when that makes a known field, longest first. `miles birth year:1924` is the title word `miles` and the field `birth_year`.
+
+The filter is always written back in one form, the schema's field name: `birth_year:1924`.
+
+### Short keys
+
+When a key is not a field but is one whole word of several field names, it stands for all of them. `year:1924` matches a concept whose `birth_year`, `formed_year` or `release_year` is 1924. The chip reads "year (3 fields)". This makes the example in the original request work without knowing the schema.
+
+### Terms that cannot be used
+
+An unknown key, or a value that does not fit the field's type (`birth_year:abc`), becomes a chip marked as a problem. It takes no part in matching and can be removed. A link saved before a field was renamed therefore shows a flagged chip, never an empty map without explanation.
+
+## 4. The search box
+
+Placement: top centre of the part of the map that the detail panel leaves free. At rest it is a pill reading "Search or filter" with a `/` key chip. To be confirmed on screen in implementation step 7.
+
+### Suggestions while typing
+
+| You type | The list offers |
+| --- | --- |
+| Nothing | Keys: `type`, `domain`, `is`, `has`, then the fields. |
+| A word | Concepts whose title resembles it (typo-tolerant), fields whose name or label resembles it, and fields that hold it as a value, each with a count. |
+| A key and a colon | The values that field has on the map, each with the number of concepts, most frequent first. Numbers and dates also offer ranges. |
+| A key, a colon and some text | Those values narrowed to the text. |
+
+- A count is the number of matches the draft would have with that value added. A value that would leave nothing is not offered.
+- A completed `key:value` becomes a chip. `Backspace` at the start of the text turns the last chip back into text. Clicking a chip's key or value reopens its list.
+- Typed and pasted text follow the same language; nobody has to use the list.
+
+### What a query does
+
+| Action | Trigger | Result |
+| --- | --- | --- |
+| Highlight | Typing | Matches on the map get a ring. The box shows the count. Nothing is selected. |
+| Select | `Enter` | Every shown match is selected. The map moves only when they are not all in view. The cursor stays in the box. |
+| Go to | `Enter` on a concept row, or a click | That concept is opened and brought into view. |
+| Show only | `Shift+Enter`, or the **Show only** button | The draft's terms are added to the filter and the draft is emptied. |
+
+- The cursor stays in the box after **Select**, so that a following `Backspace` edits the text and cannot delete the selection.
+- `Esc` closes the list. A second `Esc` returns to the map and keeps the draft. `Esc` never clears the filter or the selection made from the box.
+- `Tab` completes the highlighted key or value.
+- With a filter applied, **Select** and **Highlight** act on shown concepts. When matches are hidden the box says so: "12 more are hidden by the filter" with **Show them**, which holds and selects them. A concept row for a hidden concept is marked "hidden by the filter"; choosing it opens the concept, which holds it.
+- No match: "No concept matches", plus the hidden-matches line when it applies. While the last word has no colon and no space after it, the message waits, because the word may still become a key (`bir` → `birth_year:`).
+
+### The `/` key
+
+- It acts on the typed character, so it works where `/` needs Shift (German: Shift+7).
+- It is ignored in text fields, in the wiki, inside dialogs, menus and popovers, while a modal is open, during IME composition and with Ctrl or ⌘ held. This is the guard `?` already uses.
+- It cancels the browser's default, or Firefox opens Quick Find.
+
+## 5. The filter
+
+### The filter row
+
+A row under the search box, present while a filter is applied:
+
+`type musician ×` `birth_year 1920..1929 ×` · 42 of 310 shown · 3 outside filter · **Refresh** · **Clear**
+
+- "310" is the number of concepts in the team subset.
+- Removing a chip, changing its value, **Clear** and **Show only** each apply at once.
+- "outside filter" and **Refresh** appear only while concepts are held.
+- A filter that matches nothing shows a message in the middle of the map: "No concept matches this filter" with **Clear filter**.
+
+### What a filter changes
+
+| Area | Behaviour |
+| --- | --- |
+| Cards | Hidden concepts are not drawn. |
+| Relations | A relation with a hidden end is not drawn. |
+| Selection | A hidden concept is never selected. Hiding a selected concept deselects it. |
+| `Mod+A` | Selects shown concepts. |
+| Delete, copy, cut, duplicate | Act on the selection, so on shown concepts only. |
+| **Fit map** | Fits the shown concepts. It does not clear the filter. |
+| **Layout** menu | Unchanged: it arranges the selection. |
+| Alignment guides | Come from shown cards only. |
+| Fading by distance from the open concept | Counted over shown concepts and drawn relations. |
+| To-do tab | Unchanged: lists every unfinished concept in the team subset. |
+| Wiki links, link suggestions, relations not mentioned in the text | Unchanged: they follow the team subset, never the filter. |
+| Changes tab | Unchanged. |
+| Undo history | A filter change is not an undo step. |
+| Collaborators | See nothing of it. The filter writes nothing to the shared document. |
+| Editing paused | Search and filter keep working. |
+
+A filter can only reduce what the team subset allows.
+
+## 6. Concepts that do not match
+
+```mermaid
+stateDiagram-v2
+    [*] --> Matching: matches the filter
+    [*] --> Hidden: does not match
+    [*] --> Held: you create, paste or duplicate it
+    Hidden --> Matching: an edit makes it match
+    Hidden --> Held: you open it or show it
+    Matching --> Held: an edit makes it stop matching
+    Held --> Matching: an edit makes it match
+    Held --> Hidden: Refresh, filter change, reload
+```
+
+- **Entering is live, leaving is not.** A hidden concept that starts to match appears at once, whoever edited it. A shown concept that stops matching stays, whoever edited it, until **Refresh**.
+- **What holds a concept:** creating it (double-click, context menu, from the wiki), pasting or duplicating it, opening it by any route (wiki link, To-do, Changes, a link, Back), an undo or redo that restores or changes it, **Show them**, **Show it** and the `+N` control.
+- **What does not:** a concept a collaborator creates that does not match stays hidden.
+- **The open concept is never hidden.** It stays held through **Refresh** and filter changes until another concept is opened or the panel is closed.
+- **Appearance:** a held card has a dashed outline and, on hover, the text "Does not match the filter. Stays until you refresh."
+- **Refresh** hides the held concepts that still do not match and deselects them.
+
+### Prefill
+
+| The filter contains | A new concept gets |
+| --- | --- |
+| Exactly one `type:` value, not negated | The type menu opens with that type highlighted, so `Enter` chooses it. |
+| Exactly one `domain:` value, not negated, that the team is assigned | That domain, written when a type with domains is chosen. |
+| Anything else | Nothing. The concept is held. |
+
+The domain is a real edit that collaborators see. Ranges and other fields are never prefilled, because the value would be invented.
+
+## 7. Hidden related concepts
+
+While a filter is applied, a shown card with relations to hidden concepts carries a small `+N` on its edge.
+
+- N counts concepts hidden by the filter. Concepts outside the team subset are never counted.
+- Clicking it holds those N concepts, so they and their relations appear.
+- Its tooltip and accessible name: "Show 3 hidden related concepts".
+- It does not change the card's measured size.
+
+## 8. Duplicate titles
+
+When a title is committed, on the card or in the panel, and a concept hidden by the filter has the same title (ignoring case and surrounding spaces), the filter row shows:
+
+"“Miles Davis” already exists but is hidden by the filter" · **Show it**
+
+- **Show it** holds that concept, selects it and brings it into view.
+- The message stays until it is dismissed or the filter changes.
+- A concept outside the team subset never triggers it.
+- The panel's existing "Title (2)" renaming is unchanged; the message then names the original title.
+
+## 9. The URL
+
+- The filter is the `filter` query parameter in its written-back form: `/kb/music/node/<id>?filter=type:musician birth_year:1920..1929` (encoded).
+- The draft, the selection and the held set are not in the URL.
+- Every filter change adds a browser history entry. Back returns to the previous filter; opening a concept is also an entry, as today. **Refresh** adds none.
+- Opening, closing or switching the open concept keeps the filter.
+- Switching knowledge base drops it, because keys belong to a schema.
+- A link that names a concept the filter hides opens it held.
+- While the automatic first layout of a newly seeded knowledge base has not finished, the filter is not applied. It applies when that layout completes.
+- Reload keeps the filter and releases every held concept except the open one.
+
+## 10. Accessibility
+
+- The search box is a combobox with a listbox of suggestions. All actions work from the keyboard.
+- Counts and messages ("42 of 310 shown", "No concept matches", the duplicate message) are announced through a polite live region.
+- Chips are buttons named by key and value; removal is a separate button named "Remove filter birth_year 1924".
+- The ring, the dashed outline and the problem chip are not conveyed by colour alone: the count, the tooltip text and a chip label carry the same information.
+- Icon-only controls use `components/Hint.jsx`.
+
+## 11. Decisions taken without you
+
+These follow from the agreed design but were not asked. Each can be reversed without touching the rest.
+
+1. **Short keys** (`year:` for three fields), section 3.
+2. **The cursor stays in the box after Enter**, to keep `Backspace` away from the selection, section 4.
+3. **Show only adds to the filter** and does not replace it, section 4.
+4. **Query parameter, not fragment.** `?filter=` reaches the Nginx access log on reload; `#filter=` would not. The query parameter matches `?help=` and works with the router as it is.
+5. **Typo tolerance applies to the concept rows only.** Select and Show only use plain "contains", so the result of a filter is predictable.
+6. **A filter change releases held concepts**, as Refresh does.
+
+## 12. Not in this version
+
+| Item | Reason |
+| --- | --- |
+| Wiki text search | Out of scope by decision. `wiki:` is reserved, and each concept row has room for a second line. |
+| Relations | Out of scope by decision. |
+| "Results are enforced server-side" (#119) | Not met. Search runs in the browser on the shared document. Server-side limits belong to #84. |
+| "Concept and everything within N steps" | Possible later as a key; `utils/graphTraversal.js` already computes distances. |
+| Remembering a filter for a next visit | Only the URL keeps it. |
+| The public site (#50, #109) | The query language, catalogue and matcher are plain modules that take concepts and a schema, so the public view can reuse them. Not wired here. |
+| Hidden cards and new positions | A concept created on an empty spot may sit on top of a hidden card. Visible after **Clear**. Accepted. |
