@@ -49,6 +49,8 @@ Run `test:all` from `my-react-flow-app/`. It runs frontend unit/component tests,
 Awareness lifecycle checks in ESM and CJS, provider-retention checks, Hocuspocus
 tests, script tests, backend non-integration tests, backend integration tests,
 then all E2E lanes. It stops at the first failure and returns that exit status.
+With `--keep-going` it runs every lane regardless and returns the exit status
+of the first lane that failed.
 Both integration and E2E use the existing stack owner to manage local Compose
 services. Use test data: these suites mutate the local databases.
 The stack owner acquires its lock before fingerprinting source files, so a
@@ -65,7 +67,8 @@ segment in bold in an interactive terminal.
 
 `PASS`, `FAIL`, and `SKIP` use white text on green, red, and blue backgrounds,
 respectively. The command summarizes each lane it started, even if a failure
-stops the run early. Zero-count labels in the summary are uncolored.
+stops the run early, and lists every lane it did not start as `not run`.
+Zero-count labels in the summary are uncolored.
 Redirected output uses plain text and prints a `RUNNING` line for each test
 start. Runner stdout and stderr overwrite
 `my-react-flow-app/test-output.txt` on each run. `--silent` hides npm's own
@@ -74,6 +77,7 @@ script banner without affecting what the runners log.
 ```bash
 cd my-react-flow-app
 npm --silent run test:all
+npm --silent run test:all -- --keep-going
 ```
 
 ## Deployment and frontend builds

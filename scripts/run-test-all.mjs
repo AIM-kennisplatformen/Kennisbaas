@@ -80,8 +80,12 @@ function startLane(name) {
   return { name, selected: 0, collected: false, skips: new Set(), active: new Map(), results: new Map(), counts: emptyCounts() };
 }
 
+/**
+ * Runs the lanes in order. By default the first failing lane stops the run; `keepGoing` runs every lane and returns
+ * the exit status of the first one that failed. The summary lists each lane that ran, then each lane that did not.
+ */
 export async function runTestSuites(suites, {
-  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout,
+  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout, keepGoing = false,
 } = {}) {
   const directory = mkdtempSync(path.join(tmpdir(), 'test-all-'));
   const eventFile = path.join(directory, 'events.ndjson');
@@ -109,8 +113,9 @@ export async function runTestSuites(suites, {
     const totals = emptyCounts();
     const summary = [];
     let code = 0;
+    let notRun = [];
 
-    for (const suite of suites) {
+    for (const [index, suite] of suites.entries()) {
       let lane = startLane(suite.name);
       let failedSublane = false;
       const errorLine = (name) => `ERROR [${name}] (see ${path.basename(logPath)})`;
@@ -188,21 +193,27 @@ export async function runTestSuites(suites, {
       draw();
 
       const timer = setInterval(drain, 40);
+      let exitCode;
       try {
-        code = await run(suite, log, eventFile);
+        exitCode = await run(suite, log, eventFile);
+        code ||= exitCode;
         drain();
       } finally {
         clearInterval(timer);
         render([]);
       }
       const lines = [];
-      if (lane) finishLane(code, lines);
-      else if (code && !failedSublane) lines.push(errorLine(suite.name));
+      if (lane) finishLane(exitCode, lines);
+      else if (exitCode && !failedSublane) lines.push(errorLine(suite.name));
       render(lines);
-      if (code) break;
+      if (exitCode && !keepGoing) {
+        notRun = suites.slice(index + 1);
+        break;
+      }
     }
     const summaryLines = summary.map(({ name, counts }) => `${name}: ${formatCounts(counts, { colorZeros: false })}`);
-    render(['Test summary', ...summaryLines]);
+    const notRunLines = notRun.map(({ name }) => `${name}: not run`);
+    render(['Test summary', ...summaryLines, ...notRunLines]);
     return code;
   } finally {
     if (events !== undefined) closeSync(events);
@@ -211,9 +222,18 @@ export async function runTestSuites(suites, {
   }
 }
 
+export function parseArguments(args) {
+  const options = { keepGoing: false };
+  for (const arg of args) {
+    if (arg === '--keep-going') options.keepGoing = true;
+    else throw new Error(`Unknown argument: ${arg}. Usage: run-test-all.mjs [--keep-going]`);
+  }
+  return options;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.exitCode = await runTestSuites(allSuites());
+    process.exitCode = await runTestSuites(allSuites(), parseArguments(process.argv.slice(2)));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
