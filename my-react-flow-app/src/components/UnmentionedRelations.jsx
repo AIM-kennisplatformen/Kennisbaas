@@ -514,15 +514,20 @@ export function UnmentionedRelations({
                 className="unmentioned-relation-item"
                 data-testid="unmentioned-relation-item"
                 data-concept-id={item.conceptId}
-                draggable={editable}
-                onDragStart={(event) => handleChipDragStart(event, item)}
                 onMouseEnter={(event) => handleChipEnter(event, item)}
                 onMouseLeave={scheduleHide}
               >
                 {item.relationLabel ? (
                   <span className="unmentioned-relation-label">{item.relationLabel}</span>
                 ) : null}
-                <span className="wiki-chip" style={chipStyle}>{item.title}</span>
+                <span
+                  className="wiki-chip"
+                  style={chipStyle}
+                  draggable={editable}
+                  onDragStart={(event) => handleChipDragStart(event, item)}
+                >
+                  {item.title}
+                </span>
               </span>
             );
           })}
