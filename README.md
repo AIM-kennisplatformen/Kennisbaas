@@ -50,7 +50,15 @@ Awareness lifecycle checks in ESM and CJS, provider-retention checks, Hocuspocus
 tests, script tests, backend non-integration tests, backend integration tests,
 then all E2E lanes. It stops at the first failure and returns that exit status.
 With `--keep-going` it runs every lane regardless and returns the exit status
-of the first lane that failed.
+of the first lane that failed. `--skip <lane>[,<lane>...]` (repeatable) does not
+start the named lanes; the summary marks them `skipped`. Lane ids: `unit`,
+`component`, `awareness-esm`, `awareness-cjs`, `provider-retention`,
+`hocuspocus`, `scripts`, `backend`, `api-integration`, `playwright`. An unknown
+id stops the command before any lane starts.
+`--failures-only` prints only failed tests, plus an `ERROR` line for a lane
+that failed without a failed test (a crash, a startup error): no passing,
+skipped or running tests, no live panel and no summary. The exit status and
+`test-output.txt` are unchanged.
 Both integration and E2E use the existing stack owner to manage local Compose
 services. Use test data: these suites mutate the local databases.
 The stack owner acquires its lock before fingerprinting source files, so a
@@ -78,6 +86,7 @@ script banner without affecting what the runners log.
 cd my-react-flow-app
 npm --silent run test:all
 npm --silent run test:all -- --keep-going
+npm --silent run test:all -- --skip playwright,api-integration --failures-only
 ```
 
 ## Deployment and frontend builds

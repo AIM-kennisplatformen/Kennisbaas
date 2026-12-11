@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { after, describe, it } from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
 
 import { parseArguments, runTestSuites } from './run-test-all.mjs';
 
@@ -13,20 +14,36 @@ after(() => rmSync(directory, { recursive: true, force: true }));
 // A lane that exits with `code` and records that it ran.
 const lane = (name, code) => ({
   name,
+  id: name.toLowerCase(),
   command: process.execPath,
   args: ['-e', `require('fs').appendFileSync(${JSON.stringify(path.join(directory, 'ran'))}, ${JSON.stringify(`${name}\n`)}); process.exit(${code})`],
 });
 
-async function runLanes(suites, options = {}) {
+// A lane that reports one passing, one failing and one skipped test, as the runner reporters do, then exits with 1.
+const reportingLane = (name) => {
+  const events = [
+    ['t1', 'passes', 'PASS'], ['t2', 'breaks', 'FAIL'], ['t3', 'is skipped', 'SKIP'],
+  ].flatMap(([id, title, status]) => [{ id, name: title, status: 'RUNNING' }, { id, name: title, status }])
+    .map((event) => `${JSON.stringify(event)}\n`).join('');
+  return {
+    name,
+    id: name.toLowerCase(),
+    command: process.execPath,
+    args: ['-e', `require('fs').appendFileSync(process.env.TEST_ALL_EVENT_FILE, ${JSON.stringify(events)}); process.exit(1)`],
+  };
+};
+
+async function runLanes(suites, { isTTY = false, ...options } = {}) {
   rmSync(path.join(directory, 'ran'), { force: true });
   const output = new PassThrough();
+  if (isTTY) Object.assign(output, { isTTY: true, rows: 24 });
   let text = '';
   output.on('data', (chunk) => { text += chunk; });
   const code = await runTestSuites(suites, { logPath: path.join(directory, 'log.txt'), output, ...options });
   let ran = [];
   try { ran = readFileSync(path.join(directory, 'ran'), 'utf8').trim().split('\n'); } catch { /* no lane ran */ }
   const summary = text.slice(text.lastIndexOf('Test summary')).trim().split('\n');
-  return { code, ran, summary };
+  return { code, ran, summary, text };
 }
 
 describe('runTestSuites', () => {
@@ -59,12 +76,67 @@ describe('runTestSuites', () => {
     assert.equal(code, 1);
     assert.equal(summary.some((line) => line.endsWith('not run')), false);
   });
+
+  it('does not start skipped lanes and marks them skipped in the summary', async () => {
+    const { code, ran, summary } = await runLanes(
+      [lane('A', 0), lane('B', 4), lane('C', 0)],
+      { skip: ['b'] },
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(ran, ['A', 'C']);
+    assert.deepEqual(summary.slice(1), [
+      'A: 0 PASS · 0 FAIL · 0 SKIP', 'B: skipped', 'C: 0 PASS · 0 FAIL · 0 SKIP',
+    ]);
+  });
+
+  it('marks a skipped lane after a stopping failure as skipped, not as not run', async () => {
+    const { summary } = await runLanes([lane('A', 1), lane('B', 0), lane('C', 0)], { skip: ['c'] });
+    assert.deepEqual(summary.slice(-2), ['B: not run', 'C: skipped']);
+  });
+
+  it('refuses an unknown lane before starting any lane', async () => {
+    await assert.rejects(
+      runLanes([lane('A', 0), lane('B', 0)], { skip: ['b', 'nope'] }),
+      /Unknown lane: nope\. Lanes: a, b/,
+    );
+    assert.throws(() => readFileSync(path.join(directory, 'ran')), { code: 'ENOENT' });
+  });
+
+  it('prints only failed tests and failed lanes with failuresOnly', async () => {
+    const { code, text } = await runLanes(
+      [reportingLane('A'), lane('B', 2), lane('C', 0)],
+      { failuresOnly: true, keepGoing: true },
+    );
+    assert.equal(code, 1);
+    assert.equal(text, 'FAIL [A] breaks\nERROR [B] (see log.txt)\n');
+  });
+
+  it('draws no live panel in a terminal with failuresOnly', async () => {
+    const { text } = await runLanes([reportingLane('A')], { failuresOnly: true, isTTY: true });
+    assert.equal(text.includes('\x1b[?7l'), false);
+    assert.equal(stripVTControlCharacters(text), 'FAIL [A] breaks\n');
+  });
 });
 
 describe('parseArguments', () => {
-  it('reads --keep-going', () => {
-    assert.deepEqual(parseArguments([]), { keepGoing: false });
-    assert.deepEqual(parseArguments(['--keep-going']), { keepGoing: true });
+  it('reads --keep-going and --failures-only', () => {
+    assert.deepEqual(parseArguments([]), { keepGoing: false, failuresOnly: false, skip: [] });
+    assert.deepEqual(
+      parseArguments(['--keep-going', '--failures-only']),
+      { keepGoing: true, failuresOnly: true, skip: [] },
+    );
+  });
+
+  it('collects lanes from repeated and comma-separated --skip', () => {
+    assert.deepEqual(
+      parseArguments(['--skip', 'playwright,backend', '--skip=api-integration']).skip,
+      ['playwright', 'backend', 'api-integration'],
+    );
+  });
+
+  it('refuses --skip without a lane', () => {
+    assert.throws(() => parseArguments(['--skip']), /--skip needs at least one lane/);
+    assert.throws(() => parseArguments(['--skip=']), /--skip needs at least one lane/);
   });
 
   it('refuses an unknown argument', () => {
