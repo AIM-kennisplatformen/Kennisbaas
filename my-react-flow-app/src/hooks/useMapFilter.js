@@ -4,7 +4,7 @@ import { buildFieldCatalogue, prepareQuery } from '../search/fieldCatalogue';
 import { advanceFilterView } from '../search/filterView';
 import { compileQuery } from '../search/matcher';
 import { formatQuery } from '../search/queryLanguage';
-import { heldIdsAtom, hiddenNeighboursAtom, holdActionAtom } from '../store/searchAtoms';
+import { heldIdsAtom, hiddenNeighboursAtom, neighbourRevealActionAtom, revealedNeighboursAtom } from '../store/searchAtoms';
 import { getVisibleGraphEntities } from '../utils/graphProjection';
 
 const NONE = Object.freeze(new Set());
@@ -22,19 +22,49 @@ export function usePublishHeldIds(heldIds) {
   useEffect(() => () => setHeldIds(NONE), [setHeldIds]);
 }
 
-/**
- * Hands the hidden related concepts (`+N`, design section 7) and the way to hold them to the cards. Runs inside the
- * Jotai provider that the cards read.
- *
- * @param {Map<string, string[]>} hiddenNeighbours
- * @param {(ids: Iterable<string>) => void} holdConcepts
- */
-export function usePublishHiddenNeighbours(hiddenNeighbours, holdConcepts) {
-  const setHiddenNeighbours = useSetAtom(hiddenNeighboursAtom);
-  const setHoldAction = useSetAtom(holdActionAtom);
-  useEffect(() => { setHiddenNeighbours(hiddenNeighbours); }, [hiddenNeighbours, setHiddenNeighbours]);
-  useEffect(() => { setHoldAction({ holdConcepts }); }, [holdConcepts, setHoldAction]);
-  useEffect(() => () => setHiddenNeighbours(NO_NEIGHBOURS), [setHiddenNeighbours]);
+/** Publish each card's two badge states from the map's current filter. */
+export function usePublishHiddenNeighbours(hiddenNeighbours, { revealedNeighbours, setNeighbourReveal }) {
+  const setHidden = useSetAtom(hiddenNeighboursAtom);
+  const setRevealed = useSetAtom(revealedNeighboursAtom);
+  const setAction = useSetAtom(neighbourRevealActionAtom);
+  useEffect(() => { setHidden(hiddenNeighbours); }, [hiddenNeighbours, setHidden]);
+  useEffect(() => { setRevealed(revealedNeighbours); }, [revealedNeighbours, setRevealed]);
+  useEffect(() => { setAction({ setNeighbourReveal }); }, [setNeighbourReveal, setAction]);
+  useEffect(() => () => {
+    setHidden(NO_NEIGHBOURS);
+    setRevealed(NO_NEIGHBOURS);
+  }, [setHidden, setRevealed]);
+}
+
+// Badge reveals are temporary, not part of the filter's persistent holds.
+// Only retain reveal groups whose source card is still reachable from the base map.
+function withNeighbourReveals(base, groups, subsetIds) {
+  if (groups.size === 0) return { shownIds: base.shownIds, heldIds: base.heldIds, revealedNeighbours: groups };
+  const shownIds = new Set(base.shownIds);
+  const heldIds = new Set(base.heldIds);
+  const revealedNeighbours = new Map();
+  const reachable = [...groups.keys()].filter((id) => shownIds.has(id));
+  let trimmed = false;
+  for (const source of reachable) {
+    const targets = groups.get(source);
+    const eligible = (id) => subsetIds.has(id) && !base.shownIds.has(id);
+    const ids = targets.every(eligible) ? targets : targets.filter(eligible);
+    if (ids !== targets) trimmed = true;
+    if (ids.length === 0) continue;
+    revealedNeighbours.set(source, ids);
+    for (const id of ids) {
+      if (shownIds.has(id)) continue;
+      shownIds.add(id);
+      heldIds.add(id);
+      if (groups.has(id)) reachable.push(id);
+    }
+  }
+  if (revealedNeighbours.size === 0) return { shownIds: base.shownIds, heldIds: base.heldIds, revealedNeighbours: NO_NEIGHBOURS };
+  return {
+    shownIds,
+    heldIds,
+    revealedNeighbours: !trimmed && revealedNeighbours.size === groups.size ? groups : revealedNeighbours,
+  };
 }
 
 /**
@@ -93,12 +123,27 @@ export function useMapFilter({ source, entities, schema, schemaReady, graphSubse
   const filterKey = active ? `${text}\u0000${refreshes}` : '';
   const [pendingHolds, setPendingHolds] = useState(NONE);
   const [view, setView] = useState(null);
+  const [reveals, setReveals] = useState(NO_NEIGHBOURS);
 
   const next = advanceFilterView(view, { filterKey, subsetIds, matchIds, openId, holdIds: pendingHolds });
   // A hold for a concept that is not in the subset yet (just created) waits until it is.
   const unconsumed = pendingHolds.size === 0 ? NONE : new Set([...pendingHolds].filter((id) => !subsetIds.has(id)));
   if (unconsumed.size !== pendingHolds.size) setPendingHolds(unconsumed);
   if (next !== view) setView(next);
+  const activeReveals = view?.filterKey === filterKey ? reveals : NO_NEIGHBOURS;
+  const { shownIds, heldIds, revealedNeighbours } = useMemo(
+    () => withNeighbourReveals(next, activeReveals, subsetIds), [next, activeReveals, subsetIds],
+  );
+  if (revealedNeighbours !== reveals) setReveals(revealedNeighbours);
+
+  const setNeighbourReveal = useCallback((sourceId, ids) => {
+    setReveals((current) => {
+      const next = new Map(current);
+      if (ids === null) next.delete(sourceId);
+      else next.set(sourceId, ids);
+      return next.size === 0 ? NO_NEIGHBOURS : next;
+    });
+  }, []);
 
   const holdConcepts = useCallback((ids) => {
     setPendingHolds((current) => {
@@ -110,7 +155,6 @@ export function useMapFilter({ source, entities, schema, schemaReady, graphSubse
   const setFilter = useCallback((value) => setFilterText(value), [setFilterText]);
   const clear = useCallback(() => setFilterText(''), [setFilterText]);
 
-  const { shownIds, heldIds } = next;
   return useMemo(() => ({
     filterText: text,
     terms,
@@ -123,10 +167,12 @@ export function useMapFilter({ source, entities, schema, schemaReady, graphSubse
     matchIds,
     shownIds,
     heldIds,
+    revealedNeighbours,
+    setNeighbourReveal,
     holdConcepts,
     refresh,
     clear,
     setFilter,
   }), [text, terms, problems, active, waiting, catalogue, subsetEntities, subsetIds, matchIds, shownIds, heldIds,
-    holdConcepts, refresh, clear, setFilter]);
+    revealedNeighbours, setNeighbourReveal, holdConcepts, refresh, clear, setFilter]);
 }

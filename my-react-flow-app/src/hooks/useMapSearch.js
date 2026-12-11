@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useReactFlow, useStoreApi } from '@xyflow/react';
-import { useAtom, useSetAtom } from 'jotai';
+import { useAtom } from 'jotai';
 import { CMD_SEARCH_FOCUS } from '../commands/searchCommands';
-import { canonicalizeTerms, prepareQuery } from '../search/fieldCatalogue';
+import { canonicalizeTerms, prepareQuery, resolveKey } from '../search/fieldCatalogue';
 import { compileQuery } from '../search/matcher';
-import { formatQuery } from '../search/queryLanguage';
+import { formatQuery, parseQuery } from '../search/queryLanguage';
 import { fieldsHolding, suggestConcepts, suggestKeys, suggestValues } from '../search/suggestions';
-import { draftChipsAtom, draftTextAtom, hitIdsAtom } from '../store/searchAtoms';
+import { draftChipsAtom, draftTextAtom } from '../store/searchAtoms';
 import { getNodesFlowBounds, getViewportToReveal } from '../utils/flowLayoutGeometry';
 import { applyNodesSelection } from '../utils/flowNodeChanges';
 import { shouldFocusSearch } from '../help/helpShortcut';
@@ -18,12 +18,6 @@ const HOLDING_LIMIT = 6;
 const VALUE_LIMIT = 40;
 /** How long a concept that is held or created waits for its card before the request is dropped. */
 const CARD_WAIT_MS = 2000;
-
-function sameSet(a, b) {
-  if (a.size !== b.size) return false;
-  for (const id of a) if (!b.has(id)) return false;
-  return true;
-}
 
 /**
  * `/` puts the cursor in the search box: dispatches `search.focus` for a press on the map or the page, and
@@ -58,15 +52,15 @@ export function useSearchShortcut(dispatch) {
  * @param {Object[]} options.nodes  The canvas nodes; a change is what lets a waiting request find its card.
  * @param {(update: (nodes: Object[]) => Object[]) => void} options.setNodes
  * @param {() => void} options.clearArrowSelection  An arrow selection must not outlive a new node selection.
+ * @param {() => void} options.closeOpenConcept  Clears the current concept without clearing the node selection.
  * @param {(conceptId: string) => void} options.openConcept  Opens the concept and brings it into view; its card exists.
  * @param {() => number} options.getInsetLeft  Pixels at the left of the canvas that a panel or drawer covers.
  */
-export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearArrowSelection, openConcept, getInsetLeft }) {
+export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearArrowSelection, closeOpenConcept, openConcept, getInsetLeft }) {
   const { getNode, getViewport, setViewport } = useReactFlow();
   const flowStore = useStoreApi();
   const [chips, setChips] = useAtom(draftChipsAtom);
   const [text, setTextAtom] = useAtom(draftTextAtom);
-  const setHitIds = useSetAtom(hitIdsAtom);
   const { catalogue, subsetEntities, shownIds, holdConcepts, setFilter, terms: filterTerms } = filter;
 
   const shownEntities = useMemo(
@@ -81,47 +75,44 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
     return { terms, matcher: compileQuery(terms, catalogue, schema) };
   }, [chips, text, catalogue, schema]);
 
-  const { hitIds, hiddenMatchIds } = useMemo(() => {
-    if (!query.matcher.active) return { hitIds: NONE, hiddenMatchIds: [] };
+  const { hitIds, hiddenMatchIds, matches } = useMemo(() => {
+    if (!query.matcher.active) return { hitIds: NONE, hiddenMatchIds: [], matches: [] };
     const hits = new Set();
     const hidden = [];
+    const results = [];
     for (const entity of subsetEntities) {
-      const id = String(entity.concept_uuid);
       if (!query.matcher.matches(entity)) continue;
-      if (shownIds.has(id)) hits.add(id);
-      else hidden.push(id);
+      const id = String(entity.concept_uuid);
+      const isHidden = !shownIds.has(id);
+      if (isHidden) hidden.push(id);
+      else hits.add(id);
+      results.push({ entity, hidden: isHidden });
     }
-    return { hitIds: hits, hiddenMatchIds: hidden };
+    results.sort((a, b) => (a.entity.label || 'Untitled').localeCompare(b.entity.label || 'Untitled'));
+    return { hitIds: hits, hiddenMatchIds: hidden, matches: results };
   }, [query, subsetEntities, shownIds]);
-
-  // Publish the hits for the cards. An unchanged set keeps its identity, so typing on does not touch the cards.
-  const publishedRef = useRef(NONE);
-  useEffect(() => {
-    if (sameSet(publishedRef.current, hitIds)) return;
-    publishedRef.current = hitIds;
-    setHitIds(hitIds);
-  }, [hitIds, setHitIds]);
-  useEffect(() => () => setHitIds(NONE), [setHitIds]);
 
   const token = useMemo(() => readToken(text), [text]);
 
-  const suggestions = useMemo(() => {
-    const empty = { keys: [], values: [], concepts: [], holding: [] };
+  const similarTitles = useMemo(() => (
+    token.kind === 'word' && !token.negated && !token.head.trim() && chips.length === 0 && matches.length === 0
+      ? suggestConcepts(token.word, subsetEntities).map((entity) => ({ entity, hidden: !shownIds.has(String(entity.concept_uuid)) }))
+      : []
+  ), [token, chips.length, matches.length, subsetEntities, shownIds]);
+
+  const getSuggestions = useCallback(() => {
+    const empty = { keys: [], values: [], holding: [] };
     if (token.kind === 'value') {
       const earlier = prepareQuery(draftText(chips, token.head), catalogue);
-      const values = suggestValues(token.key, earlier, shownEntities, catalogue, schema, token.prefix)
-        .slice(0, VALUE_LIMIT);
-      return { ...empty, values };
+      const values = suggestValues(token.key, earlier, shownEntities, catalogue, schema, token.prefix);
+      return { ...empty, values: resolveKey(catalogue, token.key).name === 'has' ? values : values.slice(0, VALUE_LIMIT) };
     }
     if (token.kind === 'start') return { ...empty, keys: suggestKeys(catalogue, '') };
     const keys = suggestKeys(catalogue, token.word).slice(0, KEY_LIMIT);
     if (token.negated) return { ...empty, keys };
-    const concepts = suggestConcepts(token.word, subsetEntities).map((entity) => ({
-      entity, hidden: !shownIds.has(String(entity.concept_uuid)),
-    }));
     const holding = fieldsHolding(token.word, shownEntities, catalogue, schema).slice(0, HOLDING_LIMIT);
-    return { keys, values: [], concepts, holding };
-  }, [token, chips, catalogue, schema, shownEntities, subsetEntities, shownIds]);
+    return { keys, values: [], holding };
+  }, [token, chips, catalogue, schema, shownEntities]);
 
   const setText = useCallback((value) => {
     const settled = settleDraft(chips, value, catalogue);
@@ -131,19 +122,15 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
 
   const removeChip = useCallback((index) => setChips(chips.filter((_, at) => at !== index)), [chips, setChips]);
 
-  /** Turns a chip back into text, so that its value can be edited. */
-  const editChip = useCallback((index) => {
-    const chip = chips[index];
-    setChips(chips.filter((_, at) => at !== index));
-    setTextAtom(text ? `${text} ${chip}` : chip);
-  }, [chips, text, setChips, setTextAtom]);
-
-  /** Backspace at the start of the text: the last chip becomes text again, behind what is typed. */
-  const reopenLastChip = useCallback(() => {
-    const chip = chips[chips.length - 1];
-    setChips(chips.slice(0, -1));
-    setTextAtom(text ? `${text} ${chip}` : chip);
-  }, [chips, text, setChips, setTextAtom]);
+  /** Reopens the term in the text input, with or without its existing value. */
+  const editChip = useCallback((index, { keepValue = true } = {}) => {
+    const raw = chips[index];
+    const chip = keepValue ? raw : formatQuery([{ ...parseQuery(raw)[0], values: [] }]);
+    const next = text ? `${text.trimEnd()} ${chip}` : chip;
+    removeChip(index);
+    setTextAtom(next);
+    return next;
+  }, [chips, text, removeChip, setTextAtom]);
 
   const clearDraft = useCallback(() => {
     setChips([]);
@@ -183,10 +170,12 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
     return () => clearTimeout(timer);
   }, [pending, nodes, getNode, openConcept, selectIds]);
 
-  /** Enter: every shown match becomes the selection. */
+  /** Select the visible matches, leaving no current concept when selecting several. */
   const select = useCallback(() => {
-    if (hitIds.size > 0) selectIds([...hitIds]);
-  }, [hitIds, selectIds]);
+    if (hitIds.size === 0) return;
+    if (hitIds.size > 1) closeOpenConcept();
+    selectIds([...hitIds]);
+  }, [closeOpenConcept, hitIds, selectIds]);
 
   /** A concept row: open the concept, holding it first when the filter hides it. */
   const goTo = useCallback((conceptId) => {
@@ -237,10 +226,13 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
     setText,
     removeChip,
     editChip,
-    reopenLastChip,
     clearDraft,
     token,
-    suggestions,
+    getSuggestions,
+    matches,
+    similarTitles,
+    schema,
+    hitIds,
     active: query.matcher.active,
     problems: query.matcher.problems,
     terms: query.terms,
@@ -252,6 +244,6 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
     showHidden,
     showConcept,
     editFilterTerm,
-  }), [inputRef, chips, text, setText, removeChip, editChip, reopenLastChip, clearDraft, token, suggestions, query,
-    hitIds, hiddenMatchIds, select, goTo, showOnly, showHidden, showConcept, editFilterTerm]);
+  }), [inputRef, chips, text, setText, removeChip, editChip, clearDraft, token, getSuggestions, query,
+    hitIds, hiddenMatchIds, matches, similarTitles, schema, select, goTo, showOnly, showHidden, showConcept, editFilterTerm]);
 }

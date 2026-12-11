@@ -301,7 +301,7 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
 
   return (
     <Hint
-      label="Does not match the filter. Stays until you refresh."
+      label="Does not match the filter."
       pointerOnly
       open={isHeld && heldTipOpen}
       onOpenChange={setHeldTipOpen}

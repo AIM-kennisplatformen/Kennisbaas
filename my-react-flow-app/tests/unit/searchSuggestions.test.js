@@ -12,10 +12,10 @@ const values = (key, draft = '', prefix = '', entities = sampleEntities, cat = c
 const asPairs = (list) => list.map(({ text, count }) => [text, count]);
 
 describe('suggestKeys', () => {
-  it('starts with type, domain, is, has and then the fields', () => {
+  it('starts with is a, domain, finished, has and then the fields', () => {
     const keys = suggestKeys(catalogue, '');
     expect(keys.slice(0, 4).map((k) => [k.key, k.kind])).toEqual([
-      ['type', 'reserved'], ['domain', 'reserved'], ['is', 'reserved'], ['has', 'reserved'],
+      ['is a', 'reserved'], ['domain', 'reserved'], ['finished', 'reserved'], ['has', 'reserved'],
     ]);
     expect(keys.slice(4).every((k) => k.kind === 'field')).toBe(true);
     expect(keys.map((k) => k.key)).toEqual(expect.arrayContaining(['birth_year', 'formed_year', 'origin', 'team_domain']));
@@ -23,7 +23,7 @@ describe('suggestKeys', () => {
   });
 
   it('leaves out domain when the knowledge base has no subset field', () => {
-    expect(suggestKeys(plain, '').map((k) => k.key).slice(0, 3)).toEqual(['type', 'is', 'has']);
+    expect(suggestKeys(plain, '').map((k) => k.key).slice(0, 3)).toEqual(['is a', 'finished', 'has']);
   });
 
   it.each([
@@ -32,7 +32,7 @@ describe('suggestKeys', () => {
     ['a spelling with no separators', 'birthy', 'birth_year'],
     ['a word of the name', 'place', 'birth_place'],
     ['a typo', 'orgin', 'origin'],
-    ['a reserved key', 'ty', 'type'],
+    ['a reserved key', 'is', 'is a'],
     ['the reserved text key', 'titl', 'title'],
   ])('finds the key by %s', (_name, prefix, expected) => {
     expect(suggestKeys(catalogue, prefix).map((k) => k.key)).toContain(expected);
@@ -79,22 +79,22 @@ describe('suggestValues', () => {
   });
 
   it('counts the draft with the value added', () => {
-    expect(asPairs(values('birth_year', 'type:musician domain:jazz'))).toEqual([['1926', 2]]);
-    expect(asPairs(values('birth_year', 'type:musician domain:pop'))).toEqual([['1965', 1]]);
+    expect(asPairs(values('birth_year', 'is a:musician domain:jazz'))).toEqual([['1926', 2]]);
+    expect(asPairs(values('birth_year', 'is a:musician domain:pop'))).toEqual([['1965', 1]]);
   });
 
   it('drops values the draft would leave empty', () => {
-    expect(values('birth_year', 'type:band')).toEqual([]);
+    expect(values('birth_year', 'is a:band')).toEqual([]);
     expect(values('birth_place', 'death_year:>1990').map((v) => v.label)).toEqual(['East St. Louis']);
   });
 
   it('counts other values of the same key as alternatives', () => {
-    // each count is what `type:band,<value>` would match; the value already in the draft is not offered again
-    expect(asPairs(values('type', 'type:band'))).toEqual([['musician', 6], ['song', 4], ['untyped', 3]]);
+    // Each count is what `is a:band,<value>` would match.
+    expect(asPairs(values('is a', 'is a:band'))).toEqual([['musician', 6], ['song', 4], ['untyped', 3]]);
   });
 
   it('ignores a negated term of the same key as a restriction and keeps it', () => {
-    expect(asPairs(values('type', '-type:musician'))).toEqual([['band', 2], ['song', 2], ['untyped', 1]]);
+    expect(asPairs(values('is a', '-is a:musician'))).toEqual([['band', 2], ['song', 2], ['untyped', 1]]);
   });
 
   it('narrows by prefix, ignoring case and accents', () => {
@@ -108,7 +108,7 @@ describe('suggestValues', () => {
   });
 
   it('offers type names with untyped for the concept without a type', () => {
-    expect(asPairs(values('type'))).toEqual([['musician', 4], ['band', 2], ['song', 2], ['untyped', 1]]);
+    expect(asPairs(values('is a'))).toEqual([['musician', 4], ['band', 2], ['song', 2], ['untyped', 1]]);
   });
 
   it('offers the domains a team has, once per spelling', () => {
@@ -119,9 +119,15 @@ describe('suggestValues', () => {
     expect(values('domain', '', '', sampleEntities, plain)).toEqual([]);
   });
 
-  it('offers is and has values with counts', () => {
-    expect(asPairs(values('is'))).toEqual([['finished', 6], ['unfinished', 3]]);
-    expect(asPairs(values('has'))).toEqual([['wiki', 7]]);
+  it('offers both finished values even when no concepts are shown', () => {
+    expect(asPairs(values('finished'))).toEqual([['yes', 6], ['no', 3]]);
+    expect(asPairs(values('finished', '', '', []))).toEqual([['no', 0], ['yes', 0]]);
+  });
+
+  it('offers both presence choices for every field, including fields without any value', () => {
+    expect(asPairs(values('has', '', 'birth_year'))).toEqual([['no birth_year', 6], ['birth_year', 3]]);
+    expect(asPairs(values('has', '', 'birth_year', []))).toEqual([['birth_year', 0], ['no birth_year', 0]]);
+    expect(asPairs(values('has', '', 'wiki'))).toEqual([['wiki', 7], ['no wiki', 2]]);
   });
 
   it('offers true and false for booleans', () => {
@@ -165,7 +171,7 @@ describe('suggestValues', () => {
   });
 
   it('every offered text, written back, gives its count', () => {
-    for (const key of ['birth_year', 'origin', 'type', 'domain', 'recorded_at', 'rating', 'tags']) {
+    for (const key of ['birth_year', 'origin', 'is a', 'domain', 'recorded_at', 'rating', 'tags', 'finished', 'has']) {
       for (const suggestion of values(key)) {
         const query = compileQuery(prepareQuery(`${key}:${suggestion.text}`, catalogue), catalogue, sampleSchema);
         expect(query.problems, `${key}:${suggestion.text}`).toEqual([]);

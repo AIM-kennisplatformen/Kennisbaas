@@ -228,36 +228,65 @@ function compileFieldKey(fields, values) {
   };
 }
 
-function compileIs(values, schema) {
-  const wanted = new Set();
+function compileFinished(values, schema) {
+  let yes = false;
+  let no = false;
   for (const value of values) {
-    const key = value.op === 'eq' ? normalizeKey(value.text) : '';
-    if (key !== 'unfinished' && key !== 'finished') return null;
-    wanted.add(key);
+    const text = value.op === 'eq' ? value.text.trim().toLowerCase() : '';
+    if (text === 'yes') yes = true;
+    else if (text === 'no') no = true;
+    else return null;
   }
-  return (entity) => wanted.has(isNodeUnfinished(entity, schema) ? 'unfinished' : 'finished');
+  if (yes && no) return () => true;
+  return (entity) => isNodeUnfinished(entity, schema) === no;
 }
 
-function compileHas(values) {
+function fieldPresence(catalogue, name) {
+  const key = normalizeKey(name);
+  if (key === 'wiki') return (entity) => Boolean(entity.has_wiki);
+  if (key === 'title' || key === 'label') return (entity) => present(entity.label);
+  if (key === 'description') return (entity) => present(entity.description);
+  const exact = catalogue.fields.get(name);
+  const resolution = exact ? null : resolveKey(catalogue, name);
+  const fields = exact ? [exact] : resolution.kind === 'field' ? resolution.fields : [];
+  if (fields.length === 0) return null;
+  const checks = fields.map(({ name: fieldName, base, typeNames }) => {
+    const types = base ? null : new Set(typeNames);
+    return (entity) => {
+      if (types && !types.has(entityType(entity))) return false;
+      const value = entity[fieldName];
+      return Array.isArray(value) ? value.some(present) : present(value);
+    };
+  });
+  return checks.length === 1 ? checks[0] : (entity) => checks.some((check) => check(entity));
+}
+
+function compileHas(values, catalogue) {
+  const checks = [];
   for (const value of values) {
-    if (value.op !== 'eq' || normalizeKey(value.text) !== 'wiki') return null;
+    if (value.op !== 'eq') return null;
+    const text = value.text.trim();
+    const name = text.replace(/^no\s+/i, '');
+    const check = fieldPresence(catalogue, name);
+    if (!check) return null;
+    checks.push(name === text ? check : (entity) => !check(entity));
   }
-  return (entity) => Boolean(entity.has_wiki);
+  return checks.length === 1 ? checks[0] : (entity) => checks.some((check) => check(entity));
 }
 
 function compileReserved(name, values, catalogue, schema) {
   switch (name) {
     case 'title': return compileStringKey((entity) => entity.label, values, {});
     case 'description': return compileStringKey((entity) => entity.description, values, {});
-    case 'type': return compileStringKey(entityType, values, { normalize: normalizeTypeName });
+    case 'is a': return compileStringKey(entityType, values, { normalize: normalizeTypeName });
     case 'domain': {
       const fieldName = catalogue.subsetFieldName;
       const types = new Set(catalogue.fields.get(fieldName)?.typeNames ?? []);
       const test = compileStringKey((entity) => entity[fieldName], values, { normalize: normalizeKey });
       return test && ((entity) => (types.size === 0 || types.has(entityType(entity))) && test(entity));
     }
-    case 'is': return compileIs(values, schema);
-    case 'has': return compileHas(values);
+    case 'finished': return compileFinished(values, schema);
+    case 'has': return compileHas(values, catalogue);
     default: return null;
   }
 }
@@ -282,7 +311,7 @@ function compileTerm(term, catalogue, schema) {
 /**
  * @param {Term[]} terms  Prepared terms (`prepareQuery`).
  * @param {Catalogue} catalogue
- * @param {object | null} schema  Schema payload, for `is:unfinished`.
+ * @param {object | null} schema  Schema payload, for `finished:yes` and `finished:no`.
  * @returns {{ matches: (entity: object) => boolean, problems: Problem[], active: boolean }}
  */
 export function compileQuery(terms, catalogue, schema) {

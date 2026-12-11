@@ -27,16 +27,16 @@ const typeNames = subsetSchema.concept_types.map((type) => type.type_name);
 
 describe('suggestedTypeName', () => {
   it.each([
-    ['one type', 'type:band', 'band'],
-    ['the spelling of a type', 'type:Band', 'band'],
-    ['a type beside other terms', 'type:band birth_year:1926 miles', 'band'],
-    ['a type beside a negated one', 'type:band -type:song', 'band'],
-    ['two types', 'type:band,song', null],
-    ['two types in two terms', 'type:band type:song', null],
-    ['a negated type', '-type:band', null],
-    ['a wildcard', 'type:b*', null],
-    ['any type', 'type:*', null],
-    ['a type the schema does not have', 'type:planet', null],
+    ['one type', 'is a:band', 'band'],
+    ['the spelling of a type', 'is a:Band', 'band'],
+    ['a type beside other terms', 'is a:band birth_year:1926 miles', 'band'],
+    ['a type beside a negated one', 'is a:band -is a:song', 'band'],
+    ['two types', 'is a:band,song', null],
+    ['two types in two terms', 'is a:band is a:song', null],
+    ['a negated type', '-is a:band', null],
+    ['a wildcard', 'is a:b*', null],
+    ['any type', 'is a:*', null],
+    ['a type the schema does not have', 'is a:planet', null],
     ['no type', 'birth_year:1926', null],
     ['no filter', '', null],
   ])('%s', (_name, text, expected) => {
@@ -57,7 +57,7 @@ describe('suggestedDomain', () => {
     ['a negated domain', '-domain:Rock', null],
     ['a range', 'domain:Jazz..Rock', null],
     ['a wildcard', 'domain:R*', null],
-    ['no domain', 'type:band', null],
+    ['no domain', 'is a:band', null],
   ])('%s', (_name, text, expected) => {
     expect(suggestedDomain(terms(text), assigned)).toBe(expected);
   });
@@ -78,7 +78,7 @@ describe('subsetInitialValues', () => {
   });
 
   it('writes nothing for a range or for other fields', () => {
-    expect(values('domain:Jazz..Rock birth_year:1920..1929 type:band')).toEqual({ domain: [] });
+    expect(values('domain:Jazz..Rock birth_year:1920..1929 is a:band')).toEqual({ domain: [] });
   });
 
   it('leaves the single domain of a team as it was', () => {

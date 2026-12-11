@@ -10,7 +10,7 @@ import { createEntityRecord, readGraphRecord, setGraphField } from '@/yjs/graphR
 import { mswWorker } from '../msw-worker';
 import musicSchema from '../../fixtures/musicSchema.json';
 import {
-  getScreen, idsOf, openMap, selectedIds, shownIds,
+  dismissSearchSuggestions, getScreen, idsOf, openMap, openSearchPanel, searchHandle, selectedIds, shownIds,
 } from '../search-map';
 
 const feature = await loadFeature('./map-filter-held.feature');
@@ -18,9 +18,13 @@ const feature = await loadFeature('./map-filter-held.feature');
 const nameIn = (text) => text.match(/"([^"]+)"/)[1];
 const idOf = (text) => idsOf([nameIn(text)])[0];
 const buttonNamed = (name) => page.getByRole('button', { name, exact: true });
+async function clickRefresh() {
+  await openSearchPanel();
+  await dismissSearchSuggestions();
+  await buttonNamed('Refresh').click();
+}
 const heldCards = () => [...document.querySelectorAll('[data-held="true"]')]
   .map((card) => card.closest('.react-flow__node').getAttribute('data-id')).sort();
-const rowText = () => document.querySelector('[data-testid="filter-count"]')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 const MOD = IS_MAC ? 'Meta' : 'Control';
 
 let ydoc;
@@ -36,10 +40,7 @@ function remoteEdit(edit) {
   remote.destroy();
 }
 
-const withFilter = (filter, props) => async () => {
-  await openMap({ initialFilter: filter, ...capture, ...props });
-  await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
-};
+const withFilter = (filter, props) => () => openMap({ initialFilter: filter, ...capture, ...props });
 
 const linkToBeatles = () => getScreen().getByTestId('component-detail-panel').getByRole('link', { name: 'The Beatles', exact: true });
 async function openWithWikiLink(filter, extra = {}) {
@@ -57,7 +58,6 @@ async function openWithWikiLink(filter, extra = {}) {
     ...capture,
     ...extra,
   });
-  await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
   await expect.element(linkToBeatles()).toHaveAttribute('data-wiki-target-id', 'beatles');
 }
 
@@ -101,7 +101,6 @@ async function openTypeMenuForNewConcept(filter) {
     ...(withDomains ? { schema: DOMAIN_SCHEMA, teamSubset: TEAM } : {}),
     ...capture,
   });
-  await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
   await getScreen().getByTestId('component-detail-panel').getByRole('textbox').filter({ hasText: 'Guitar' }).click();
   await userEvent.keyboard('[BracketLeft][BracketLeft]');
   const input = getScreen().getByTestId('wiki-link-autocomplete-input');
@@ -129,7 +128,6 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Scenario('A new concept stays', ({ Given, And, When, Then }) => {
     Given('the filter "title:Miles Davis" is applied', async () => {
       await openMap({ initialFilter: 'title:"Miles Davis"', initialSelectedIds: ['miles'], ...capture });
-      await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
     });
     And('the concept "Miles Davis" is selected', () => expect.poll(selectedIds).toEqual(['miles']));
     When('I duplicate the selection', async () => {
@@ -139,10 +137,14 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       await expect.poll(() => shownIds().length).toBe(2);
       await expect.poll(() => heldCards().length).toBe(1);
     });
-    And('the filter row says "1 outside filter"', () => expect.poll(rowText).toContain('1 outside filter'));
-    And('hovering the held card says "Does not match the filter. Stays until you refresh."', async () => {
+    And('the applied filter says "1 outside filter"', async () => {
+      await openSearchPanel();
+      await expect.element(page.getByTestId('filter-held')).toHaveTextContent('1 outside filter');
+      await searchHandle().click();
+    });
+    And('hovering the held card says "Does not match the filter."', async () => {
       await userEvent.hover(document.querySelector('[data-held="true"]'));
-      await expect.element(getScreen().getByRole('tooltip')).toHaveTextContent('Does not match the filter. Stays until you refresh.');
+      await expect.element(getScreen().getByRole('tooltip')).toHaveTextContent('Does not match the filter.');
     });
   });
 
@@ -187,7 +189,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       binding.updateEntityField('trane', 'birth_year', 1927);
       await expect.poll(heldCards).toEqual(['trane']);
     });
-    When('I click Refresh', () => buttonNamed('Refresh').click());
+    When('I click Refresh', clickRefresh);
     Then('"John Coltrane" is not on the map', () => expect.poll(shownIds).not.toContain('trane'));
     And('"John Coltrane" is not selected', () => expect(selectedIds()).not.toContain('trane'));
     And('there is no Refresh button', () => expect(document.body.textContent).not.toContain('Refresh'));
@@ -199,7 +201,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       binding.updateEntityField('trane', 'birth_year', 1927);
       await expect.poll(heldCards).toEqual(['trane']);
     });
-    When('I click Refresh', () => buttonNamed('Refresh').click());
+    When('I click Refresh', clickRefresh);
     Then('"John Coltrane" is on the map', async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(shownIds()).toContain('trane');
@@ -207,8 +209,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A wiki link opens a hidden concept', ({ Given, When, Then }) => {
-    Given('the filter "type:musician" is applied with the wiki of "Miles Davis" open and linking to "The Beatles"',
-      () => openWithWikiLink('type:musician'));
+    Given('the filter "is a:musician" is applied with the wiki of "Miles Davis" open and linking to "The Beatles"',
+      () => openWithWikiLink('is a:musician'));
     When('I click the wiki link to "The Beatles"', openBeatlesByLink);
     Then('"The Beatles" is on the map and held', () => onMapAndHeld(true)('"The Beatles"'));
   });
@@ -224,22 +226,20 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Reload releases held concepts except the open one', ({ Given, And, When, Then }) => {
-    Given('the filter "type:musician" is applied with the wiki of "Miles Davis" open and linking to "The Beatles"',
-      () => openWithWikiLink('type:musician'));
+    Given('the filter "is a:musician" is applied with the wiki of "Miles Davis" open and linking to "The Beatles"',
+      () => openWithWikiLink('is a:musician'));
     And('I click the wiki link to "The Beatles"', async () => {
       await openBeatlesByLink();
       await expect.poll(heldCards).toEqual(['beatles']);
     });
     When('I reload the page with "Miles Davis" open', async () => {
       await cleanup();
-      await openMap({ initialFilter: 'type:musician', initialOpenId: 'miles' });
-      await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
+      await openMap({ initialFilter: 'is a:musician', initialOpenId: 'miles' });
     });
     Then('"The Beatles" is not on the map', () => expect.poll(shownIds).not.toContain('beatles'));
     When('I reload the page with "The Beatles" open', async () => {
       await cleanup();
-      await openMap({ initialFilter: 'type:musician', initialOpenId: 'beatles' });
-      await expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
+      await openMap({ initialFilter: 'is a:musician', initialOpenId: 'beatles' });
     });
     Then('"The Beatles" is on the map', () => expect.poll(shownIds).toContain('beatles'));
   });
@@ -247,8 +247,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   const withTypeMenu = (filter) => () => openTypeMenuForNewConcept(filter);
 
   Scenario('One type in the filter is preselected in the type menu', ({ Given, Then, And, When }) => {
-    Given('the filter "type:band" is applied and the type menu is open for a new concept',
-      withTypeMenu('type:band'));
+    Given('the filter "is a:band" is applied and the type menu is open for a new concept',
+      withTypeMenu('is a:band'));
     Then('the type menu highlights "band"', () => expect.poll(highlightedType).toBe('band'));
     And('the new concept is on the map and held', async () => {
       await expect.poll(shownIds).toContain(NEW_CONCEPT);
@@ -260,20 +260,20 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Two types in the filter preselect nothing', ({ Given, Then }) => {
-    Given('the filter "type:band,song" is applied and the type menu is open for a new concept',
-      withTypeMenu('type:band,song'));
+    Given('the filter "is a:band,song" is applied and the type menu is open for a new concept',
+      withTypeMenu('is a:band,song'));
     Then('the type menu highlights "musician"', () => expect.poll(highlightedType).toBe('musician'));
   });
 
   Scenario('A negated type in the filter preselects nothing', ({ Given, Then }) => {
-    Given('the filter "-type:band" is applied and the type menu is open for a new concept',
-      withTypeMenu('-type:band'));
+    Given('the filter "-is a:band" is applied and the type menu is open for a new concept',
+      withTypeMenu('-is a:band'));
     Then('the type menu highlights "musician"', () => expect.poll(highlightedType).toBe('musician'));
   });
 
   Scenario('One assigned domain in the filter is written to the new concept', ({ Given, When, Then }) => {
-    Given('the filter "type:band domain:Rock" is applied and the type menu is open for a new concept',
-      withTypeMenu('type:band domain:Rock'));
+    Given('the filter "is a:band domain:Rock" is applied and the type menu is open for a new concept',
+      withTypeMenu('is a:band domain:Rock'));
     When('I press Enter in the type menu', () => userEvent.keyboard('{Enter}'));
     Then('the new concept is a "band" with the domains "Rock"', async () => {
       await expect.poll(() => newConcept().type_name).toBe('band');
@@ -282,8 +282,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A domain the team is not assigned is not written', ({ Given, When, Then }) => {
-    Given('the filter "type:band domain:Folk" is applied and the type menu is open for a new concept',
-      withTypeMenu('type:band domain:Folk'));
+    Given('the filter "is a:band domain:Folk" is applied and the type menu is open for a new concept',
+      withTypeMenu('is a:band domain:Folk'));
     When('I press Enter in the type menu', () => userEvent.keyboard('{Enter}'));
     Then('the new concept is a "band" with no domain', async () => {
       await expect.poll(() => newConcept().type_name).toBe('band');
@@ -292,8 +292,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A range is never prefilled', ({ Given, When, Then }) => {
-    Given('the filter "type:musician birth_year:1920..1929 domain:Jazz..Rock" is applied and the type menu is open for a new concept',
-      withTypeMenu('type:musician birth_year:1920..1929 domain:Jazz..Rock'));
+    Given('the filter "is a:musician birth_year:1920..1929 domain:Jazz..Rock" is applied and the type menu is open for a new concept',
+      withTypeMenu('is a:musician birth_year:1920..1929 domain:Jazz..Rock'));
     When('I press Enter in the type menu', () => userEvent.keyboard('{Enter}'));
     Then('the new concept is a "musician" with no domain and no birth year', async () => {
       await expect.poll(() => newConcept().type_name).toBe('musician');

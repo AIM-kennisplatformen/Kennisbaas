@@ -25,7 +25,7 @@ export const SHORTCUTS = {
   paste: ['Mod', 'V'],
   duplicate: ['Mod', 'D'],
   selectAll: ['Mod', 'A'],
-  // The search box (useSearchShortcut in useMapSearch; SearchBox handles Shift+Enter).
+  // useSearchShortcut opens the drawer; SearchPanel handles Shift+Enter.
   search: ['/'],
   showOnly: ['Shift', 'Enter'],
 };

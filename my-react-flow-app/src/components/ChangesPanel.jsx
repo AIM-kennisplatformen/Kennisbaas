@@ -27,6 +27,7 @@ const graphValue = (value) => value === null || value === '' ? '(empty)'
     : typeof value === 'boolean' ? value ? 'Yes' : 'No' : String(value);
 const TECHNICAL_IDENTITY_FIELDS = new Set(['concept_uuid', 'arrow_uuid', 'source_concept_uuid', 'target_concept_uuid']);
 const isTechnicalIdentity = (field) => TECHNICAL_IDENTITY_FIELDS.has(field);
+const FILTER_SELECT_CLASS = 'h-8 w-full min-w-0 rounded border border-gray-500 bg-[color-mix(in_srgb,var(--drawer-panel),white_6%)] px-1 scheme-dark focus-visible:outline-2 focus-visible:outline-white [&_option]:bg-(--drawer-panel)';
 
 function schemaFieldNames(schema) {
   const names = { ...GRAPH_FIELD_NAMES };
@@ -360,7 +361,7 @@ export function ChangesPanel({ active, kbId, accountId, kbSlug, token, cache, sc
         <label className="min-w-0 space-y-1">
           <span>Contributor</span>
           <select aria-label="Contributor" value={filters.contributorId} onChange={(event) => changeFilters({ ...filters, contributorId: event.target.value })}
-            className="h-8 w-full min-w-0 rounded border border-gray-500 bg-slate-800 px-1 focus-visible:outline-2 focus-visible:outline-white">
+            className={FILTER_SELECT_CLASS}>
             <option value="">Everyone</option>
             {filters.contributorId && !contributors.some((actor) => actor.user_id === filters.contributorId)
               && <option value={filters.contributorId}>{selectedContributor?.name ?? filters.contributorId}</option>}
@@ -372,7 +373,7 @@ export function ChangesPanel({ active, kbId, accountId, kbSlug, token, cache, sc
         <label className="min-w-0 space-y-1">
           <span>Change type</span>
           <select aria-label="Change type" value={filters.category} onChange={(event) => changeFilters({ ...filters, category: event.target.value })}
-            className="h-8 w-full min-w-0 rounded border border-gray-500 bg-slate-800 px-1 focus-visible:outline-2 focus-visible:outline-white">
+            className={FILTER_SELECT_CLASS}>
             <option value="">All types</option>
             {filters.category && !categories.includes(filters.category) && <option value={filters.category}>{categoryName(filters.category)}</option>}
             {categories.map((category) => <option key={category} value={category}>{categoryName(category)}</option>)}
@@ -613,7 +614,7 @@ function ChangesFeed({ kbId, accountId, kbSlug, token, cache, filters, choicesEr
   );
   return (
     <>
-      {(pending || current.refreshError || choicesError || navigationError) && createPortal(<div className="bg-slate-800 p-2">
+      {(pending || current.refreshError || choicesError || navigationError) && createPortal(<div className="bg-(--drawer-panel) p-2">
         {pending && <button type="button" onClick={returnLatest} className="w-full rounded border border-gray-400 bg-gray-700 px-3 py-2 text-sm font-medium hover:bg-gray-600 focus-visible:outline-2 focus-visible:outline-white">New changes</button>}
       {choicesAlert}
       {current.refreshError && (

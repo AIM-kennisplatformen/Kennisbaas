@@ -47,7 +47,9 @@ import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
 import { graphNoticeAtom } from '@/store/graphNoticeAtom';
 import { selectGraphMessage } from '@/clipboard/canvasClipboardHelpers';
 import { contextMenuTargetIds } from '@/commands/targeting';
-import { SearchBox } from '@/components/SearchBox';
+import { FilterDuplicateNotice, FilterEmptyNotice } from '@/components/FilterRow';
+import { FilteredNodeSpotlight } from '@/components/FilteredNodeSpotlight';
+import { useOpenWhenPresent } from '@/hooks/useOpenWhenPresent';
 import { useMapFilter, usePublishHeldIds, usePublishHiddenNeighbours } from '@/hooks/useMapFilter';
 import { usePublishDuplicateTitle } from '@/hooks/usePublishDuplicateTitle';
 import { subsetInitialValues, suggestedTypeName } from '@/search/prefill';
@@ -186,19 +188,22 @@ function UndoLayer({
 }
 
 /**
- * Opt-in search box. Mounted inside the Jotai and React Flow providers so it runs the same `useMapSearch` as
+ * Opt-in search drawer. Mounted inside the Jotai and React Flow providers so it runs the same `useMapSearch` as
  * App; only how this renderer opens a concept and stores selection is supplied here.
  */
-function SearchLayer({ schema, filter, inputRef, nodes, setNodes, clearArrowSelection, openConcept, insetLeft }) {
+function SearchLayer({ schema, filter, inputRef, nodes, setNodes, clearArrowSelection, closeOpenConcept, openConcept, insetLeft, drawerProps }) {
   const getInsetLeft = useCallback(() => insetLeft, [insetLeft]);
   const search = useMapSearch({
-    filter, inputRef, schema, nodes, setNodes, clearArrowSelection, openConcept, getInsetLeft,
+    filter, inputRef, schema, nodes, setNodes, clearArrowSelection, closeOpenConcept, openConcept, getInsetLeft,
   });
-  // The graph pane is the first grid column here (App's is the whole window): the box centres over it, not over the detail panel.
   return (
-    <div style={{ position: 'absolute', gridColumn: 1, gridRow: 1, inset: 0, pointerEvents: 'none' }}>
-      <SearchBox search={search} filter={filter} insetLeft={insetLeft} />
-    </div>
+    <>
+      <SharedDrawer {...drawerProps} search={search} filter={filter} />
+      <div style={{ position: 'absolute', gridColumn: 1, gridRow: 1, inset: 0, pointerEvents: 'none' }}>
+        <FilterDuplicateNotice filter={filter} onShow={search.showConcept} insetLeft={insetLeft} />
+        <FilterEmptyNotice filter={filter} />
+      </div>
+    </>
   );
 }
 
@@ -214,9 +219,9 @@ function DuplicateTitlePublisher({ filter }) {
   return null;
 }
 
-/** The `+N` counts for the cards, as `App` publishes them from the projection. */
-function HiddenNeighboursPublisher({ hiddenNeighbours, holdConcepts }) {
-  usePublishHiddenNeighbours(hiddenNeighbours, holdConcepts);
+/** Per-card neighbour badge state, as App publishes it from the projection. */
+function HiddenNeighboursPublisher({ hiddenNeighbours, filter }) {
+  usePublishHiddenNeighbours(hiddenNeighbours, filter);
   return null;
 }
 
@@ -289,6 +294,7 @@ function GraphWorkspaceBody({
   const [filterText, setFilterText] = useState(initialFilter);
   const filterSource = useMemo(() => ({ filterText, setFilterText }), [filterText]);
   const searchInputRef = useRef(null);
+  const searchControlRef = useRef(null);
   const pendingWikiNodeRef = useRef(null);
   const pendingNavigationRef = useRef(null);
   useEffect(() => () => clearTimeout(pendingNavigationRef.current), []);
@@ -706,7 +712,17 @@ function GraphWorkspaceBody({
 
   // App's deletion wiring, over this renderer's state: the same hook, and a command dispatcher that
   // carries the deletion (the toolbar's dispatcher in UndoLayer carries the history).
-  const { getNodes, getEdges, fitView } = useReactFlow();
+  const { getNode, getNodes, getEdges, fitView } = useReactFlow();
+  const spotlightRef = useRef(null);
+  const openersRef = useRef({});
+  openersRef.current.spotlight = (node) => {
+    setSelectedIds(new Set([node.id]));
+    setSelectedId(node.id);
+    onNavigate(node.id);
+  };
+  const openSpotlightConcept = useOpenWhenPresent({
+    getNode, nodes, subsetIds: mapFilter.subsetIds, holdConcepts: mapFilter.holdConcepts, openersRef,
+  });
   const selectedNodeRef = useRef(null);
   selectedNodeRef.current = selectedId ? { id: selectedId } : null;
   const contextMenuOpenRef = useRef(false);
@@ -748,7 +764,7 @@ function GraphWorkspaceBody({
     setContextMenu: setMenuState,
     contextMenuOpenRef,
     clearCcn,
-    focusSearch: () => searchInputRef.current?.focus(),
+    focusSearch: () => searchControlRef.current?.openSearch(),
   });
   useSearchShortcut(dispatch);
   const { onBeforeDelete, onNodesDelete, onContextDeleteNodes } = useConceptDeletion({
@@ -768,7 +784,7 @@ function GraphWorkspaceBody({
       <YjsProvider value={yjs}>
         <HeldPublisher heldIds={mapFilter.heldIds} />
         <DuplicateTitlePublisher filter={mapFilter} />
-        <HiddenNeighboursPublisher hiddenNeighbours={hiddenNeighbours} holdConcepts={mapFilter.holdConcepts} />
+        <HiddenNeighboursPublisher hiddenNeighbours={hiddenNeighbours} filter={mapFilter} />
         <div
           ref={layoutContainerRef}
           data-testid="graph-workspace"
@@ -830,13 +846,19 @@ function GraphWorkspaceBody({
               onNodesChange={undoToolbar ? onLayoutNodesChange : undefined}
               onNodeDragStart={undoToolbar ? (_event, node) => { cancelPendingSelection(); setLayoutDragging(true); layoutTools.beginDrag(node.id); } : undefined}
               onNodeDragStop={undoToolbar ? onLayoutDragStop : undefined}
+              {...(searchBox ? { selectionOnDrag: true, panOnDrag: [1], selectionKeyCode: null } : {})}
               selectNodesOnDrag={false}
               onEdgesChange={(changes) => setEdgesState((current) => applyEdgeChanges(changes, current))}
               onEdgeContextMenu={(event, edge) => {
                 event.preventDefault();
                 setMenuState({ type: 'edge', edgeId: edge.id, position: { x: event.clientX, y: event.clientY } });
               }}
-              onPaneClick={() => { setMenuState(null); setSelectedIds(new Set()); }}
+              onPaneClick={(event) => {
+                const id = isPlainNodeClick(event) ? spotlightRef.current?.conceptAt(event) : null;
+                if (id != null && openSpotlightConcept(id, 'spotlight')) return;
+                setMenuState(null);
+                setSelectedIds(new Set());
+              }}
               onPaneContextMenu={(event) => {
                 event.preventDefault();
                 const position = { x: event.clientX, y: event.clientY };
@@ -862,6 +884,7 @@ function GraphWorkspaceBody({
               minZoom={minZoom}
             >
               {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
+              <FilteredNodeSpotlight ref={spotlightRef} filter={mapFilter} schema={schema} nodes={nodes} relations={edgesState} />
             </ReactFlow>
             {appKeyboard && (
               <AppKeyboardBridge
@@ -920,8 +943,10 @@ function GraphWorkspaceBody({
                 nodes={nodes}
                 setNodes={setFlowNodes}
                 clearArrowSelection={clearArrowSelection}
+                closeOpenConcept={clearCcn}
                 openConcept={(id) => { setSelectedId(String(id)); onNavigate(String(id)); }}
                 insetLeft={coveringPanelWidth === null ? 0 : coveringPanelWidth + 24}
+                drawerProps={{ onOpenChange: setSharedDrawerOpen, openConceptId: selectedId, searchControlRef }}
               />
             )}
             {undoToolbar && coveringPanelWidth !== null && (
@@ -945,7 +970,7 @@ function GraphWorkspaceBody({
             selectedCount={selectedIds.size}
             onDeselectAll={() => { setSelectedIds(new Set()); setMenuState(null); }}
           />
-          {realSharedDrawer && <SharedDrawer onSelectNode={NOOP} onOpenChange={setSharedDrawerOpen}
+          {realSharedDrawer && !searchBox && <SharedDrawer onSelectNode={NOOP} onOpenChange={setSharedDrawerOpen}
             navigationTargets={{ conceptIds: new Set(nodes.map((node) => node.id)), arrowIds: new Set(renderedEdges.map((edge) => edge.id)) }}
             onGoToObject={({ kbId, accountId, objectKind, objectId }) => {
               const entry = getCurrentEntry(schemaContext?.kbSlug);

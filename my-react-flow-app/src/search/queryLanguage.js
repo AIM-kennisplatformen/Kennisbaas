@@ -17,30 +17,53 @@
 const COMPARISONS = ['>=', '<=', '>', '<'];
 
 const isSpace = (ch) => /\s/.test(ch);
+const TYPE_KEY = /is[ \t]+a(?=:)/iy;
+const HAS_KEY = /has:/iy;
+const NO_PREFIX = /no[ \t]+/iy;
+const NO_FIELD = /^no[ \t]+[^\s,":]+$/i;
 
 /**
- * Read one term starting at `start` (which is not whitespace).
- * Returns the characters, each marked as inside quotes or not, and the index after the term.
+ * Scan one term, keeping the spaces in quotes, `is a:` and `has:no field`.
+ * Optionally collect the characters and whether they were inside quotes.
  */
-function readTermChars(text, start) {
-  const chars = [];
+function scanTerm(text, start, chars) {
   let i = start;
   let inQuote = false;
+  TYPE_KEY.lastIndex = start;
+  let protectedUntil = TYPE_KEY.test(text) ? TYPE_KEY.lastIndex : start;
+  HAS_KEY.lastIndex = start;
+  const isHas = HAS_KEY.test(text);
+  let valueStart = isHas ? HAS_KEY.lastIndex : -1;
   while (i < text.length) {
     const ch = text[i];
-    if (inQuote) {
-      if (ch === '"') inQuote = false;
-      else chars.push({ ch, q: true });
-    } else if (ch === '"') {
-      inQuote = true;
-    } else if (isSpace(ch)) {
-      break;
-    } else {
-      chars.push({ ch, q: false });
+    if (i === valueStart) {
+      NO_PREFIX.lastIndex = i;
+      if (NO_PREFIX.test(text)) protectedUntil = NO_PREFIX.lastIndex;
+    }
+    if (ch === '"') inQuote = !inQuote;
+    else {
+      if (!inQuote && i >= protectedUntil && isSpace(ch)) break;
+      chars?.push({ ch, q: inQuote });
+      if (isHas && !inQuote && ch === ',') valueStart = i + 1;
     }
     i += 1;
   }
-  return { chars, end: i };
+  return i;
+}
+
+/** Last whitespace that separates two query terms (also a trailing separator). */
+export function lastTermBreak(text) {
+  let at = -1;
+  let i = 0;
+  while (i < text.length) {
+    if (isSpace(text[i])) {
+      at = i;
+      i += 1;
+    } else {
+      i = scanTerm(text, text[i] === '-' ? i + 1 : i);
+    }
+  }
+  return at;
 }
 
 const joinChars = (chars) => chars.map((c) => c.ch).join('');
@@ -103,7 +126,8 @@ export function parseQuery(text) {
       negated = true;
       i += 1;
     }
-    const { chars, end } = readTermChars(source, i);
+    const chars = [];
+    const end = scanTerm(source, i, chars);
     i = end;
     if (chars.length === 0) continue;
 
@@ -131,8 +155,8 @@ function quote(text) {
   return `"${text.replaceAll('"', '')}"`;
 }
 
-function formatKey(term) {
-  return term.keyQuoted || NEEDS_QUOTES.test(term.key) ? quote(term.key) : term.key;
+export function writeQueryKey(key, quoted = false) {
+  return quoted || (key !== 'is a' && NEEDS_QUOTES.test(key)) ? quote(key) : key;
 }
 
 function formatEq(value, bare) {
@@ -162,7 +186,11 @@ function formatValue(value, bare) {
 export function formatQuery(terms) {
   return terms.map((term) => {
     const bare = term.key === null;
-    const body = term.values.map((value) => formatValue(value, bare)).join(',');
-    return `${term.negated ? '-' : ''}${bare ? '' : `${formatKey(term)}:`}${body}`;
+    const body = term.values.map((value) => (
+      term.key === 'has' && value.op === 'eq' && !value.quoted && NO_FIELD.test(value.text)
+        ? value.text
+        : formatValue(value, bare)
+    )).join(',');
+    return `${term.negated ? '-' : ''}${bare ? '' : `${writeQueryKey(term.key, term.keyQuoted)}:`}${body}`;
   }).join(' ');
 }

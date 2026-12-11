@@ -115,7 +115,9 @@ When(
 );
 
 When('{string} types {string} in the search box', async ({ userSessions }, alias: string, text: string) => {
-  await getSession(userSessions, alias).graphPage.searchInput.fill(text);
+  const { graphPage } = getSession(userSessions, alias);
+  await graphPage.openSearchPanel();
+  await graphPage.searchInput.fill(text);
 });
 
 When('{string} goes back in the browser history', async ({ userSessions }, alias: string) => {
@@ -166,11 +168,13 @@ Then('{string} sees only these concepts', async ({ userSessions }, alias: string
 Then('{string} sees every concept of the map', async ({ userSessions }, alias: string) => {
   const { graphPage } = getSession(userSessions, alias);
   await expect(graphPage.getNodes()).toHaveCount(SEED_TOTAL_ENTITY_COUNT, POLL);
+  await graphPage.openSearchPanel();
   await expect(graphPage.filterRow).toHaveCount(0);
 });
 
 Then('{string} sees the filter chips', async ({ userSessions }, alias: string, table: DataTable) => {
   const { graphPage } = getSession(userSessions, alias);
+  await graphPage.openSearchPanel();
   await expect.poll(
     async () => (await graphPage.filterChips.allTextContents()).map((text) => text.trim()),
     POLL,
@@ -186,7 +190,9 @@ Then('{string} has the concept {string} open', async ({ userSessions }, alias: s
 });
 
 Then('{string} sees no filter row', async ({ userSessions }, alias: string) => {
-  await expect(getSession(userSessions, alias).graphPage.filterRow).toHaveCount(0);
+  const { graphPage } = getSession(userSessions, alias);
+  await graphPage.openSearchPanel();
+  await expect(graphPage.filterRow).toHaveCount(0);
 });
 
 Then(
@@ -208,6 +214,7 @@ Then(
   async ({ userSessions }, alias: string, shown: number, subsetValue: string) => {
     const { graphPage, page } = getSession(userSessions, alias);
     const subset = await readTeamSubset(page, subsetValue);
+    await graphPage.openSearchPanel();
     await expect(graphPage.filterCount).toContainText(`${shown} of ${subset.inSubset.length} shown`, { timeout: 30_000 });
   },
 );

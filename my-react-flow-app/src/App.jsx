@@ -16,7 +16,8 @@ import { useOpenWhenPresent } from './hooks/useOpenWhenPresent';
 import { usePublishDuplicateTitle } from './hooks/usePublishDuplicateTitle';
 import { subsetInitialValues, suggestedTypeName } from './search/prefill';
 import { useMapSearch, useSearchShortcut } from './hooks/useMapSearch';
-import { SearchBox } from './components/SearchBox';
+import { FilterDuplicateNotice, FilterEmptyNotice } from './components/FilterRow';
+import { FilteredNodeSpotlight } from './components/FilteredNodeSpotlight';
 import { useGraphLayoutTools } from './hooks/useGraphLayoutTools';
 import { GraphLayoutOverlay } from './components/GraphLayoutOverlay';
 import { LAYOUT_BUSY_MESSAGE } from './utils/graphHistoryText';
@@ -43,7 +44,7 @@ import { HelpPage } from './help/HelpPage';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, applyNodesSelection, restoreNodePositions } from './utils/flowNodeChanges';
-import { isConceptOpeningClick } from './utils/conceptClick';
+import { isConceptOpeningClick, isPlainNodeClick } from './utils/conceptClick';
 import { allEntitiesAtom, edgesDataAtom } from './store/knowledgeGraphAtoms';
 import { activeKnowledgebaseContextAtom, getDefaultArrowTypeFromSchema, getSchemaContextIdentity, schemaReadinessAtom } from './store/schemaAtom';
 import { knowledgebaseTransitionAtom } from './store/knowledgebaseTransitionAtom';
@@ -283,6 +284,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   const [fieldToHighlight, setFieldToHighlight] = useState(null);
   const hasAutoSeededLayoutRunRef = useRef(false);
   const searchInputRef = useRef(null);
+  const searchControlRef = useRef(null);
+  const spotlightRef = useRef(null);
   const [layoutClaimVersion, setLayoutClaimVersion] = useState(0);
 
   // Delayed CCN selection: wait briefly before selecting a node as CCN so
@@ -478,7 +481,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     shownEntityIds: mapFilter.active ? mapFilter.shownIds : null,
   }), [entities, getEntityStyle, getSubtitleAttributes, graphEdges, graphProjection, graphSubset, mapFilter.active,
     mapFilter.shownIds, schema, schemaReady]);
-  usePublishHiddenNeighbours(projectionSnapshot.hiddenNeighbours, holdConcepts);
+  usePublishHiddenNeighbours(projectionSnapshot.hiddenNeighbours, mapFilter);
   const {
     subsetEntityIds,
     shownEntityIds,
@@ -1136,7 +1139,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     setContextMenu(null);
     // Only trigger when clicking the pane background, not nodes/edges
     const target = event.target;
-    if (!target.classList?.contains('react-flow__pane')) return;
+    if (!target.classList?.contains('react-flow__pane') || spotlightRef.current?.conceptAt(event) != null) return;
 
     const screenX = event.clientX;
     const screenY = event.clientY;
@@ -1821,7 +1824,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     contextMenuOpenRef,
     setTsmOpen,
     clearCcn,
-    focusSearch: () => searchInputRef.current?.focus(),
+    focusSearch: () => searchControlRef.current?.openSearch(),
     history,
   });
   useHistoryShortcuts(dispatch);
@@ -2012,14 +2015,19 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     return true;
   }, [clearCcn, entryContext, fitView, getEdge, getNode, navigationOwner, navigationTargets, openWhenPresent, routeTeamSlug]);
 
-  // The search box (design section 4): the same hook the component test renderer mounts. A concept row opens the
-  // concept like a click on its card does.
-  const openConceptFromSearch = useCallback((conceptId) => {
-    const node = getNode(String(conceptId));
-    if (!node) return;
+  const openFocusedTarget = useCallback((node) => {
     setFieldToHighlight(null);
     focusNodeId(node);
-  }, [focusNodeId, getNode]);
+  }, [focusNodeId]);
+
+  // A result opens the real card after the search has brought it back.
+  const openConceptFromSearch = useCallback((conceptId) => {
+    const node = getNode(String(conceptId));
+    if (node) openFocusedTarget(node);
+  }, [getNode, openFocusedTarget]);
+  const closeConceptFromSearch = useCallback(() => {
+    if (selectedNodeRef.current) clearCcn({ clearNodeSelection: false });
+  }, [clearCcn]);
   const getSearchInsetLeft = useCallback(
     () => getCoveredLeftInset({ detailPanelOpen: Boolean(selectedNode), detailPanelWidth, sharedDrawerOpen }),
     [detailPanelWidth, selectedNode, sharedDrawerOpen],
@@ -2031,6 +2039,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     nodes,
     setNodes,
     clearArrowSelection,
+    closeOpenConcept: closeConceptFromSearch,
     openConcept: openConceptFromSearch,
     getInsetLeft: getSearchInsetLeft,
   });
@@ -2123,7 +2132,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     boxSelectingRef.current = false;
   }, []);
 
-  const onPaneClick = useCallback(() => {
+  const onPaneClick = useCallback((event) => {
     // Defensive reset: if onSelectionEnd ever failed to fire (cancelled drag,
     // window blur mid-marquee), boxSelectingRef could stay stuck true and make
     // every later click look like a multi-select, permanently blocking the CCN.
@@ -2135,11 +2144,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       pendingSelectionTimerRef.current = null;
       pendingSelectionRef.current = null;
     }
+    const previewId = isPlainNodeClick(event) ? spotlightRef.current?.conceptAt(event) : null;
+    if (previewId != null && openWhenPresent(previewId, 'spotlight')) return;
     // Navigate imperatively (from the event handler, not the CCN→URL effect) so
     // the route reliably flushes to the team root and clearing becomes its own
     // history entry; the URL→CCN effect then clears the CCN to match. AC-4.
     clearCcn();
-  }, [clearCcn]);
+  }, [clearCcn, openWhenPresent]);
 
   // Phase 4: "Create new…" from the wiki-link autocomplete.
   // Creates a new (unplaced) concept + a CCN→new edge atomically, opens the TSM
@@ -2325,7 +2336,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   openersRef.current = {
     wiki: openWikiTarget,
     todo: openTodoTarget,
-    change: (node) => { setFieldToHighlight(null); focusNodeId(node); },
+    change: openFocusedTarget,
+    spotlight: openFocusedTarget,
   };
   const handleTodoSelect = useCallback((nodeId, fieldName) => {
     setSelectedArrow(null);
@@ -2461,8 +2473,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         {nodes.length > 0 && null}
       </div>
       <div ref={reactFlowContainerRef} style={{ flex: 1, position: 'relative' }}>
-        {/* One owner for the Todo and retained Changes panels. */}
-        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect} onOpenChange={setSharedDrawerOpen} />
+        <MemoSharedDrawer onSelectNode={handleTodoSelect} navigationTargets={navigationTargets} onGoToObject={handleChangeSelect}
+          onOpenChange={setSharedDrawerOpen} search={mapSearch} filter={mapFilter} openConceptId={selectedNode?.id} searchControlRef={searchControlRef} />
         
         {/* Detail Panel Overlay */}
         {selectedNode && (
@@ -2496,7 +2508,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           historyFeedback={historyFeedback}
         />
         
-        <SearchBox search={mapSearch} filter={mapFilter} insetLeft={getSearchInsetLeft()} />
+        <FilterDuplicateNotice filter={mapFilter} onShow={mapSearch.showConcept} insetLeft={getSearchInsetLeft()} />
+        <FilterEmptyNotice filter={mapFilter} />
 
         <ReactFlow
           nodes={nodes}
@@ -2550,6 +2563,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           proOptions={FLOW_PRO_OPTIONS}
         >
           <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} />
+          <FilteredNodeSpotlight ref={spotlightRef} filter={mapFilter} schema={schema} nodes={nodes} relations={graphEdges} />
         </ReactFlow>
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}

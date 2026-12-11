@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 
 /** Reveal covered content without moving the item's hover region or clipping its opposite edge. */
-export function useDrawerItemReveal(activeTab, scrollRef, todoHandle, changesHandle) {
+export function useDrawerItemReveal(activeTab, scrollRef, todoHandle, changesHandle, searchHandle) {
   useEffect(() => {
     if (!activeTab) return undefined;
     const scroller = scrollRef.current;
-    const tabs = [todoHandle.current, changesHandle.current];
+    const tabs = [todoHandle.current, changesHandle.current, searchHandle.current].filter(Boolean);
     const slidingElements = [scroller.closest('aside'), ...tabs];
     let point = null;
     let frame = 0;
@@ -82,5 +82,5 @@ export function useDrawerItemReveal(activeTab, scrollRef, todoHandle, changesHan
       scroller.removeEventListener('scroll', schedule);
       inset(hoveredItem);
     };
-  }, [activeTab, scrollRef, todoHandle, changesHandle]);
+  }, [activeTab, scrollRef, todoHandle, changesHandle, searchHandle]);
 }

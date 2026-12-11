@@ -145,11 +145,11 @@ describe('buildFieldCatalogue', () => {
 
   it('reports a field whose spelling is a reserved key', () => {
     const schema = {
-      concept_types: [{ type_name: 'a', attributes: [attribute('Type'), attribute('Has Wiki'), attribute('ok')] }],
+      concept_types: [{ type_name: 'a', attributes: [attribute('Is A'), attribute('Has Wiki'), attribute('ok')] }],
       base_attributes: [],
     };
     expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
-      { normalized: 'type', names: ['Type'] },
+      { normalized: 'isa', names: ['Is A'] },
     ]);
   });
 
@@ -157,13 +157,13 @@ describe('buildFieldCatalogue', () => {
     const schema = {
       concept_types: [{
         type_name: 'a',
-        attributes: [attribute('kind', 'string', { label: 'Type' }), attribute('is')],
+        attributes: [attribute('kind', 'string', { label: 'Is A' }), attribute('finished')],
       }],
       base_attributes: [],
     };
     expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
-      { normalized: 'type', names: ['kind'] },
-      { normalized: 'is', names: ['is'] },
+      { normalized: 'isa', names: ['kind'] },
+      { normalized: 'finished', names: ['finished'] },
     ]);
   });
 
@@ -227,8 +227,8 @@ describe('resolveKey', () => {
     ['title', 'title'],
     ['Title', 'title'],
     ['description', 'description'],
-    ['type', 'type'],
-    ['IS', 'is'],
+    ['IS A', 'is a'],
+    ['FINISHED', 'finished'],
     ['has', 'has'],
     ['wiki', 'wiki'],
   ])('reserved key %j', (spelling, name) => {
@@ -243,11 +243,11 @@ describe('resolveKey', () => {
 
   it('lets a reserved key win over a field of the same normalized name', () => {
     const schema = {
-      concept_types: [{ type_name: 'a', attributes: [attribute('Type')] }],
+      concept_types: [{ type_name: 'a', attributes: [attribute('is_a')] }],
       base_attributes: [],
     };
     const catalogue = buildFieldCatalogue(schema, { fieldName: null });
-    expect(resolveKey(catalogue, 'type')).toEqual({ kind: 'reserved', name: 'type' });
+    expect(resolveKey(catalogue, 'is a')).toEqual({ kind: 'reserved', name: 'is a' });
   });
 
   it('resolves a short key to every field that has the word in its name', () => {
@@ -342,7 +342,7 @@ describe('mergeSpacedKeys', () => {
     ['words that make no known key', 'foo bar:1'],
     ['a quoted key', '"birth" year:1'],
     ['a negated word before the key', '-birth year:1924'],
-    ['a quoted word before the key', '"birth" type:band'],
+    ['a quoted word before the key', '"birth" is a:band'],
     ['a wildcard word before the key', 'birth* year:1'],
   ])('leaves %s as it is', (_name, text) => {
     const terms = parseQuery(text);
@@ -386,7 +386,7 @@ describe('canonicalizeTerms', () => {
     ['quoted label', '"Birth Year":1924', 'birth_year:1924'],
     ['spaced key', 'birth year:1924', 'birth_year:1924'],
     ['spaced key after a title word', 'miles birth year:1924', 'miles birth_year:1924'],
-    ['reserved key is lowercased', 'TYPE:band', 'type:band'],
+    ['reserved key is lowercased', 'IS A:band', 'is a:band'],
     ['negation is kept', '-Birth_Year:*', '-birth_year:*'],
     ['values are kept', 'birthyear:1920..1929,>2000', 'birth_year:1920..1929,>2000'],
     ['an unknown key stays as typed', 'Foo:1', 'Foo:1'],
@@ -398,11 +398,11 @@ describe('canonicalizeTerms', () => {
   });
 
   it.each([
-    ['one key twice', 'type:band type:musician', 'type:band,musician'],
+    ['one key twice', 'is a:band is a:musician', 'is a:band,musician'],
     ['spelled differently', 'birth_year:1920 birthYear:1930', 'birth_year:1920,1930'],
-    ['three times and between other terms', 'type:band miles type:song type:genre', 'type:band,song,genre miles'],
-    ['a list and a value', 'type:band,musician type:song', 'type:band,musician,song'],
-    ['the same value twice', 'type:band type:band', 'type:band'],
+    ['three times and between other terms', 'is a:band miles is a:song is a:genre', 'is a:band,song,genre miles'],
+    ['a list and a value', 'is a:band,musician is a:song', 'is a:band,musician,song'],
+    ['the same value twice', 'is a:band is a:band', 'is a:band'],
     ['a short key twice', 'year:1920 year:1930', 'year:1920,1930'],
     ['a range and a value', 'birth_year:1920..1929 birth_year:1950', 'birth_year:1920..1929,1950'],
   ])('folds %s into one comma list', (_name, text, expected) => {
@@ -410,8 +410,8 @@ describe('canonicalizeTerms', () => {
   });
 
   it('does not fold negated terms, or fold them into positive ones', () => {
-    expect(written('-type:band -type:song')).toBe('-type:band -type:song');
-    expect(written('type:band -type:song type:musician')).toBe('type:band,musician -type:song');
+    expect(written('-is a:band -is a:song')).toBe('-is a:band -is a:song');
+    expect(written('is a:band -is a:song is a:musician')).toBe('is a:band,musician -is a:song');
   });
 
   it('does not fold bare words', () => {
@@ -423,16 +423,16 @@ describe('canonicalizeTerms', () => {
   });
 
   it('keeps a positive term with no value apart from the list', () => {
-    expect(written('type: type:band')).toBe('type: type:band');
+    expect(written('is a: is a:band')).toBe('is a: is a:band');
   });
 
   it('updates raw of a rewritten term and leaves other terms untouched', () => {
-    const terms = prepareQuery('miles birthYear:1920 Birth-Year:1930 type:band', music);
-    expect(terms.map((term) => term.raw)).toEqual(['miles', 'birth_year:1920,1930', 'type:band']);
+    const terms = prepareQuery('miles birthYear:1920 Birth-Year:1930 is a:band', music);
+    expect(terms.map((term) => term.raw)).toEqual(['miles', 'birth_year:1920,1930', 'is a:band']);
   });
 
   it('is idempotent', () => {
-    const once = written('miles birth year:1920 Birth-Year:1930 -TYPE:band "Release Year":>1990');
+    const once = written('miles birth year:1920 Birth-Year:1930 -IS A:band "Release Year":>1990');
     expect(written(once)).toBe(once);
   });
 
@@ -450,10 +450,10 @@ describe('canonicalizeTerms', () => {
 
 describe('prepareQuery', () => {
   it('parses, merges spaced keys and canonicalizes', () => {
-    expect(prepareQuery('miles birth year:1924 -Type:band', music)).toMatchObject([
+    expect(prepareQuery('miles birth year:1924 -Is A:band', music)).toMatchObject([
       { key: null, values: [{ text: 'miles' }] },
       { key: 'birth_year', keyQuoted: false, values: [{ op: 'eq', text: '1924' }] },
-      { key: 'type', negated: true, values: [{ text: 'band' }] },
+      { key: 'is a', negated: true, values: [{ text: 'band' }] },
     ]);
   });
 

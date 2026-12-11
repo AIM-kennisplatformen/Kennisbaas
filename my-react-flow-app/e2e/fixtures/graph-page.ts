@@ -1250,13 +1250,22 @@ export class GraphPage {
 
   // ── Search box and filter ──────────────────────────────────────────────
 
-  /** The search box card and, below it, the filter row. */
+  get searchHandle(): Locator {
+    return this.page.getByTestId('search-handle');
+  }
+
+  async openSearchPanel(): Promise<void> {
+    if (await this.searchHandle.getAttribute('aria-expanded') !== 'true') await this.searchHandle.click();
+    await expect(this.searchInput).toBeVisible();
+  }
+
+  /** The query box inside Search. */
   get searchBox(): Locator {
     return this.page.getByTestId('search-box');
   }
 
   get searchInput(): Locator {
-    return this.searchBox.locator('input[aria-label="Search or filter"]');
+    return this.searchBox.getByRole('combobox', { name: 'Search or filter the map' });
   }
 
   get filterRow(): Locator {
@@ -1272,9 +1281,10 @@ export class GraphPage {
     return this.page.getByTestId('filter-count');
   }
 
-  /** A suggestion row of the search box that opens a concept, found by its title. */
+  /** A search result that opens a concept, found by its title. */
   getConceptSuggestion(title: string): Locator {
-    return this.page.locator('[cmdk-item][data-kind="concept"]').filter({ hasText: title });
+    return this.page.getByRole('list', { name: /^(Matches|Similar titles)$/ })
+      .getByRole('button').filter({ has: this.page.getByText(title, { exact: true }) });
   }
 
   /**
@@ -1282,6 +1292,7 @@ export class GraphPage {
    * query's terms to the filter and empties the draft.
    */
   async showOnly(query: string): Promise<void> {
+    await this.openSearchPanel();
     await this.searchInput.fill(query);
     await this.searchInput.press('Shift+Enter');
     await expect(this.filterRow).toBeVisible();
@@ -1292,6 +1303,8 @@ export class GraphPage {
 
   /** The "Clear" action of the filter row. */
   async clearFilter(): Promise<void> {
+    await this.openSearchPanel();
+    if (await this.searchInput.getAttribute('aria-expanded') === 'true') await this.searchInput.press('Escape');
     await this.filterRow.getByRole('button', { name: 'Clear', exact: true }).click();
   }
 

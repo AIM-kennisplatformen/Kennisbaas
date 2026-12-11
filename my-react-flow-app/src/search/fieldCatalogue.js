@@ -16,7 +16,10 @@ import { formatQuery, parseQuery } from './queryLanguage';
  *   | { kind: 'unknown' }} Resolution
  */
 
-const RESERVED_KEYS = new Set(['title', 'description', 'type', 'domain', 'is', 'has', 'wiki']);
+const RESERVED_KEYS = new Map([
+  ['title', 'title'], ['description', 'description'], ['isa', 'is a'], ['domain', 'domain'],
+  ['finished', 'finished'], ['has', 'has'], ['wiki', 'wiki'],
+]);
 
 // Fields the editor keeps for itself, plus `label` and `description`, which are the reserved `title` and `description`.
 const NOT_SEARCHABLE_FIELDS = new Set([
@@ -142,7 +145,7 @@ export function resolveKey(catalogue, rawKey) {
   const key = normalizeKey(rawKey);
   if (!key) return { kind: 'unknown' };
   if (RESERVED_KEYS.has(key) && (key !== 'domain' || catalogue.subsetFieldName)) {
-    return { kind: 'reserved', name: key };
+    return { kind: 'reserved', name: RESERVED_KEYS.get(key) };
   }
   const { aliases, words } = indexOf(catalogue);
   const exact = aliases.get(key);

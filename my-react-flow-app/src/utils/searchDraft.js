@@ -1,46 +1,50 @@
 import { canonicalizeTerms, resolveKey } from '../search/fieldCatalogue';
-import { formatQuery, parseQuery } from '../search/queryLanguage';
+import { formatQuery, lastTermBreak, parseQuery, writeQueryKey } from '../search/queryLanguage';
 
 /**
  * The search box's draft (design section 4): finished `key:value` terms are chips, the rest is text. Pure
  * functions over text; the box owns the state.
  */
 
-/** Index of the last whitespace outside quotes, or -1. A quote protects what follows it to the end of the text. */
-function lastBreak(text) {
-  let inQuote = false;
-  let at = -1;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '"') inQuote = !inQuote;
-    else if (!inQuote && /\s/.test(text[i])) at = i;
-  }
-  return at;
-}
-
 const needsQuotes = (text) => /[\s,":]/.test(text);
-const writeKey = (key) => (needsQuotes(key) ? `"${key}"` : key);
 
 /** A typed word as the value of a term: quoted when the language would otherwise split it. */
 export function writeValue(text) {
   return needsQuotes(text) ? `"${text.replaceAll('"', '')}"` : text;
 }
 
+/** @param {import('../search/queryLanguage').Value} value
+ * @param {import('../search/fieldCatalogue').Catalogue | null} catalogue */
+function presenceLabel(value, catalogue) {
+  if (value.op === 'eq' && catalogue) {
+    const text = value.text.trim();
+    const name = text.replace(/^no\s+/i, '');
+    const field = catalogue.fields.get(name);
+    if (field) return `${name === text ? '' : 'no '}${field.label}`;
+  }
+  return formatQuery([{ key: 'has', keyQuoted: false, negated: false, values: [value], raw: '' }]).slice(4);
+}
+
 /**
- * What a chip says: `type musician`, `birth_year 1920..1929`, `not has wiki`. A bare word is the title it
- * searches, written as typed. A short key (one word of several field names) says how many fields it stands for:
- * `year (3 fields) 1924`.
+ * What a chip says: `is a: musician`, `Birth Year: 1920..1929`, `not has: wiki`.
+ * A bare word is written as typed; a short key says how many fields it covers.
  *
  * @param {import('../search/queryLanguage').Term} term
  * @param {import('../search/fieldCatalogue').Catalogue} [catalogue]
  */
 export function termLabel(term, catalogue = null) {
   if (term.key === null) return formatQuery([term]);
-  const body = formatQuery([{ ...term, key: 'k', keyQuoted: false, negated: false }]).slice(2);
+  const isHas = term.key === 'has';
+  const body = isHas
+    ? term.values.map((value) => presenceLabel(value, catalogue)).join(', ')
+    : formatQuery([{ ...term, key: 'k', keyQuoted: false, negated: false }]).slice(2).replaceAll(',', ', ');
   const resolution = catalogue ? resolveKey(catalogue, term.key) : null;
-  const key = resolution?.kind === 'field' && resolution.short
-    ? `${term.key} (${resolution.fields.length} fields)`
-    : term.key;
-  return `${term.negated ? 'not ' : ''}${key}${body ? ` ${body.replaceAll(',', ', ')}` : ''}`;
+  let key = term.key;
+  if (resolution?.kind === 'field') {
+    if (resolution.short) key = `${term.key} (${resolution.fields.length} fields)`;
+    else if (resolution.fields.length === 1) key = resolution.fields[0].label;
+  }
+  return `${term.negated ? 'not ' : ''}${key}:${body ? ` ${body}` : ''}`;
 }
 
 /** The draft as one query. */
@@ -59,7 +63,7 @@ export function draftText(chips, text) {
  * @returns {{ chips: string[], text: string }}
  */
 export function settleDraft(chips, text, catalogue) {
-  const at = lastBreak(text);
+  const at = lastTermBreak(text);
   if (at < 0) return { chips, text };
   const finished = text.slice(0, at + 1);
   const tail = text.slice(at + 1);
@@ -85,7 +89,7 @@ export function settleDraft(chips, text, catalogue) {
  * @param {string} text
  */
 export function readToken(text) {
-  const at = lastBreak(text);
+  const at = lastTermBreak(text);
   const head = text.slice(0, at + 1);
   const tail = text.slice(at + 1);
   if (tail === '') return { kind: 'start', head, negated: false };
@@ -124,7 +128,7 @@ export function readToken(text) {
 
 /** The text with the token's key completed to `key` and a colon. */
 export function withTokenKey(token, key) {
-  return `${token.head}${token.negated ? '-' : ''}${writeKey(key)}:`;
+  return `${token.head}${token.negated ? '-' : ''}${writeQueryKey(key)}:`;
 }
 
 /**
@@ -133,7 +137,7 @@ export function withTokenKey(token, key) {
  */
 export function withTokenValue(token, written, key = token.key) {
   const completed = token.kind === 'value' ? token.completed : '';
-  return `${token.head}${token.negated ? '-' : ''}${writeKey(key)}:${completed}${written}`;
+  return `${token.head}${token.negated ? '-' : ''}${writeQueryKey(key)}:${completed}${written}`;
 }
 
 const PROBLEM_TEXT = {

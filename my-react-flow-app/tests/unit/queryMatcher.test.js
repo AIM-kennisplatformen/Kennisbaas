@@ -53,9 +53,9 @@ describe('compileQuery: field values', () => {
     ['comparison and eq as alternatives', 'birth_year:<1930,1965', ['miles', 'trane', 'bjork']],
     ['exists', 'birth_year:*', ['miles', 'trane', 'bjork']],
     ['not exists also takes types without the field', '-birth_year:*', ['sade', 'tacvba', 'beatles', 'kob', 'help', 'new']],
-    ['negated value: none may match', '-birth_year:1926 type:musician', ['sade', 'bjork']],
+    ['negated value: none may match', '-birth_year:1926 is a:musician', ['sade', 'bjork']],
     ['a type without the field never matches a positive comparison', 'disbanded_year:<2000', ['beatles']],
-    ['a type without the field matches a negated comparison', '-birth_year:<2000 type:band', ['tacvba', 'beatles']],
+    ['a type without the field matches a negated comparison', '-birth_year:<2000 is a:band', ['tacvba', 'beatles']],
     ['string equals ignores case and accents', 'birth_place:reykjavik', ['bjork']],
     ['string equals is whole value', 'birth_place:east', []],
     ['string wildcard at the end', 'birth_place:east*', ['miles']],
@@ -69,7 +69,7 @@ describe('compileQuery: field values', () => {
     ['short key with a range', 'year:1989..1999', ['miles', 'tacvba']],
     ['multi-valued matches any value', 'tags:modal', ['kob']],
     ['multi-valued alternatives', 'tags:modal,pop', ['kob', 'help']],
-    ['multi-valued negated: none may match', '-tags:modal type:song', ['help']],
+    ['multi-valued negated: none may match', '-tags:modal is a:song', ['help']],
     ['multi-valued exists', 'tags:*', ['kob', 'help']],
   ])('%s', (_name, text, expected) => {
     expect(matchIds(text)).toEqual(expected);
@@ -83,7 +83,7 @@ describe('compileQuery: field values', () => {
     ];
     expect(matchIds('album:*', entities)).toEqual(['c']);
     expect(matchIds('tags:*', entities)).toEqual(['c']);
-    expect(matchIds('-album:* type:song', entities)).toEqual(['a', 'b']);
+    expect(matchIds('has:no album is a:song', entities)).toEqual(['a', 'b']);
   });
 });
 
@@ -137,25 +137,30 @@ describe('compileQuery: datetimes', () => {
 
 describe('compileQuery: reserved keys', () => {
   it.each([
-    ['type', 'type:band', ['tacvba', 'beatles']],
-    ['type, several', 'type:band,song', ['tacvba', 'beatles', 'kob', 'help']],
-    ['type compares by normalized name', 'type:BAND', ['tacvba', 'beatles']],
-    ['type untyped', 'type:untyped', ['new']],
-    ['type by the technical name', 'type:unidentified_flying_concept', ['new']],
-    ['negated type', '-type:musician -type:band -type:song', ['new']],
-    ['type wildcard', 'type:m*', ['miles', 'trane', 'sade', 'bjork']],
+    ['is a', 'is a:band', ['tacvba', 'beatles']],
+    ['is a, several', 'is a:band,song', ['tacvba', 'beatles', 'kob', 'help']],
+    ['is a compares by normalized name', 'is a:BAND', ['tacvba', 'beatles']],
+    ['is a untyped', 'is a:untyped', ['new']],
+    ['is a by the technical name', 'is a:unidentified_flying_concept', ['new']],
+    ['negated is a', '-is a:musician -is a:band -is a:song', ['new']],
+    ['is a wildcard', 'is a:m*', ['miles', 'trane', 'sade', 'bjork']],
     ['domain', 'domain:jazz', ['miles', 'trane']],
     ['domain value with accents and spaces', 'domain:"rock en espanol"', ['tacvba']],
     ['domain several', 'domain:pop,jazz', ['miles', 'trane', 'bjork', 'beatles']],
     ['domain by the field name', 'team_domain:rock', ['bjork', 'beatles']],
-    ['domain negated', '-domain:jazz type:musician', ['sade', 'bjork']],
-    ['domain: no value', '-domain:* type:musician', ['sade']],
-    ['is:unfinished', 'is:unfinished', ['trane', 'sade', 'new']],
-    ['is:finished', 'is:finished', ['miles', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
-    ['is:finished negated is unfinished', '-is:finished', ['trane', 'sade', 'new']],
-    ['is: both values hold for everything', 'is:finished,unfinished', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
+    ['domain negated', '-domain:jazz is a:musician', ['sade', 'bjork']],
+    ['domain: no value', '-domain:* is a:musician', ['sade']],
+    ['finished:no', 'finished:no', ['trane', 'sade', 'new']],
+    ['finished:yes', 'finished:yes', ['miles', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
+    ['finished:yes negated is unfinished', '-finished:yes', ['trane', 'sade', 'new']],
+    ['finished: both values hold for everything', 'finished:yes,no', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
     ['has:wiki', 'has:wiki', ['miles', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
     ['-has:wiki', '-has:wiki', ['trane', 'new']],
+    ['has:no wiki', 'has:no wiki', ['trane', 'new']],
+    ['has:birth_year', 'has:birth_year', ['miles', 'trane', 'bjork']],
+    ['has:no birth_year can be combined with a type', 'has:no birth_year is a:musician', ['sade']],
+    ['has:live includes both true and false', 'has:live', ['kob', 'help']],
+    ['has: alternatives include a missing field', 'has:birth_year,no wiki', ['miles', 'trane', 'bjork', 'new']],
   ])('%s', (_name, text, expected) => {
     expect(matchIds(text)).toEqual(expected);
   });
@@ -189,11 +194,11 @@ describe('compileQuery: problem terms', () => {
     ['comparison for a boolean', 'live:>true', 'bad-value'],
     ['comparison for a string', 'origin:>5', 'bad-value'],
     ['range for a string', 'origin:a..z', 'bad-value'],
-    ['unknown is value', 'is:happy', 'bad-value'],
+    ['unknown finished value', 'finished:happy', 'bad-value'],
     ['unknown has value', 'has:friends', 'bad-value'],
     ['wildcard for a number', 'birth_year:19*', 'bad-value'],
     ['key with nothing after the colon', 'birth_year:', 'no-value'],
-    ['negated key with nothing after the colon', '-type:', 'no-value'],
+    ['negated key with nothing after the colon', '-is a:', 'no-value'],
   ])('%s', (_name, text, reason) => {
     const query = compile(text);
     expect(query.problems).toEqual([{ index: 0, reason }]);
@@ -202,7 +207,7 @@ describe('compileQuery: problem terms', () => {
   });
 
   it('ignores the problem term and applies the rest', () => {
-    const query = compile('type:band nonsense:1 birth_year:abc origin:liverpool');
+    const query = compile('is a:band nonsense:1 birth_year:abc origin:liverpool');
     expect(query.problems).toEqual([
       { index: 1, reason: 'unknown-key' },
       { index: 2, reason: 'bad-value' },
@@ -225,9 +230,9 @@ describe('compileQuery: problem terms', () => {
 
 describe('compileQuery: combining terms', () => {
   it.each([
-    ['different keys are and', 'type:musician birth_year:1926 domain:jazz', ['miles', 'trane']],
-    ['negated terms all hold', '-type:band -type:song -birth_year:1926', ['sade', 'bjork', 'new']],
-    ['same key twice is or (folded by prepareQuery)', 'type:band type:song', ['tacvba', 'beatles', 'kob', 'help']],
+    ['different keys are and', 'is a:musician birth_year:1926 domain:jazz', ['miles', 'trane']],
+    ['negated terms all hold', '-is a:band -is a:song -birth_year:1926', ['sade', 'bjork', 'new']],
+    ['same key twice is or (folded by prepareQuery)', 'is a:band is a:song', ['tacvba', 'beatles', 'kob', 'help']],
     ['spaced key', 'john birth year:1926', ['trane']],
   ])('%s', (_name, text, expected) => {
     expect(matchIds(text)).toEqual(expected);
@@ -249,7 +254,7 @@ describe('compileQuery: 10,000 concepts', () => {
       origin: i % 7 === 0 ? 'Liverpool' : 'Elsewhere',
       team_domain: [i % 2 ? 'jazz' : 'rock'],
     }));
-    const query = compile('number type:musician,band year:1950..1979');
+    const query = compile('number is a:musician,band year:1950..1979');
     // warm up the engine once so the measurement is one steady pass
     generated.filter(query.matches);
     const start = performance.now();

@@ -2,7 +2,7 @@
  * What a new concept takes from the filter (design section 6, "Prefill"). Pure functions of the filter's terms.
  *
  * The terms are those of `prepareQuery`: keys are written as the catalogue spells them, so the reserved keys read
- * `type` and `domain`, and positive terms with one key are already folded into one comma list.
+ * `is a` and `domain`, and positive terms with one key are already folded into one comma list.
  *
  * @typedef {import('./queryLanguage').Term} Term
  */
@@ -23,13 +23,13 @@ function onlyPositiveValue(terms, key) {
 }
 
 /**
- * The type the type menu highlights: the filter's one positive `type:` value, as the schema spells the type.
+ * The type the type menu highlights: the filter's one positive `is a:` value, as the schema spells the type.
  * @param {Term[]} terms
  * @param {string[]} typeNames  The `type_name` of every concept type of the schema.
  * @returns {string | null}
  */
 export function suggestedTypeName(terms, typeNames) {
-  const text = onlyPositiveValue(terms, 'type');
+  const text = onlyPositiveValue(terms, 'is a');
   if (text === null) return null;
   const wanted = normalizeKey(text);
   return typeNames.find((name) => normalizeKey(name) === wanted) ?? null;

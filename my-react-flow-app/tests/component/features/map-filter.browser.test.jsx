@@ -9,7 +9,7 @@ import { mswWorker } from '../msw-worker';
 import musicSchema from '../../fixtures/musicSchema.json';
 import { SEARCH_CONCEPTS } from '../../fixtures/searchMapConcepts';
 import {
-  getScreen, idsOf, openMap, searchInput, selectedIds, shownIds, sorted,
+  dismissSearchSuggestions, getScreen, idsOf, openMap, openSearchPanel, searchHandle, searchInput, selectedIds, shownIds, sorted,
 } from '../search-map';
 
 const feature = await loadFeature('./map-filter.feature');
@@ -22,8 +22,14 @@ const filterChips = () => [...document.querySelectorAll('[data-testid="filter-ch
 const chipLabel = (chip) => chip.querySelector('button').firstChild.textContent.trim();
 const drawnEdges = () => [...document.querySelectorAll('.react-flow__edge')].map((edge) => edge.getAttribute('data-id')).sort();
 const buttonNamed = (name) => page.getByRole('button', { name, exact: true });
+const inSearch = (step) => async () => {
+  await openSearchPanel();
+  await dismissSearchSuggestions();
+  await step();
+};
 
 async function typeInBox(text) {
+  await openSearchPanel();
   await searchInput().click();
   await userEvent.keyboard(text);
 }
@@ -31,10 +37,7 @@ async function applyWithBox(filter) {
   await typeInBox(filter);
   await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
 }
-const filterIsApplied = (filter, props) => async () => {
-  await openMap({ initialFilter: filter, ...props });
-  await expect.poll(() => filterRow()).not.toBeNull();
-};
+const filterIsApplied = (filter, props) => () => openMap({ initialFilter: filter, ...props });
 const onlyOnMap = (text) => () => expect.poll(shownIds).toEqual(idsIn(text));
 const allOnMap = () => expect.poll(shownIds).toEqual(ALL_IDS);
 const count = () => document.querySelector('[data-testid="filter-count"]')?.textContent.replace(/\s+/g, ' ').trim();
@@ -55,13 +58,37 @@ const heldCards = () => [...document.querySelectorAll('[data-held="true"]')]
 /** The "The Beatles" band is disbanded, which the team (subset field: band status) is not assigned. */
 const TEAM = { fieldName: 'band_status', assignedValues: ['active'] };
 const OUTSIDE_THE_TEAM = SEARCH_CONCEPTS.map((concept) => (concept.concept_uuid === 'beatles' ? { ...concept, band_status: 'disbanded' } : concept));
+const flowPane = () => document.querySelector('.react-flow');
+const spotlight = () => document.querySelector('[data-testid="filtered-node-spotlight"]');
+const preview = (title) => [...spotlight()?.querySelectorAll('[data-filtered-preview]') ?? []].find((card) => card.textContent.endsWith(title));
+const previewEdge = (id) => spotlight()?.querySelector(`[data-filtered-preview-edge="${id}"]`);
+const HELP = SEARCH_CONCEPTS.find((entity) => entity.concept_uuid === 'help');
+
+function helpPosition(offsetY = 0) {
+  const { left, top } = flowPane().getBoundingClientRect();
+  const matrix = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform);
+  const point = matrix.transformPoint({ x: HELP.position_x + 80, y: HELP.position_y + 40 + offsetY });
+  return { clientX: left + point.x, clientY: top + point.y };
+}
+
+function moveNearHelp(offsetY = 0) {
+  flowPane().dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', ...helpPosition(offsetY) }));
+}
+
+function leaveSpotlight() {
+  flowPane().dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+}
+
+const helpOpacity = () => Number(getComputedStyle(preview('Help!')).opacity);
+const transitionDuration = () => Number.parseFloat(getComputedStyle(preview('Help!')).transitionDuration) * 1000;
 
 async function renameOnCard(name, title) {
   const id = idsOf([name])[0];
-  await getScreen().getByTestId(`rf__node-${id}`).dblClick();
-  const input = getScreen().getByLabelText(`Rename ${name}`);
+  const node = getScreen().getByTestId(`rf__node-${id}`);
+  await node.dblClick();
+  const input = node.getByRole('textbox');
   await input.fill(title);
-  await userEvent.keyboard('{Enter}');
+  await userEvent.type(input, '{Enter}');
   await expect.poll(() => cardTitle(id)).toBe(title);
 }
 
@@ -72,18 +99,18 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Shift+Enter shows only the matches', ({ When, Then, And }) => {
-    When('I type "type:musician" in the search box', () => typeInBox('type:musician'));
+    When('I type "is a:musician" in the search box', () => typeInBox('is a:musician'));
     And('I press Shift+Enter', () => userEvent.keyboard('{Shift>}{Enter}{/Shift}'));
     Then('only "Miles Davis", "John Coltrane" and "Björk" are on the map', onlyOnMap('"Miles Davis", "John Coltrane" and "Björk"'));
-    And('the filter row holds the chip "type musician"', () => expect.poll(() => filterChips().map(chipLabel)).toEqual(['type musician']));
+    And('the filter row holds the chip "is a: musician"', () => expect.poll(() => filterChips().map(chipLabel)).toEqual(['is a: musician']));
     And('the search box is empty', () => {
       expect(searchInput().element().value).toBe('');
       expect(document.querySelectorAll('[data-testid="draft-chip"]')).toHaveLength(0);
     });
   });
 
-  Scenario('A relation to a hidden concept is not drawn', ({ Given, Then, And }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
+  Scenario('A relation to a hidden concept is not part of the interactive map', ({ Given, Then, And }) => {
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
     Then('the relations "miles-trane" and "bjork-miles" are drawn', () => {
       const edges = drawnEdges();
       expect(edges).toContain('miles-trane');
@@ -94,30 +121,112 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
   });
 
-  Scenario('The filter row counts the shown concepts', ({ Given, Then }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
+  Scenario('The pointer reveals only previews of concepts hidden by the filter', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied with "The Beatles" outside the team subset', filterIsApplied('is a:musician', {
+      teamSubset: TEAM,
+      initialEntities: OUTSIDE_THE_TEAM.map((entity) => entity.concept_uuid === 'beatles'
+        ? { ...entity, position_x: HELP.position_x, position_y: HELP.position_y } : entity),
+    }));
+    When('I move the pointer near "Help!" without hovering its preview', () => moveNearHelp(-65));
+    Then('"Help!" appears at ten percent opacity under a soft spotlight', async () => {
+      await expect.poll(() => preview('Help!')?.textContent).toContain('Help!');
+      expect(getComputedStyle(preview('Help!')).opacity).toBe('0.1');
+      expect(getComputedStyle(spotlight()).maskImage).toMatch(/radial-gradient.*200px.*80%.*100%/);
+    });
+    And('the spotlight does not show "The Beatles" at the same position', () => {
+      expect(preview('The Beatles')).toBeUndefined();
+      expect(previewEdge('beatles-help')).toBeNull();
+    });
+    And('the preview leaves the map and its selection unchanged', () => {
+      const { clientX, clientY } = helpPosition();
+      expect(document.elementFromPoint(clientX, clientY)?.closest('.react-flow__pane')).not.toBeNull();
+      expect(shownIds()).toEqual(['bjork', 'miles', 'trane']);
+      expect(drawnEdges()).toEqual(['bjork-miles', 'miles-trane']);
+      expect(selectedIds()).toEqual([]);
+    });
+    When('I move the pointer over the position of "Help!"', () => moveNearHelp());
+    Then('its preview fades up to eighty percent opacity over one and a half seconds', async () => {
+      await expect.poll(() => helpOpacity() > 0.1 && helpOpacity() < 0.8, { interval: 16 }).toBe(true);
+      expect(transitionDuration()).toBe(1500);
+      await expect.poll(helpOpacity, { timeout: 2400 }).toBe(0.8);
+    });
+    When('I move the pointer just off its preview', () => moveNearHelp(-65));
+    Then('it fades back to ten percent over four tenths of a second', async () => {
+      await expect.poll(() => helpOpacity() > 0.1 && helpOpacity() < 0.8, { interval: 16 }).toBe(true);
+      expect(transitionDuration()).toBe(400);
+      await expect.poll(helpOpacity).toBe(0.1);
+    });
+    When('the pointer leaves the map', leaveSpotlight);
+    Then('the preview disappears', () => expect.poll(() => preview('Help!')).toBeUndefined());
+  });
+
+  Scenario('Filtered relations appear faintly in the spotlight', ({ Given, When, Then }) => {
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
+    When('I move the spotlight near "Help!"', () => moveNearHelp(-65));
+    Then('filtered relations appear faintly behind the cards without becoming interactive', async () => {
+      await expect.poll(() => previewEdge('beatles-help')?.getTotalLength()).toBeGreaterThan(0);
+      expect(getComputedStyle(previewEdge('beatles-help')).opacity).toBe('0.1');
+      expect(getComputedStyle(previewEdge('beatles-help')).pointerEvents).toBe('none');
+      expect(previewEdge('miles-trane')).toBeNull();
+      expect(drawnEdges()).toEqual(['bjork-miles', 'miles-trane']);
+    });
+    When('the spotlight leaves the map', leaveSpotlight);
+    Then('the filtered relations disappear', () => expect.poll(() => previewEdge('beatles-help')).toBeNull());
+  });
+
+  Scenario('Clicking a hidden preview opens its wiki and holds its card', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
+    When('I point at the hidden "Help!" card', async () => {
+      moveNearHelp();
+      await expect.poll(() => preview('Help!')?.textContent).toContain('Help!');
+    });
+    And('I click the preview', async () => {
+      const { clientX, clientY } = helpPosition();
+      const pane = document.querySelector('.react-flow__pane');
+      const { left, top } = pane.getBoundingClientRect();
+      await userEvent.click(pane, { position: { x: clientX - left, y: clientY - top } });
+    });
+    Then('the wiki of "Help!" is open', async () => {
+      const panel = getScreen().getByTestId('component-detail-panel');
+      await expect.element(panel).toHaveAttribute('data-node-id', 'help');
+      await expect.element(panel.getByRole('textbox')).toBeVisible();
+    });
+    And('"Help!" stays on the map when the spotlight leaves', async () => {
+      leaveSpotlight();
+      await expect.poll(heldCards).toEqual(['help']);
+      expect(preview('Help!')).toBeUndefined();
+    });
+    And('the filter is still applied', () => expect.element(searchHandle()).toHaveTextContent('4 of 7'));
+  });
+
+  Scenario('The Search tab shows the count and keeps filter controls in the drawer', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
+    Then('the closed Search tab says "3 of 7"', () => expect.element(searchHandle()).toHaveTextContent('3 of 7'));
+    And('the map has no filter row', () => expect.poll(filterRow).toBeNull());
+    When('I open Search', openSearchPanel);
     Then('the filter row says "3 of 7 shown"', () => expect.poll(count).toBe('3 of 7 shown'));
   });
 
   Scenario('Removing a chip applies at once', ({ Given, When, Then }) => {
-    Given('the filter "type:musician birth_year:1926" is applied', filterIsApplied('type:musician birth_year:1926'));
+    Given('the filter "is a:musician birth_year:1926" is applied', filterIsApplied('is a:musician birth_year:1926'));
     Then('only "Miles Davis" and "John Coltrane" are on the map', onlyOnMap('"Miles Davis" and "John Coltrane"'));
-    When('I remove the chip "birth_year 1926"', () => buttonNamed('Remove filter birth_year 1926').click());
+    When('I remove the chip "Birth Year: 1926"', inSearch(() => buttonNamed('Remove filter Birth Year: 1926').click()));
     Then('only "Miles Davis", "John Coltrane" and "Björk" are on the map', onlyOnMap('"Miles Davis", "John Coltrane" and "Björk"'));
   });
 
   Scenario('Clear shows everything again', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
-    When('I click Clear', () => buttonNamed('Clear').click());
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
+    When('I click Clear', inSearch(() => buttonNamed('Clear').click()));
     Then('all seven concepts are on the map', allOnMap);
     And('there is no filter row', () => expect.poll(() => filterRow()).toBeNull());
   });
 
   Scenario('A filter on an unknown key is flagged and hides nothing', ({ Given, Then, And }) => {
     Given('the filter "colour:red" is applied', filterIsApplied('colour:red'));
-    Then('the filter row flags the chip "colour red" as "no such field"', () => {
+    Then('the filter row flags the chip "colour: red" as "no such field"', async () => {
+      await openSearchPanel();
       const [chip] = filterChips();
-      expect(chipLabel(chip)).toBe('colour red');
+      expect(chipLabel(chip)).toBe('colour: red');
       expect(chip.getAttribute('data-problem')).toBe('unknown-key');
       expect(chip.textContent).toContain('(no such field)');
     });
@@ -125,7 +234,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A filter that matches nothing says so', ({ Given, When, Then }) => {
-    Given('the filter "type:instrument" is applied', filterIsApplied('type:instrument'));
+    Given('the filter "is a:instrument" is applied', filterIsApplied('is a:instrument'));
     Then('the map says "No concept matches this filter"', async () => {
       await expect.element(getScreen().getByTestId('filter-empty')).toHaveTextContent('No concept matches this filter');
       expect(shownIds()).toEqual([]);
@@ -145,9 +254,10 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       await openMap({ initialSelectedIds: idsOf(['Miles Davis', 'The Beatles']) });
       await expect.poll(selectedIds).toEqual(idsIn('"Miles Davis" "The Beatles"'));
     });
-    When('I apply the filter "type:musician" with the search box', () => applyWithBox('type:musician'));
+    When('I apply the filter "is a:musician" with the search box', () => applyWithBox('is a:musician'));
     Then('the concept "Miles Davis" is selected', () => expect.poll(selectedIds).toEqual(idsIn('"Miles Davis"')));
     And('"The Beatles" is not on the map', () => expect(shownIds()).not.toContain('beatles'));
+    When('I dismiss the search suggestions', dismissSearchSuggestions);
     When('I click Clear', () => buttonNamed('Clear').click());
     Then('"The Beatles" is on the map again and not selected', async () => {
       await expect.poll(shownIds).toContain('beatles');
@@ -156,7 +266,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Select all selects the shown concepts only', ({ Given, When, Then }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
     When('I press the select-all shortcut on the map', async () => {
       const modifier = IS_MAC ? 'Meta' : 'Control';
       await userEvent.keyboard(`{${modifier}>}a{/${modifier}}`);
@@ -165,13 +275,13 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Fit map keeps the filter and fits the shown concepts', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician birth_year:1926" is applied', filterIsApplied('type:musician birth_year:1926', { undoToolbar: true }));
+    Given('the filter "is a:musician birth_year:1926" is applied', filterIsApplied('is a:musician birth_year:1926', { undoToolbar: true }));
     When('I click Fit map', async () => {
       await buttonNamed('Fit map').click();
       // fitView animates for 500 ms.
       await new Promise((resolve) => setTimeout(resolve, 700));
     });
-    Then('the filter row says "2 of 7 shown"', () => expect.poll(count).toBe('2 of 7 shown'));
+    Then('the filter row says "2 of 7 shown"', inSearch(() => expect.poll(count).toBe('2 of 7 shown')));
     And('"Miles Davis" and "John Coltrane" are in view', () => {
       expect(inView('miles')).toBe(true);
       expect(inView('trane')).toBe(true);
@@ -202,7 +312,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       await expect.element(link()).toHaveAttribute('data-wiki-target-id', 'beatles');
       await expect.element(link()).not.toHaveAttribute('data-link-status');
     });
-    When('I apply the filter "type:musician" with the search box', () => applyWithBox('type:musician'));
+    When('I apply the filter "is a:musician" with the search box', () => applyWithBox('is a:musician'));
     Then('"The Beatles" is not on the map', () => expect.poll(shownIds).not.toContain('beatles'));
     And('the wiki link to "The Beatles" has no status', async () => {
       // Let the status plugin classify again after the filter changed what is shown.
@@ -212,20 +322,20 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Naming a concept like a hidden one on the card says so', ({ Given, When, Then }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
     When('I rename "Björk" on the card to " the beatles"', () => renameOnCard('Björk', ' the beatles'));
-    Then('the filter row says "“The Beatles” already exists but is hidden by the filter"',
+    Then('the map says "“The Beatles” already exists but is hidden by the filter"',
       () => expect.poll(duplicateMessage).toContain('“The Beatles” already exists but is hidden by the filter'));
   });
 
   Scenario('Naming a concept like a hidden one in the panel says so and the title gets a number', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician" is applied with "Miles Davis" open in the panel', async () => {
+    Given('the filter "is a:musician" is applied with "Miles Davis" open in the panel', async () => {
       mswWorker.use(http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json({
         ...musicSchema,
         graph_subset: { field_name: null, values: [], assigned_values: [] },
         graph_subset_field: null,
       })));
-      await filterIsApplied('type:musician', {
+      await filterIsApplied('is a:musician', {
         initialOpenId: 'miles', realDetailPanel: true, schemaContext: { kbSlug: 'music', teamId: 'team-a' },
       })();
       await expect.element(getScreen().getByTestId('detail-panel')).toHaveAttribute('data-node-id', 'miles');
@@ -237,12 +347,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     Then('the panel shows the title "the beatles (2)"',
       () => expect.poll(() => document.querySelector('[data-testid="detail-panel"] h1')?.textContent).toBe('the beatles (2)'));
-    And('the filter row says "“The Beatles” already exists but is hidden by the filter"',
+    And('the map says "“The Beatles” already exists but is hidden by the filter"',
       () => expect.poll(duplicateMessage).toContain('“The Beatles” already exists but is hidden by the filter'));
   });
 
   Scenario('Show it shows, selects and reveals the hidden concept', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician" is applied', filterIsApplied('type:musician'));
+    Given('the filter "is a:musician" is applied', filterIsApplied('is a:musician'));
     And('I rename "Björk" on the card to "The Beatles"', async () => {
       await renameOnCard('Björk', 'The Beatles');
       await expect.poll(duplicateMessage).not.toBeNull();
@@ -254,15 +364,15 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       await expect.poll(selectedIds).toEqual(['beatles']);
     });
     And('"The Beatles" is in view', () => expect.poll(() => inView('beatles')).toBe(true));
-    And('the filter row has no duplicate-title message', () => expect.poll(duplicateMessage).toBeNull());
+    And('the map has no duplicate-title notice', () => expect.poll(duplicateMessage).toBeNull());
   });
 
   Scenario('A concept outside the team subset does not trigger the message', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician" is applied and "The Beatles" is outside the team subset',
-      filterIsApplied('type:musician', { initialEntities: OUTSIDE_THE_TEAM, teamSubset: TEAM }));
+    Given('the filter "is a:musician" is applied and "The Beatles" is outside the team subset',
+      filterIsApplied('is a:musician', { initialEntities: OUTSIDE_THE_TEAM, teamSubset: TEAM }));
     When('I rename "Björk" on the card to "The Beatles"', () => renameOnCard('Björk', 'The Beatles'));
     Then('the card of "Björk" is titled "The Beatles"', () => expect(cardTitle('bjork')).toBe('The Beatles'));
-    And('the filter row has no duplicate-title message', async () => {
+    And('the map has no duplicate-title notice', async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(duplicateMessage()).toBeNull();
     });

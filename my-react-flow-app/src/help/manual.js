@@ -304,25 +304,30 @@ export const MANUAL_TABS = [
         rows: [
           {
             id: 'find-box',
-            term: 'The search box',
-            body: `The box at the top of the map. Press ${keysMarkup(SHORTCUTS.search)} on the map (not while you type in a field or the wiki), or click the box, and type; ${keysMarkup(SHORTCUTS.search)} also sits in the box while it is empty and you are elsewhere. A word finds the concepts whose title contains it, ignoring case and accents. Every match gets a blue ring and the box counts them; nothing is hidden yet. A term with a key and a value, such as \`type:song\`, becomes a chip as soon as you type a space. Click a chip to edit it, or its cross to remove it; \`Backspace\` at the start of the box turns the last chip back into text. \`Esc\` closes the suggestions and, pressed again, leaves the box; what you typed stays. The cross at the right empties the box.`,
+            term: 'Open Search',
+            body: `Click **Search** on the left edge or press ${keysMarkup(SHORTCUTS.search)} on the map. A word finds titles that contain it, ignoring case and accents. Matches get a blue ring while Search is open. A term such as \`is a:song\` becomes a chip when you type a space. \`Esc\` leaves the box. Press it again to close Search without losing your draft. The cross in the box clears the draft, not the applied filter.`,
             commands: ['search.focus'],
+          },
+          {
+            id: 'find-edit-chips',
+            term: 'Edit chips',
+            body: 'Click a chip to edit it or its cross to remove it. Use `Left` or `Right` to move between chips. `Backspace` just after a chip removes its value and leaves the field and colon ready for another value. Press `Backspace` again to remove the field and colon. `Delete` just before a chip removes it in one step.',
           },
           {
             id: 'find-suggest',
             term: 'Suggestions and counts',
-            body: 'While you type, a list opens under the box. **Concepts** are titles that resemble your word, spelling slips included; one that the filter hides says so. **Keys** lists the keys you can use, narrowed to what you type; choosing one writes it with its colon. After a key and a colon, **Values** lists the values found on the map, most frequent first, each with the number of concepts that would match once it joins what you have typed. Where numbers or dates spread over several decades or years, ranges such as `1920..1929` and whole years come after the values. **Found as a value** lists the fields that hold your word as a value, with their counts; choosing one writes the term for you. Values and counts look only at the concepts the map shows. `Up` and `Down` move through the list; `Tab` completes the first key or value, or the one you moved to; a click chooses a row.',
+            body: 'Suggestions open directly below the search box, over the match controls and results. Press `Esc` to dismiss them. Fields use labels like **Birth Year** in suggestions and chips. Choose a field to see its possible values. **Found as a value** shows fields that contain what you typed. Counts include only concepts shown on the map. Use `Up` and `Down` to move through suggestions, `Enter` to choose one and `Tab` to complete an unfinished key or value.',
             figure: 'search-box',
           },
           {
             id: 'find-forms',
             term: 'What you can ask',
-            body: 'Terms are separated by spaces, and a concept must match all of them. A term is a word or a `key:value`. `jazz`: titles containing jazz. `-jazz`: titles that do not. `"blue note"`: a phrase, kept together. `type:song`: concepts of the type song. `type:song,album`: either type. `-type:song`: any other type. After a colon a text field must match the whole value, and an asterisk stands for any text: `title:"Miles Davis"` is exact, `title:Miles*` starts with Miles, `title:*Davis*` contains Davis. `birth_year:*`: concepts that have a value in that field. For numbers and dates: `year:1924`, `year:>1950`, `year:>=1950`, `year:<1950`, `year:<=1950` and `year:1920..1929` (both ends count); a date may be `2020`, `2020-05` or `2020-05-14`. Yes/no fields take `true` or `false`. `is:unfinished` and `is:finished` follow the editor’s own idea of finished, `has:wiki` finds concepts with a wiki page, and `type:untyped` finds concepts without a type. `domain:` works only in knowledge bases that have domains. A term the box cannot use gets a dashed amber chip that says why, and it does not filter.',
+            body: 'Terms are separated by spaces, and a concept must match all of them. `jazz` finds titles containing jazz; `-jazz` excludes them. Quote a phrase such as `"blue note"`. `is a:song` finds songs, `is a:song,album` finds either type, and `is a:untyped` finds concepts without a type. A text field matches the whole value unless you use `*`: `title:"Miles Davis"` is exact, and `title:*Davis*` matches any title containing Davis. `has:birth_year` finds concepts with a birth year; `has:no birth_year` finds those without one. `has:wiki` checks for a wiki page. `finished:yes` and `finished:no` use the same rules as To-do. Numbers and dates accept `>`, `>=`, `<`, `<=` and inclusive ranges such as `year:1920..1929`. Yes/no fields take `true` or `false`. `domain:` only works in knowledge bases with domains. Invalid terms are marked and do not filter.',
           },
           {
             id: 'find-keys',
             term: 'Key spellings',
-            body: 'A key is a field’s name or its label, and the spelling is forgiving: case, accents, spaces, dashes and underscores do not matter, so `birth_year`, `Birth year`, `birth-year` and `BirthYear` name the same field. A key with a space can be written as words before the colon (`birth year:1924`) or in quotes (`"birth year":1924`). The chip shows the field’s own name. `type`, `domain`, `is`, `has`, `title` and `description` are keys of their own; a field spelled like one of them cannot be used as a key. A key that does not exist gives a chip marked “no such field”.',
+            body: 'A key is a field name or label. Case, accents, spaces, dashes and underscores do not matter: `birth_year`, `Birth year`, `birth-year` and `BirthYear` name the same field. Type `birth year:1924` or `"birth year":1924`. The chip shows the field name. `is a`, `domain`, `finished`, `has`, `title` and `description` are reserved keys. An unknown key is marked “no such field”.',
           },
           {
             id: 'find-short-keys',
@@ -331,23 +336,28 @@ export const MANUAL_TABS = [
           },
           {
             id: 'find-select',
-            term: 'Enter selects',
-            body: '`Enter` in the box selects every ringed match, as if you had selected those cards yourself, and moves the map to them when they are not all on screen. If you moved to a row of the list with `Up` or `Down`, `Enter` chooses that row instead. Matches that a filter hides are not selected; the box says how many there are and offers **Show them**, which brings them onto the map and selects them.',
+            term: 'Select matches',
+            body: 'Click **Select** beside the match count, or press `Enter` in the box. This selects the highlighted cards without filtering. Selecting several cards clears the current concept and closes its wiki. If you highlighted a suggestion with `Up` or `Down`, `Enter` chooses it instead. **Show them** brings hidden matches onto the map and selects them.',
           },
           {
             id: 'find-open',
             term: 'Choose a concept',
-            body: 'Choose a row under **Concepts** to open that concept: its page opens and the map moves to it, as after a click on its card. If a filter hides it, it first comes onto the map with a dashed outline. The box empties and you are back on the map.',
+            body: 'The results heading, for example **5 matches:**, counts every match, including concepts hidden by the filter. Titles use the same type colors as To-do. If a title search finds nothing, **Similar titles** can help with a spelling slip. Choose a result to open its page and bring it into view. If it was hidden by the filter, it comes back with a dashed outline. Opening a result closes Search without clearing the draft.',
           },
           {
             id: 'find-show-only',
-            term: 'Show only',
-            body: `**Show only** next to the match count, or ${keysMarkup(SHORTCUTS.showOnly)} in the box, turns what you typed into a filter: the map then draws only the matching concepts and the relations between them, and the box empties. The button appears once the box holds a term that works. The new terms join the filter you already have; a key you use again accepts either value. The open concept is never hidden.`,
+            term: 'Filter the map',
+            body: `When the search has matches, click **Filter** next to **Select**, or press ${keysMarkup(SHORTCUTS.showOnly)} in the box. The terms join the applied filter and the draft clears. The map shows only the matching concepts and the relations between them. A key used more than once accepts either value. The open concept stays visible.`,
+          },
+          {
+            id: 'find-filter-spotlight',
+            term: 'Peek at hidden concepts',
+            body: 'Move the pointer over a filtered map to see faint previews of hidden concepts and their relations. Hover over a concept to make it clearer, or click it to open its wiki and keep it on the map without clearing the filter. Preview relations stay behind the cards and aren’t clickable.',
           },
           {
             id: 'find-filter-row',
-            term: 'The filter row',
-            body: `While a filter is on, a row under the box shows one chip per term, for example “type song” or “not has wiki”. Click a chip to take its term out of the filter and back into the box for editing; ${keysMarkup(SHORTCUTS.showOnly)} applies it again. The cross on a chip removes the term. The count reads like “12 of 80 shown”: the concepts on the map, out of all your team can see. **Clear** removes the whole filter. If nothing matches, the middle of the map says so and offers **Clear filter**. While a new knowledge base is still laying out its cards for the first time, the filter waits and the row says so.`,
+            term: 'Applied filter',
+            body: `Open **Search** to see the applied filter. Click a chip to take its term out of the filter and back into the box for editing; ${keysMarkup(SHORTCUTS.showOnly)} applies it again. The cross on a chip removes the term. **Clear** removes the whole filter. When the panel is closed, the Search tab shows the count, such as “12 of 80”. The count compares the concepts on the map with all your team can see. If nothing matches, the middle of the map says so and offers **Clear filter**.`,
           },
           {
             id: 'find-held',
@@ -357,18 +367,18 @@ export const MANUAL_TABS = [
           {
             id: 'find-plus-n',
             term: 'Hidden neighbours',
-            body: 'A card with related concepts that the filter hides shows a badge at its top right corner, such as `+2`. Click it to bring those concepts and their relations onto the map. They get the dashed outline of held concepts, and **Refresh** lets them go again. A concept outside your team’s domains is never counted.',
+            body: 'Click **reveal 2** at the top right of a card to show its two hidden neighbours and their relations. Click **hide 2** to put them back. A concept that’s open or held for another reason stays visible. **Refresh** resets all the badges. Concepts outside your team’s domains aren’t counted.',
             figure: 'held-card',
           },
           {
             id: 'find-prefill',
             term: 'New concepts and the filter',
-            body: 'When the filter has exactly one value for `type`, the type list for a new concept opens with that type highlighted. When it has exactly one value for `domain` that your team works in, a new concept gets that domain as soon as it has a type, if its type has a domain. Only one value written out in full counts: a wildcard, a range, a comparison or a list of several values gives nothing. A new concept stays on the map even if it does not match.',
+            body: 'When the filter has exactly one value for `is a`, the type list for a new concept opens with that type highlighted. When it has exactly one value for `domain` that your team works in, a new concept gets that domain as soon as it has a type, if its type has a domain. Only one value written out in full counts: a wildcard, a range, a comparison or a list of several values gives nothing. A new concept stays on the map even if it does not match.',
           },
           {
             id: 'find-duplicate',
             term: 'A hidden twin',
-            body: 'When you give a concept a title that another concept has but the filter hides (case and surrounding spaces ignored), the filter row says “Title” already exists but is hidden by the filter. **Show it** brings that concept onto the map, selects it and brings it into view; the cross dismisses the message. The message goes when you dismiss it, when the filter changes, or when that concept is on the map. A concept still called `????` never triggers it.',
+            body: 'If you give a concept the title of one hidden by the filter, a notice appears at the top of the map. **Show it** brings the hidden concept onto the map, selects it and moves it into view. The cross dismisses the notice. It also goes when the filter changes or when that concept is shown. A concept still called `????` never triggers it.',
           },
           {
             id: 'find-link',
@@ -792,8 +802,8 @@ export const MANUAL_TABS = [
           { id: 'key-zoom', term: '`Mod` + scroll', body: 'Zoom in and out.' },
           { id: 'key-shift-click', term: '`Shift` + click', body: 'Add a card to the selection, or take it out.' },
           { id: 'key-clear', term: '`Esc`', body: 'Clear the selection.' },
-          { id: 'key-search', term: keysMarkup(SHORTCUTS.search), body: 'Put the cursor in the search box. It works on the map, not while you type in a field or the wiki.' },
-          { id: 'key-show-only', term: keysMarkup(SHORTCUTS.showOnly), body: 'In the search box: show only the concepts that match.' },
+          { id: 'key-search', term: keysMarkup(SHORTCUTS.search), body: 'Open Search and put the cursor in its box. It works on the map, not while you type in a field or the wiki.' },
+          { id: 'key-show-only', term: keysMarkup(SHORTCUTS.showOnly), body: 'In the search box: apply the filter if the search has matches.' },
           { id: 'key-native-menu', term: '`Ctrl` + right-click', body: 'The browser’s own menu instead of the editor’s.' },
         ],
       },

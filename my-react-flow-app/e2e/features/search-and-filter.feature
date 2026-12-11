@@ -9,19 +9,19 @@ Feature: Search and filter on the map
 
   Scenario: The filter survives a reload
     Given "Alice" is viewing the settled music map
-    When "Alice" shows only "type:musician birth_year:>=1992" from the search box
+    When "Alice" shows only "is a:musician birth_year:>=1992" from the search box
     Then "Alice" sees only these concepts
       | Luna Rivers  |
       | Jake Morrison |
       | Elena Frost  |
       | Tyler Quinn  |
       | Zara Knight  |
-    And "Alice" has the filter "type:musician birth_year:>=1992" in the address
+    And "Alice" has the filter "is a:musician birth_year:>=1992" in the address
     When "Alice" reloads the page
-    Then "Alice" has the filter "type:musician birth_year:>=1992" in the address
+    Then "Alice" has the filter "is a:musician birth_year:>=1992" in the address
     And "Alice" sees the filter chips
-      | type musician     |
-      | birth_year >=1992 |
+      | is a: musician     |
+      | Birth Year: >=1992 |
     And "Alice" sees only these concepts
       | Luna Rivers  |
       | Jake Morrison |
@@ -33,9 +33,9 @@ Feature: Search and filter on the map
     Given "Alice" is viewing the settled music map
     When "Alice" opens the concept "Aria Chen"
     And "Alice" opens the concept "Luna Rivers"
-    And "Alice" shows only "type:musician" from the search box
+    And "Alice" shows only "is a:musician" from the search box
     And "Alice" shows only "birth_year:>=1992" from the search box
-    Then "Alice" has the filter "type:musician birth_year:>=1992" in the address
+    Then "Alice" has the filter "is a:musician birth_year:>=1992" in the address
     And "Alice" sees only these concepts
       | Luna Rivers  |
       | Jake Morrison |
@@ -43,7 +43,7 @@ Feature: Search and filter on the map
       | Tyler Quinn  |
       | Zara Knight  |
     When "Alice" goes back in the browser history
-    Then "Alice" has the filter "type:musician" in the address
+    Then "Alice" has the filter "is a:musician" in the address
     And "Alice" sees only these concepts
       | Luna Rivers   |
       | Max Thunder   |
@@ -71,13 +71,13 @@ Feature: Search and filter on the map
     Given "Alice" is viewing the settled music map
     And "Bob" is viewing the settled music map
     And "Alice" opens the concept "Luna Rivers"
-    And "Alice" shows only "type:musician birth_year:>=1992" from the search box
+    And "Alice" shows only "is a:musician birth_year:>=1992" from the search box
     When "Alice" copies the address of the map
     And "Bob" opens the copied address
-    Then "Bob" has the filter "type:musician birth_year:>=1992" in the address
+    Then "Bob" has the filter "is a:musician birth_year:>=1992" in the address
     And "Bob" sees the filter chips
-      | type musician     |
-      | birth_year >=1992 |
+      | is a: musician     |
+      | Birth Year: >=1992 |
     And "Bob" sees only these concepts
       | Luna Rivers  |
       | Jake Morrison |
@@ -103,7 +103,7 @@ Feature: Search and filter on the map
     Given "Alice" is viewing the settled music map
     And "Bob" is viewing the settled music map
     And "Bob" notes the concepts on the map
-    When "Alice" shows only "type:band" from the search box
+    When "Alice" shows only "is a:band" from the search box
     Then "Alice" sees only these concepts
       | The Neon Collective  |
       | Crimson Echo         |

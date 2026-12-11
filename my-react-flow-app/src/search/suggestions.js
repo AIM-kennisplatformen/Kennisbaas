@@ -4,7 +4,6 @@
  */
 
 import { fuzzyFilter } from '../utils/fuzzyMatch';
-import { isNodeUnfinished } from '../utils/nodeValidation';
 import { normalizeKey, resolveKey } from './fieldCatalogue';
 import { compileQuery, normalizeText, UNTYPED_TYPE_NAME } from './matcher';
 import { formatQuery } from './queryLanguage';
@@ -23,13 +22,13 @@ const RANGE_WIDTH = 10;
 
 function reservedKeys(catalogue, withText) {
   const subset = catalogue.subsetFieldName;
-  const keys = [{ key: 'type', label: 'Concept type', kind: 'reserved' }];
+  const keys = [{ key: 'is a', label: 'Concept type', kind: 'reserved' }];
   if (subset) {
     keys.push({ key: 'domain', label: catalogue.fields.get(subset)?.label ?? 'Domain', kind: 'reserved' });
   }
   keys.push(
-    { key: 'is', label: 'Finished or unfinished', kind: 'reserved' },
-    { key: 'has', label: 'Has a wiki', kind: 'reserved' },
+    { key: 'finished', label: 'Completion status', kind: 'reserved' },
+    { key: 'has', label: 'Field presence', kind: 'reserved' },
   );
   if (withText) {
     keys.push(
@@ -122,10 +121,10 @@ function utcDay(raw) {
  * numeric and datetime fields carry `from`, `to` (numbers only) and the `bucket` the value falls in.
  * @returns {(entity: object) => Array<{ group: string, text: string, label: string, kind: 'value' | 'range', from?: number, to?: number, bucket?: number }>}
  */
-function candidateSource(resolution, catalogue, schema) {
+function candidateSource(resolution, catalogue) {
   if (resolution.kind === 'reserved') {
     switch (resolution.name) {
-      case 'type':
+      case 'is a':
         return (entity) => {
           const text = typeText(entityType(entity));
           return [{ group: normalizeKey(text), text, label: text, kind: 'value' }];
@@ -137,13 +136,6 @@ function candidateSource(resolution, catalogue, schema) {
           ? asList(entity[field.name]).filter(present).map((value) => ({ group: normalizeKey(value), text: String(value), label: String(value), kind: 'value' }))
           : []);
       }
-      case 'is':
-        return (entity) => {
-          const text = isNodeUnfinished(entity, schema) ? 'unfinished' : 'finished';
-          return [{ group: text, text, label: text, kind: 'value' }];
-        };
-      case 'has':
-        return (entity) => (entity.has_wiki ? [{ group: 'wiki', text: 'wiki', label: 'wiki', kind: 'value' }] : []);
       default:
         return () => [];
     }
@@ -209,9 +201,16 @@ function valueOf(candidate) {
 
 const termFor = (key, values) => ({ key, keyQuoted: false, negated: false, values, raw: '' });
 
+function fixedValues(key, catalogue) {
+  if (key === 'finished') return ['yes', 'no'];
+  if (key !== 'has') return null;
+  return [...new Set(['wiki', 'title', 'description', ...catalogue.fields.keys()])]
+    .flatMap((name) => [name, `no ${name}`]);
+}
+
 /**
  * Values the key has on the given entities, each with the number of concepts the
- * draft would match with that value added to it. Zero counts are dropped.
+ * draft would match with that value added to it. Only fixed choices include zero counts.
  * Values come most frequent first, ranges after them in ascending order.
  * @param {string} key
  * @param {Term[]} draftTerms  Prepared terms of the draft, without the term being typed.
@@ -224,11 +223,11 @@ const termFor = (key, values) => ({ key, keyQuoted: false, negated: false, value
 export function suggestValues(key, draftTerms, entities, catalogue, schema, prefix = '') {
   const resolution = resolveKey(catalogue, key);
   if (resolution.kind === 'unknown'
-    || (resolution.kind === 'reserved' && !['type', 'domain', 'is', 'has'].includes(resolution.name))) return [];
+    || (resolution.kind === 'reserved' && !['is a', 'domain', 'finished', 'has'].includes(resolution.name))) return [];
 
-  const identity = normalizeKey(canonicalKeyOf(catalogue, key));
-  const sameKey = (term) => term.key !== null && normalizeKey(term.key) === identity;
   const canonical = canonicalKeyOf(catalogue, key);
+  const identity = normalizeKey(canonical);
+  const sameKey = (term) => term.key !== null && normalizeKey(term.key) === identity;
 
   // The same key given twice means either value, so earlier values of that key join the candidate.
   const earlier = draftTerms.filter((term) => sameKey(term) && !term.negated && term.values.length > 0);
@@ -242,7 +241,23 @@ export function suggestValues(key, draftTerms, entities, catalogue, schema, pref
   const pool = rest.active ? entities.filter(rest.matches) : entities;
   const base = useEarlier ? new Set(pool.filter(earlierQuery.matches)) : null;
 
-  const source = candidateSource(resolution, catalogue, schema);
+  const wanted = normalizeText(prefix).trim().replace(/^"|"$/g, '');
+  const earlierTexts = useEarlier ? new Set(earlier.flatMap((term) => term.values.map((value) => normalizeText(value.text ?? '')))) : null;
+  const matchesPrefix = (text) => normalizeText(text).includes(wanted) && !earlierTexts?.has(normalizeText(text));
+  const fixed = fixedValues(canonical, catalogue);
+  if (fixed) {
+    return fixed.filter(matchesPrefix).map((label) => {
+      const term = termFor(canonical, [{ op: 'eq', text: label, quoted: false }]);
+      const query = compileQuery([term], catalogue, schema);
+      let count = base?.size ?? 0;
+      for (const entity of pool) {
+        if (!base?.has(entity) && query.matches(entity)) count += 1;
+      }
+      return { text: formatQuery([term]).slice(canonical.length + 1), label, count, kind: /** @type {const} */ ('value') };
+    }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }
+
+  const source = candidateSource(resolution, catalogue);
   const groups = new Map();
   for (const entity of pool) {
     for (const candidate of source(entity)) {
@@ -255,8 +270,6 @@ export function suggestValues(key, draftTerms, entities, catalogue, schema, pref
     }
   }
 
-  const wanted = normalizeText(prefix).trim().replace(/^"|"$/g, '');
-  const earlierTexts = useEarlier ? new Set(earlier.flatMap((term) => term.values.map((value) => normalizeText(value.text ?? '')))) : null;
   const values = [];
   const ranges = [];
   for (const { candidate, members } of groups.values()) {
@@ -275,8 +288,7 @@ export function suggestValues(key, draftTerms, entities, catalogue, schema, pref
     }
     return total;
   };
-  const narrowed = ({ candidate }) => (wanted === '' || normalizeText(candidate.label).includes(wanted))
-    && !(earlierTexts?.has(normalizeText(candidate.text)));
+  const narrowed = ({ candidate }) => matchesPrefix(candidate.label);
 
   const result = values.filter(narrowed).map((group) => ({
     text: writtenForm(group.candidate.text),

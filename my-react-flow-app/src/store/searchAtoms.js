@@ -38,5 +38,8 @@ export const hiddenNeighboursAtom = atom(new Map());
  */
 export const hiddenNeighboursAtomFamily = atomFamily((id) => atom((get) => get(hiddenNeighboursAtom).get(id) ?? NO_NEIGHBOURS));
 
-/** `{ holdConcepts }` of the map filter, for the `+N` control on a card. Holds nothing before the filter is mounted. */
-export const holdActionAtom = atom({ holdConcepts: () => {} });
+/** Badge-owned reveals, separate from concepts held by opening or editing them. */
+export const revealedNeighboursAtom = atom(new Map());
+export const revealedNeighboursAtomFamily = atomFamily((id) => atom((get) => get(revealedNeighboursAtom).get(id) ?? NO_NEIGHBOURS));
+
+export const neighbourRevealActionAtom = atom({ setNeighbourReveal: () => {} });

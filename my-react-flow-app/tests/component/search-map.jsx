@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 
 import { GraphWorkspace } from './renderers/render-graph-workspace';
@@ -42,13 +42,23 @@ export async function openMap(props = {}) {
       {...props}
     />,
   );
-  // A filter that shows nothing leaves no card to wait for; its notice is the sign that the map is up.
-  if (props.initialFilter) await expect.poll(() => document.querySelector('[data-testid="filter-row"]') !== null).toBe(true);
+  if (props.initialFilter) await expect.element(searchHandle()).toHaveAccessibleName(/Search and filter: \d+ of \d+ shown/);
   else await expect.element(screen.getByTestId('rf__node-miles')).toBeVisible();
   return screen;
 }
 
+export const searchHandle = () => page.getByTestId('search-handle');
+
+export async function openSearchPanel() {
+  const handle = searchHandle();
+  if (handle.element().getAttribute('aria-expanded') !== 'true') await handle.click();
+}
+
 export const searchInput = () => screen.getByRole('combobox', { name: 'Search or filter the map', exact: true });
+
+export async function dismissSearchSuggestions() {
+  if (searchInput().element().getAttribute('aria-expanded') === 'true') await userEvent.keyboard('{Escape}');
+}
 
 const dataIds = (selector) => [...document.querySelectorAll(selector)].map((node) => node.getAttribute('data-id')).sort();
 
@@ -60,10 +70,10 @@ export const ringedIds = () => [...document.querySelectorAll('[data-search-hit="
   .map((card) => card.closest('.react-flow__node').getAttribute('data-id')).sort();
 export const sorted = (ids) => [...ids].sort();
 
-/** The rows of the open suggestion list: group, kind, title and count. */
+/** The rows of the field and value dropdown: group, kind, title and count. */
 export function listRows() {
-  return [...document.querySelectorAll('[cmdk-item]')].map((item) => ({
-    group: item.closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]')?.textContent ?? null,
+  return [...document.querySelectorAll('[role="listbox"] [role="option"][data-kind]')].map((item) => ({
+    group: item.closest('[role="group"]')?.getAttribute('aria-label') ?? null,
     kind: item.getAttribute('data-kind'),
     title: item.querySelector('span.truncate')?.textContent ?? '',
     count: item.querySelector('.tabular-nums')?.textContent ?? null,

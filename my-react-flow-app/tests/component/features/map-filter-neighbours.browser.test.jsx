@@ -1,9 +1,10 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber/browser';
 import { expect } from 'vitest';
+import { page } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react/pure';
 
 import { SEARCH_CONCEPTS } from '../../fixtures/searchMapConcepts';
-import { openMap, shownIds } from '../search-map';
+import { dismissSearchSuggestions, getScreen, openMap, openSearchPanel, shownIds } from '../search-map';
 
 const feature = await loadFeature('./map-filter-neighbours.feature');
 
@@ -17,12 +18,11 @@ const boxOf = (id) => {
   const { offsetWidth: width, offsetHeight: height } = cardOf(id).querySelector('[data-graph-card]');
   return { width, height };
 };
-const filterRowShown = () => expect.poll(() => document.querySelector('[data-testid="filter-row"]')).not.toBeNull();
-
-async function openFiltered(props = {}) {
-  await openMap({ initialFilter: 'type:musician', ...props });
-  await filterRowShown();
-}
+const openFiltered = (props = {}) => openMap({ initialFilter: 'is a:musician', ...props });
+const milesBadge = (label) => getScreen().getByTestId('rf__node-miles').getByRole('button', { name: label, exact: true });
+const expectBadge = (label, expanded) => expect.element(milesBadge(label)).toHaveAttribute('aria-expanded', String(expanded));
+const clickBadge = (label) => milesBadge(label).click();
+const threeMusicians = () => expect.poll(shownIds).toEqual(['bjork', 'miles', 'trane']);
 
 // The subset field is the band status. "The Beatles" are disbanded, which the team is not assigned; the concepts
 // without a value (everything but bands) are open to every team.
@@ -36,11 +36,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A card counts its hidden related concepts', ({ Given, Then, And }) => {
-    Given('the filter "type:musician" is applied', () => openFiltered());
-    Then('"Miles Davis" carries the control "Show 2 hidden related concepts" with the text "+2"', async () => {
-      await expect.poll(() => badgeOf('miles')?.getAttribute('aria-label')).toBe('Show 2 hidden related concepts');
-      expect(badgeOf('miles').textContent).toBe('+2');
-    });
+    Given('the filter "is a:musician" is applied', () => openFiltered());
+    Then('"Miles Davis" carries the control "reveal 2"', () => expectBadge('reveal 2', false));
     And('"John Coltrane" and "Björk" carry no such control', () => {
       expect(badgeOf('trane')).toBeNull();
       expect(badgeOf('bjork')).toBeNull();
@@ -48,32 +45,54 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('Concepts outside the team subset are not counted', ({ Given, Then }) => {
-    Given('the filter "type:musician" is applied and "The Beatles" is outside the team subset',
+    Given('the filter "is a:musician" is applied and "The Beatles" is outside the team subset',
       () => openFiltered({ initialEntities: OUTSIDE_THE_TEAM, teamSubset: TEAM }));
-    Then('"Miles Davis" carries the control "Show 1 hidden related concept" with the text "+1"', async () => {
-      await expect.poll(() => badgeOf('miles')?.getAttribute('aria-label')).toBe('Show 1 hidden related concept');
-      expect(badgeOf('miles').textContent).toBe('+1');
-    });
+    Then('"Miles Davis" carries the control "reveal 1"', () => expectBadge('reveal 1', false));
   });
 
-  Scenario('Clicking it shows the concepts with their relations', ({ Given, When, Then, And }) => {
-    Given('the filter "type:musician" is applied', () => openFiltered());
-    When('I click the control "Show 2 hidden related concepts" on "Miles Davis"', async () => {
-      await expect.poll(() => badgeOf('miles')).not.toBeNull();
-      badgeOf('miles').click();
-    });
+  Scenario('The badge reveals and hides related concepts and their relations', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied', () => openFiltered());
+    When('I click "reveal 2" on "Miles Davis"', () => clickBadge('reveal 2'));
     Then('"Kind of Blue" and "The Beatles" are on the map and held', async () => {
       await expect.poll(shownIds).toEqual(['beatles', 'bjork', 'kob', 'miles', 'trane']);
       await expect.poll(heldCards).toEqual(['beatles', 'kob']);
     });
     And('the relations "miles-kob" and "miles-beatles" are drawn', () => expect.poll(drawnEdges)
       .toEqual(['bjork-miles', 'miles-beatles', 'miles-kob', 'miles-trane']));
-    And('"Miles Davis" carries no such control', () => expect.poll(() => badgeOf('miles')).toBeNull());
+    And('"Miles Davis" carries the control "hide 2"', () => expectBadge('hide 2', true));
+    When('I click "hide 2" on "Miles Davis"', () => clickBadge('hide 2'));
+    Then('only the three musicians remain on the map', threeMusicians);
+    And('their relations are the only ones drawn', () => expect.poll(drawnEdges).toEqual(['bjork-miles', 'miles-trane']));
+    And('"Miles Davis" offers "reveal 2" again', () => expectBadge('reveal 2', false));
+  });
+
+  Scenario('Hiding revealed concepts keeps the open wiki on the map', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied', () => openFiltered());
+    When('I click "reveal 2" on "Miles Davis"', () => clickBadge('reveal 2'));
+    And('I open the wiki of "Kind of Blue"', () => getScreen().getByTestId('rf__node-kob').click({ position: { x: 12, y: 30 } }));
+    Then('only one revealed neighbour is still available to hide', () => expectBadge('hide 1', true));
+    When('I click "hide 1" on "Miles Davis"', () => clickBadge('hide 1'));
+    Then('"Kind of Blue" stays open and "The Beatles" is hidden', async () => {
+      await expect.poll(shownIds).toEqual(['bjork', 'kob', 'miles', 'trane']);
+      await expect.element(getScreen().getByTestId('component-detail-panel')).toHaveAttribute('data-node-id', 'kob');
+    });
+  });
+
+  Scenario('Refresh resets the reveal toggle', ({ Given, When, Then, And }) => {
+    Given('the filter "is a:musician" is applied', () => openFiltered());
+    When('I click "reveal 2" on "Miles Davis"', () => clickBadge('reveal 2'));
+    And('I refresh the applied filter', async () => {
+      await openSearchPanel();
+      await dismissSearchSuggestions();
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    });
+    Then('only the three musicians remain on the map', threeMusicians);
+    And('"Miles Davis" offers "reveal 2" again', () => expectBadge('reveal 2', false));
   });
 
   Scenario('The control does not change the card', ({ Given, Then }) => {
     let withoutFilter;
-    Given('the filter "type:musician" is applied', async () => {
+    Given('the filter "is a:musician" is applied', async () => {
       await expect.poll(() => cardOf('miles')).not.toBeNull();
       withoutFilter = boxOf('miles');
       await openFiltered();

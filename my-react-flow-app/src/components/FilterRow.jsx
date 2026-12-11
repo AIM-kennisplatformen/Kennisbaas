@@ -16,17 +16,15 @@ import { Button } from './ui/button';
  */
 export function FilterRow({ filter, search }) {
   const { terms, problems, subsetIds, shownIds, heldIds, waiting, active, catalogue } = filter;
-  const [duplicate, setDuplicate] = useAtom(duplicateTitleAtom);
   if (terms.length === 0) return null;
-  // The message goes when the concept is no longer hidden, however it came to be shown.
-  const hiddenDuplicate = duplicate && !shownIds.has(duplicate.id) ? duplicate : null;
   const held = heldIds.size;
   const remove = (index) => filter.setFilter(formatQuery(terms.filter((_, at) => at !== index)));
   return (
     <div
       data-testid="filter-row"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-300 bg-white/95 px-2 py-1.5 text-xs text-slate-700 shadow-lg backdrop-blur-sm"
+      className="mt-3 flex flex-wrap items-center gap-2 border-y border-gray-600 py-2 text-xs text-gray-200"
     >
+      <span className="basis-full font-semibold">Applied filter</span>
       <ul aria-label="Filter" className="contents">
         {terms.map((term, index) => {
           const label = termLabel(term, catalogue);
@@ -38,12 +36,12 @@ export function FilterRow({ filter, search }) {
               data-problem={problem ? problem.reason : undefined}
               className={`flex items-center rounded-full border text-xs ${problem
                 ? 'border-dashed border-amber-600 bg-amber-50 text-amber-900'
-                : 'border-slate-300 bg-slate-100 text-slate-800'}`}
+                : 'border-gray-500 bg-gray-700 text-white'}`}
             >
               <button
                 type="button"
                 className="rounded-l-full py-0.5 pl-2.5 pr-1 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-                onClick={() => search.editFilterTerm(index)}
+                onClick={() => { search.editFilterTerm(index); search.inputRef.current?.focus(); }}
               >
                 {label}
                 {problem && <span className="ml-1 font-medium">({problemText(problem.reason)})</span>}
@@ -52,7 +50,7 @@ export function FilterRow({ filter, search }) {
                 <button
                   type="button"
                   aria-label={`Remove filter ${label}`}
-                  className="rounded-r-full py-0.5 pl-0.5 pr-1.5 outline-none hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-sky-500"
+                  className="rounded-r-full py-0.5 pl-0.5 pr-1.5 outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
                   onClick={() => remove(index)}
                 >
                   <X className="size-3" aria-hidden="true" />
@@ -69,37 +67,39 @@ export function FilterRow({ filter, search }) {
         {held > 0 && <span data-testid="filter-held">{` · ${held} outside filter`}</span>}
       </span>
       {held > 0 && (
-        <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={filter.refresh}>
+        <Button type="button" variant="ghost" size="sm" className="min-h-7 px-2 text-xs hover:bg-gray-700 hover:text-white" onClick={filter.refresh}>
           Refresh
         </Button>
       )}
-      <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={filter.clear}>
+      <Button type="button" variant="ghost" size="sm" className="min-h-7 px-2 text-xs hover:bg-gray-700 hover:text-white" onClick={filter.clear}>
         Clear
       </Button>
-      {hiddenDuplicate && (
-        <div role="status" data-testid="filter-duplicate" className="flex basis-full items-center gap-2">
-          <span>{`“${hiddenDuplicate.title}” already exists but is hidden by the filter`}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 px-2 text-xs"
-            onClick={() => { search.showConcept(hiddenDuplicate.id); setDuplicate(null); }}
-          >
-            Show it
-          </Button>
-          <Hint label="Dismiss">
-            <button
-              type="button"
-              aria-label="Dismiss"
-              className="rounded-full p-0.5 outline-none hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-sky-500"
-              onClick={() => setDuplicate(null)}
-            >
-              <X className="size-3" aria-hidden="true" />
-            </button>
-          </Hint>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** A rename warning is visible on the map even with the drawer closed. */
+export function FilterDuplicateNotice({ filter, onShow, insetLeft }) {
+  const [duplicate, setDuplicate] = useAtom(duplicateTitleAtom);
+  const hidden = filter.active && duplicate && !filter.shownIds.has(duplicate.id);
+  return (
+    <div className="pointer-events-none absolute right-0 top-[5rem] z-30 flex justify-center px-4" style={{ left: insetLeft }}>
+      <div role="status">
+        {hidden && (
+          <div data-testid="filter-duplicate" className="pointer-events-auto flex max-w-md flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950 shadow-md">
+            <span>{`“${duplicate.title}” already exists but is hidden by the filter`}</span>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
+              onClick={() => { onShow(duplicate.id); setDuplicate(null); }}>
+              Show it
+            </Button>
+            <Hint label="Dismiss">
+              <button type="button" aria-label="Dismiss" className="rounded p-1 focus-visible:ring-2 focus-visible:ring-amber-800" onClick={() => setDuplicate(null)}>
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </Hint>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

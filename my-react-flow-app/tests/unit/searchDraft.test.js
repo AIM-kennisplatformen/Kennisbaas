@@ -10,27 +10,35 @@ const catalogue = buildFieldCatalogue(sampleSchema, sampleSubset);
 
 describe('settleDraft: finished key:value terms become chips, the rest stays text', () => {
   it('turns a term followed by a space into a chip', () => {
-    expect(settleDraft([], 'type:band ', catalogue)).toEqual({ chips: ['type:band'], text: '' });
+    expect(settleDraft([], 'is a:band ', catalogue)).toEqual({ chips: ['is a:band'], text: '' });
   });
 
   it('keeps the term being typed as text', () => {
-    expect(settleDraft([], 'miles type:band', catalogue)).toEqual({ chips: [], text: 'miles type:band' });
+    expect(settleDraft([], 'miles is a:band', catalogue)).toEqual({ chips: [], text: 'miles is a:band' });
   });
 
   it('leaves bare words in the text and keeps the cursor spot after them', () => {
-    expect(settleDraft([], 'miles type:band ', catalogue)).toEqual({ chips: ['type:band'], text: 'miles ' });
+    expect(settleDraft([], 'miles is a:band ', catalogue)).toEqual({ chips: ['is a:band'], text: 'miles ' });
   });
 
   it('joins the words before a spaced key and writes the field name', () => {
     expect(settleDraft([], 'miles birth year:1924 ', catalogue)).toEqual({ chips: ['birth_year:1924'], text: 'miles ' });
   });
 
+  it('settles a spaced key and a no-prefixed field without splitting either term', () => {
+    expect(settleDraft([], 'is a:band has:no birth_year ', catalogue)).toEqual({
+      chips: ['is a:band', 'has:no birth_year'], text: '',
+    });
+    expect(readToken('is a:band has:no bir')).toMatchObject({ kind: 'value', key: 'has', prefix: 'no bir', head: 'is a:band ' });
+    expect(readToken('-is a:ba')).toMatchObject({ kind: 'value', key: 'is a', negated: true, prefix: 'ba', head: '' });
+  });
+
   it('folds a second term with the same key into the chip', () => {
-    expect(settleDraft(['type:band'], 'type:musician ', catalogue)).toEqual({ chips: ['type:band,musician'], text: '' });
+    expect(settleDraft(['is a:band'], 'is a:musician ', catalogue)).toEqual({ chips: ['is a:band,musician'], text: '' });
   });
 
   it('does not make a chip of a key without a value', () => {
-    expect(settleDraft([], 'type: ', catalogue)).toEqual({ chips: [], text: 'type:' + ' ' });
+    expect(settleDraft([], 'is a: ', catalogue)).toEqual({ chips: [], text: 'is a: ' });
   });
 
   it('makes a chip of an unknown key too; the filter flags it later', () => {
@@ -38,14 +46,14 @@ describe('settleDraft: finished key:value terms become chips, the rest stays tex
   });
 
   it('is stable when settled again', () => {
-    const once = settleDraft([], 'miles birth year:1924 type:band mu', catalogue);
+    const once = settleDraft([], 'miles birth year:1924 is a:band mu', catalogue);
     expect(settleDraft(once.chips, once.text, catalogue)).toEqual(once);
   });
 });
 
 describe('draftText', () => {
   it('writes chips and text as one query', () => {
-    expect(draftText(['type:band', '-has:wiki'], 'miles')).toBe('type:band -has:wiki miles');
+    expect(draftText(['is a:band', '-has:wiki'], 'miles')).toBe('is a:band -has:wiki miles');
     expect(draftText([], '')).toBe('');
   });
 });
@@ -62,12 +70,12 @@ describe('readToken: what is being typed at the end of the text', () => {
   });
 
   it('reads a key and the start of its value', () => {
-    expect(readToken('type:')).toMatchObject({ kind: 'value', key: 'type', prefix: '', completed: '', head: '' });
-    expect(readToken('miles -type:ba')).toMatchObject({ kind: 'value', key: 'type', negated: true, prefix: 'ba', head: 'miles ' });
+    expect(readToken('is a:')).toMatchObject({ kind: 'value', key: 'is a', prefix: '', completed: '', head: '' });
+    expect(readToken('miles -is a:ba')).toMatchObject({ kind: 'value', key: 'is a', negated: true, prefix: 'ba', head: 'miles ' });
   });
 
   it('keeps the values before the last comma apart from the one being typed', () => {
-    expect(readToken('type:band,mu')).toMatchObject({ completed: 'band,', prefix: 'mu' });
+    expect(readToken('is a:band,mu')).toMatchObject({ completed: 'band,', prefix: 'mu' });
   });
 
   it('reads quoted keys and values with spaces in them', () => {
@@ -79,13 +87,13 @@ describe('readToken: what is being typed at the end of the text', () => {
 
 describe('writing a suggestion into the token', () => {
   it('completes a key with a colon, keeping the negation', () => {
-    expect(withTokenKey(readToken('miles -ty'), 'type')).toBe('miles -type:');
+    expect(withTokenKey(readToken('miles -is'), 'is a')).toBe('miles -is a:');
     expect(withTokenKey(readToken('bi'), 'birth_year')).toBe('birth_year:');
   });
 
   it('completes the value being typed and keeps the earlier ones', () => {
-    expect(withTokenValue(readToken('type:ba'), 'band')).toBe('type:band');
-    expect(withTokenValue(readToken('miles -type:band,mu'), 'musician')).toBe('miles -type:band,musician');
+    expect(withTokenValue(readToken('is a:ba'), 'band')).toBe('is a:band');
+    expect(withTokenValue(readToken('miles -is a:band,mu'), 'musician')).toBe('miles -is a:band,musician');
   });
 
   it('writes a value without a key being typed as a term of the given key', () => {
@@ -102,28 +110,27 @@ describe('writeValue: a typed word as the value of a term', () => {
 });
 
 describe('termLabel: how a chip names its term', () => {
-  const label = (text) => termLabel(parseQuery(text)[0]);
+  const label = (text) => termLabel(parseQuery(text)[0], catalogue);
 
   it('names the key and the value', () => {
-    expect(label('type:musician')).toBe('type musician');
-    expect(label('birth_year:1920..1929')).toBe('birth_year 1920..1929');
+    expect(label('is a:musician')).toBe('is a: musician');
+    expect(label('birth_year:1920..1929')).toBe('Birth Year: 1920..1929');
   });
 
   it('lists several values and marks a negated term', () => {
-    expect(label('type:band,musician')).toBe('type band, musician');
-    expect(label('-has:wiki')).toBe('not has wiki');
+    expect(label('is a:band,musician')).toBe('is a: band, musician');
+    expect(label('-has:wiki')).toBe('not has: wiki');
+    expect(label('has:birth_year,no birth_place')).toBe('has: Birth Year, no Birth Place');
   });
 
   it('writes comparisons, wildcards and "has a value"', () => {
-    expect(label('birth_year:>1900')).toBe('birth_year >1900');
-    expect(label('birth_place:new*')).toBe('birth_place new*');
-    expect(label('birth_year:*')).toBe('birth_year *');
+    expect(label('birth_year:>1900')).toBe('Birth Year: >1900');
+    expect(label('birth_place:new*')).toBe('Birth Place: new*');
+    expect(label('birth_year:*')).toBe('Birth Year: *');
   });
 
   it('says how many fields a short key stands for', () => {
-    const term = parseQuery('year:1924')[0];
-    expect(termLabel(term, catalogue)).toBe('year (5 fields) 1924');
-    expect(termLabel(parseQuery('birth_year:1924')[0], catalogue)).toBe('birth_year 1924');
+    expect(label('year:1924')).toBe('year (5 fields): 1924');
   });
 
   it('shows a bare word as the title it searches', () => {
