@@ -5,8 +5,6 @@ import {
   $createTextNode,
   $getNodeByKey,
   $getRoot,
-  $getSelection,
-  $isRangeSelection,
   SKIP_DOM_SELECTION_TAG,
 } from 'lexical';
 import { WikiLinkNode, $isWikiLinkNode } from '../nodes/WikiLinkNode';
