@@ -130,5 +130,4 @@
  * @property {(options?: {clearNodeSelection?: boolean}) => void} clearCcn
  * @property {() => void} closeDetailPanel
  * @property {(nodeId: string) => void} dispatchRenameNode
- * @property {(options?: Object) => void} [runCleanupLayout]
  */

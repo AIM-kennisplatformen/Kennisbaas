@@ -57,7 +57,6 @@ export function useCommandDispatch({
   contextMenuOpenRef,
   setTsmOpen,
   clearCcn,
-  handleFcoseLayout,
 
   // Graph undo/redo (see GraphHistory in types.js)
   history,
@@ -99,7 +98,6 @@ export function useCommandDispatch({
     contextMenuOpenRef,
     setTsmOpen,
     clearCcn,
-    handleFcoseLayout,
     history,
   };
 
@@ -176,7 +174,6 @@ export function useCommandDispatch({
             new CustomEvent('graph:rename-node', { detail: { nodeId } }),
           );
         },
-        runCleanupLayout: s.handleFcoseLayout,
       },
 
       history: s.history,

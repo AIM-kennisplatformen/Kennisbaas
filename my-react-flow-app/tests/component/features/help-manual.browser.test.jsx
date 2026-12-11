@@ -73,15 +73,6 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
   });
 
-  Scenario('The editor hides the Clean-up layout button', ({ Given, Then }) => {
-    Given('the editor\'s floating buttons are on screen', () => renderChrome());
-    Then('Clean-up layout is absent while Fit map and help remain available', async () => {
-      expect(document.querySelector('[data-testid="cleanup-layout-button"]')).toBeNull();
-      await expect.element(screen.getByRole('button', { name: 'Fit map', exact: true })).toBeVisible();
-      await expect.element(screen.getByTestId('help-button')).toBeVisible();
-    });
-  });
-
   Scenario('The help button opens the manual on Basics', ({ Given, When, Then, And }) => {
     Given('the editor\'s floating buttons are on screen', () => renderChrome());
     When('I click the help button', () => screen.getByTestId('help-button').click());

@@ -31,7 +31,7 @@ function useTransientMessage(duration, scope) {
  * The graph history of the Yjs context as the `edit.undo` and `edit.redo`
  * commands and the toolbar use it (`GraphHistory` in `commands/types.js`),
  * and the message about what the last undo or redo could not do. `notify(text)`
- * shows another neutral message in the same place (Clean-up layout refused);
+ * shows another neutral message in the same place (arranging a selection refused);
  * it replaces the current one and goes after the same 4 s.
  *
  * `undo()` and `redo()` replace the message with the one of their own result

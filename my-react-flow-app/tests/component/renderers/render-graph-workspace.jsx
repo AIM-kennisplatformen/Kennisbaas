@@ -36,7 +36,7 @@ import { createGraphProjection } from '@/utils/graphProjection';
 import { isPlainNodeClick } from '@/utils/conceptClick';
 import { DELETE_KEY_CODE, useConceptDeletion } from '@/hooks/useConceptDeletion';
 import { useFlowAnimation } from '@/hooks/useFlowAnimation';
-import { useFcoseLayout } from '@/hooks/useFcoseLayout';
+import { useAutoSeededLayout } from '@/hooks/useAutoSeededLayout';
 import { useGraphLayoutTools } from '@/hooks/useGraphLayoutTools';
 import { GraphLayoutOverlay } from '@/components/GraphLayoutOverlay';
 import { applyFlowNodeChanges, restoreNodePositions } from '@/utils/flowNodeChanges';
@@ -135,20 +135,20 @@ function UndoLayer({
   const visibleArrowIds = useMemo(() => new Set(arrowIds), [arrowIds]);
   const contextMenuOpenRef = useRef(false);
   const { fitView } = useReactFlow();
-  const { ydoc, canUserMutate } = useYjs();
-  const { applyFcosePositions, stopAnimation, isAnimating } = useFlowAnimation(nodes, edges, setNodes);
+  const { ydoc } = useYjs();
+  const { applyFcosePositions, isAnimating } = useFlowAnimation(nodes, edges, setNodes);
   useEffect(() => onAnimatingChange(isAnimating), [isAnimating, onAnimatingChange]);
   const applyFcoseWithGrid = useCallback((options) => applyFcosePositions({ ...options, snapToGrid: layoutTools.gridEnabled }),
     [applyFcosePositions, layoutTools.gridEnabled]);
   const layoutContextRef = useRef(null);
   layoutContextRef.current = { ydoc, roomGeneration: 0, teamSlug: 'music', teamId: null, schemaReady: true };
   const autoSeededRunRef = useRef(false);
-  const { handleFcoseLayout, handleCleanupLayout, layoutRun } = useFcoseLayout({
-    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, canUserMutate, applyFcosePositions: applyFcoseWithGrid, isAnimating, stopAnimation, layoutContextRef,
+  const runAutoSeededLayout = useAutoSeededLayout({
+    ydoc, nodeCount: nodes.length, draggingNodeId: null, graphSubset: NO_SUBSET, applyFcosePositions: applyFcoseWithGrid, layoutContextRef,
     autoSeededRunRef, updateLayoutMetrics: NOOP,
   });
-  useEffect(() => { onLayoutReady({ handleFcoseLayout }); }, [handleFcoseLayout, onLayoutReady]);
-  const { history, feedback, notify } = useGraphUndoControls({
+  useEffect(() => { onLayoutReady({ runAutoSeededLayout }); }, [runAutoSeededLayout, onLayoutReady]);
+  const { history, feedback } = useGraphUndoControls({
     nodes,
     visibleConceptIds,
     visibleArrowIds,
@@ -158,9 +158,9 @@ function UndoLayer({
     sharedDrawerOpen,
     detailPanelOpen: coveringPanelWidth !== null,
     detailPanelWidth: coveringPanelWidth,
-    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
+    layoutRun: layoutTools.layoutRun,
   });
-  // The real selection and detail panel, so the toolbar's Fit map and Clean-up layout act on them as in App.
+  // The real selection and detail panel, so the toolbar's Fit map acts on them as in App.
   const selectedNode = useMemo(() => (selectedId ? { id: selectedId } : null), [selectedId]);
   const { dispatch } = useCommandDispatch({
     nodes, selectedNode, fitView, setNodes, clearCcn, setContextMenu, contextMenuOpenRef, history,
@@ -173,9 +173,7 @@ function UndoLayer({
       clipboard={clipboard}
       layoutTools={layoutTools}
       historyFeedback={feedback}
-      onNotify={notify}
       isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
-      onFcoseLayout={handleCleanupLayout}
     />
   );
 }
@@ -213,7 +211,7 @@ function GraphWorkspaceBody({
   // keeps the canvas current with undo, redo and collaborators, and the full graph binding for the test.
   undoToolbar = false,
   onBindingReady = NOOP,
-  // With undoToolbar: hands the test the layout runner of the production `useFcoseLayout`.
+  // With undoToolbar: hands the test the runner of the production `useAutoSeededLayout`.
   onLayoutReady = NOOP,
   // With undoToolbar: a panel that covers the left of the graph pane, as App's detail panel does
   // (its width without the 24 px margin), and the collaborators in the awareness states.
@@ -793,7 +791,6 @@ function GraphWorkspaceBody({
               <FloatingButtonBar
                 clipboard={clipboardBridge.canvas.toolbar}
                 dispatch={() => {}}
-                onFcoseLayout={() => {}}
               />
             )}
             {undoToolbar && (

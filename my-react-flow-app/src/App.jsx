@@ -8,7 +8,7 @@ import { Button } from './components/ui/button';
 import { CustomNode } from './components/CustomNode';
 import { NodeMeasurementProvider } from './contexts/NodeMeasurementContext';
 import { useFlowAnimation } from './hooks/useFlowAnimation';
-import { useFcoseLayout } from './hooks/useFcoseLayout';
+import { useAutoSeededLayout } from './hooks/useAutoSeededLayout';
 import { useGraphBounds } from './hooks/useGraphBounds';
 import { useGraphLayoutTools } from './hooks/useGraphLayoutTools';
 import { GraphLayoutOverlay } from './components/GraphLayoutOverlay';
@@ -1537,15 +1537,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     };
   }, [ydoc]);
 
-  const { handleFcoseLayout, layoutRun } = useFcoseLayout({
+  const runAutoSeededLayout = useAutoSeededLayout({
     ydoc,
     nodeCount: nodes.length,
     draggingNodeId,
     graphSubset,
-    canUserMutate,
     applyFcosePositions: applyFcoseWithGrid,
-    isAnimating,
-    stopAnimation,
     layoutContextRef,
     autoSeededRunRef: hasAutoSeededLayoutRunRef,
     updateLayoutMetrics,
@@ -1577,12 +1574,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     }
 
     // Stored seeds keep their coordinates. Only origin-only legacy seeds need
-    // randomized calculation, and they use the same owner as manual layout.
-    handleFcoseLayout({ source: 'auto-seeded', randomize: true });
+    // randomized calculation.
+    runAutoSeededLayout();
     return undefined;
   }, [
     entities,
-    handleFcoseLayout,
+    runAutoSeededLayout,
     isAnimating,
     isSeededWorkspace,
     isSynced,
@@ -1703,7 +1700,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     detailPanelOpen: Boolean(selectedNode),
     detailPanelWidth,
     sharedDrawerOpen,
-    layoutRun: layoutTools.layoutRun.isAnimating ? layoutTools.layoutRun : layoutRun,
+    layoutRun: layoutTools.layoutRun,
   });
   layoutNotifyRef.current = notifyHistory;
 
@@ -1777,7 +1774,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     contextMenuOpenRef,
     setTsmOpen,
     clearCcn,
-    handleFcoseLayout,
     history,
   });
   useHistoryShortcuts(dispatch);
@@ -2414,7 +2410,6 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
           history={history}
           historyFeedback={historyFeedback}
-          onNotify={notifyHistory}
         />
         
         <ReactFlow
