@@ -175,7 +175,7 @@ test('edge common updates preserve labels and reject clearing persisted-required
   await expect.element(screen.getByText('plays', { exact: true })).toBeVisible();
 });
 
-test('every undoable graph action is one undo step and the automatic initial layout is none', async () => {
+test('every undoable graph action is one undo step and a layout published with undoable: false is none', async () => {
   const document = createDocument('Original');
   const entities = document.getMap('entities');
   const edges = document.getMap('edges');
@@ -203,7 +203,7 @@ test('every undoable graph action is one undo step and the automatic initial lay
       ['delete edge', () => binding.deleteEdge('e2')],
       ['delete node with its edges', () => binding.deleteEntities(['n2'])],
     ];
-    // The automatic initial layout is saved and shared, but is no step of the user.
+    // A layout published with `undoable: false` (as the automatic initial layout does) is saved and shared, but is no step of the user.
     await reactAct(() => expect(binding.syncAllPositions([
       { id: 'shared-id', position: { x: 500, y: 500 } },
     ], { kind: 'layout', undoable: false })).toBe(true));

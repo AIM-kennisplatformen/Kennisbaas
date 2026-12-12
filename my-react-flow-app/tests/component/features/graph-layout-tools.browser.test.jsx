@@ -231,9 +231,17 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(snapOption('Show Grid')).toHaveAttribute('aria-checked', 'true');
       await userEvent.keyboard('{Escape}');
       await expect.element(screen.getByTestId('snap-grid')).toBeVisible();
-      const pattern = screen.getByTestId('snap-grid').element().querySelector('pattern');
-      expect(pattern.querySelector('circle')).not.toBeNull();
-      expect(pattern.querySelector('path')).toBeNull();
+      const pattern = () => screen.getByTestId('snap-grid').element().querySelector('pattern');
+      expect(pattern().querySelector('circle')).not.toBeNull();
+      expect(pattern().querySelector('path')).toBeNull();
+      expect([pattern().getAttribute('width'), pattern().getAttribute('height')]).toEqual(['12', '12']);
+      expect([pattern().getAttribute('x'), pattern().getAttribute('y')]).toEqual(['0', '0']);
+      // The grid is anchored to the canvas: it pans and zooms with the viewport.
+      await flow.setViewport({ x: 5, y: 7, zoom: 1 });
+      await expect.poll(() => [pattern().getAttribute('x'), pattern().getAttribute('y')]).toEqual(['5', '7']);
+      await flow.setViewport({ x: 30, y: 7, zoom: 2 });
+      await expect.poll(() => [pattern().getAttribute('width'), pattern().getAttribute('height')]).toEqual(['24', '24']);
+      expect([pattern().getAttribute('x'), pattern().getAttribute('y')]).toEqual(['6', '7']);
       expect(allPositions()).toEqual(ORIGINAL);
     });
     When('I turn off the grid', toggleGrid);
