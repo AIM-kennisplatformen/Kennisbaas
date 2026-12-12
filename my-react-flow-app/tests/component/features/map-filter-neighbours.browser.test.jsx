@@ -14,9 +14,12 @@ const allBadges = () => document.querySelectorAll('[data-testid="hidden-neighbou
 const heldCards = () => [...document.querySelectorAll('[data-held="true"]')]
   .map((card) => card.closest('.react-flow__node').getAttribute('data-id')).sort();
 const drawnEdges = () => [...document.querySelectorAll('.react-flow__edge')].map((edge) => edge.getAttribute('data-id')).sort();
+// The wrapper React Flow places and anchors its handles and arrows to, and the card inside it: the badge sits beside
+// the card, so only the wrapper shows it growing the card's footprint.
 const boxOf = (id) => {
-  const { offsetWidth: width, offsetHeight: height } = cardOf(id).querySelector('[data-graph-card]');
-  return { width, height };
+  const node = cardOf(id);
+  const card = node.querySelector('[data-graph-card]');
+  return { node: [node.offsetWidth, node.offsetHeight], card: [card.offsetWidth, card.offsetHeight] };
 };
 const openFiltered = (props = {}) => openMap({ initialFilter: 'is a:musician', ...props });
 const milesBadge = (label) => getScreen().getByTestId('rf__node-miles').getByRole('button', { name: label, exact: true });

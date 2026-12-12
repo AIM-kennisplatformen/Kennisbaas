@@ -84,6 +84,9 @@ const NOOP = () => {};
 // The renderer shows every concept, as a knowledgebase without a subset does.
 const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
 const NO_HIDDEN_NEIGHBOURS = new Map();
+// The projection's styling inputs; the cards of this renderer do their own styling.
+const projectedEntityStyle = () => ({ bg_color: '#fff', icon: null, color: '#333' });
+const projectedSubtitleAttributes = () => [];
 
 /**
  * Opt-in production clipboard wiring for clipboard scenarios. Mounted inside
@@ -662,10 +665,18 @@ function GraphWorkspaceBody({
       : NO_HIDDEN_NEIGHBOURS),
     [edgesState, mapFilter.active, mapFilter.shownIds, mapFilter.subsetIds],
   );
-  const shownEntitiesState = useMemo(
-    () => (mapFilter.active ? entitiesState.filter((entity) => mapFilter.shownIds.has(String(entity.concept_uuid))) : entitiesState),
-    [entitiesState, mapFilter.active, mapFilter.shownIds],
-  );
+  // What the canvas shows comes from the production projection, with the filter's shown concepts.
+  const projectionSnapshot = useMemo(() => graphProjection.prepare({
+    entities: entitiesState,
+    graphEdges: edgesState,
+    schema,
+    schemaReady: true,
+    graphSubset: teamSubset,
+    getEntityStyle: projectedEntityStyle,
+    getSubtitleAttributes: projectedSubtitleAttributes,
+    shownEntityIds: mapFilter.active ? mapFilter.shownIds : null,
+  }), [edgesState, entitiesState, graphProjection, mapFilter.active, mapFilter.shownIds, schema, teamSubset]);
+  const shownEntitiesState = mapFilter.active ? projectionSnapshot.shownEntities : entitiesState;
   const drawnEdgesState = useMemo(
     () => (mapFilter.active
       ? edgesState.filter((edge) => mapFilter.shownIds.has(String(edge.source_concept_uuid))
@@ -673,10 +684,20 @@ function GraphWorkspaceBody({
       : edgesState),
     [edgesState, mapFilter.active, mapFilter.shownIds],
   );
-  // A hidden concept is never selected: hiding a selected one deselects it (App keeps selection in the nodes it drops).
-  if (mapFilter.active && [...selectedIds].some((id) => !mapFilter.shownIds.has(id))) {
-    setSelectedIds(new Set([...selectedIds].filter((id) => mapFilter.shownIds.has(id))));
-  }
+  // App keeps selection in the nodes, and `projectNodes` drops the nodes of concepts the filter hides: a hidden
+  // concept is deselected because its node is gone. Here the selection is state, so the ids of the dropped nodes
+  // leave it; which nodes are dropped is decided by the production projection, not by this renderer.
+  const projectedNodesRef = useRef([]);
+  useEffect(() => {
+    const previous = projectedNodesRef.current;
+    const next = graphProjection.projectNodes(projectionSnapshot, previous, NOOP);
+    projectedNodesRef.current = next;
+    const kept = new Set(next.map((node) => node.id));
+    const dropped = previous.filter((node) => !kept.has(node.id)).map((node) => node.id);
+    if (dropped.length === 0) return;
+    setSelectedIds((current) => (dropped.some((id) => current.has(id))
+      ? new Set([...current].filter((id) => !dropped.includes(id))) : current));
+  }, [graphProjection, projectionSnapshot]);
 
   const nodes = shownEntitiesState.map((entity) => ({
     id: String(entity.concept_uuid),

@@ -40,14 +40,16 @@ Feature: Concepts that stay although they do not match
     And I change the birth year of "John Coltrane" to 1927
     When I click Refresh
     Then "John Coltrane" is not on the map
-    And "John Coltrane" is not selected
     And there is no Refresh button
+    When I click Clear
+    Then "John Coltrane" is on the map again and not selected
 
   Scenario: The open concept survives Refresh
     Given the filter "birth_year:1926" is applied with "John Coltrane" open
-    And I change the birth year of "John Coltrane" to 1927
+    And I change the birth year of "John Coltrane" and "Miles Davis" to 1927
     When I click Refresh
-    Then "John Coltrane" is on the map
+    Then "Miles Davis" is not on the map
+    And "John Coltrane" is on the map
 
   Scenario: A wiki link opens a hidden concept
     Given the filter "is a:musician" is applied with the wiki of "Miles Davis" open and linking to "The Beatles"

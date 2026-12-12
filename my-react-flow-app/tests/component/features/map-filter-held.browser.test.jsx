@@ -138,7 +138,10 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     Then('the concept "Miles Davis (copy)" is on the map and held', async () => {
       await expect.poll(() => shownIds().length).toBe(2);
-      await expect.poll(() => heldCards().length).toBe(1);
+      const copy = shownIds().find((id) => id !== 'miles');
+      await expect.poll(() => document.querySelector(`.react-flow__node[data-id="${copy}"] [data-testid="node-title"]`)?.textContent)
+        .toBe('Miles Davis (copy)');
+      await expect.poll(heldCards).toEqual([copy]);
     });
     And('the applied filter says "1 outside filter"', async () => {
       await openSearchPanel();
@@ -179,8 +182,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       concept_uuid: 'blue', type_name: 'song', label: 'Blue in Green', position_x: 900, position_y: 60,
     }, musicSchema))));
     Then('"Blue in Green" is not on the map', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(shownIds()).not.toContain('blue');
+      // The concept reached this tab: the subset behind the count has it, while the map does not show it.
+      await expect.element(searchHandle()).toHaveTextContent('2 of 8');
       expect(shownIds()).toEqual(idsOf(['Miles Davis', 'John Coltrane']).sort());
     });
   });
@@ -194,21 +197,30 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
     When('I click Refresh', clickRefresh);
     Then('"John Coltrane" is not on the map', () => expect.poll(shownIds).not.toContain('trane'));
-    And('"John Coltrane" is not selected', () => expect(selectedIds()).not.toContain('trane'));
     And('there is no Refresh button', () => expect(document.body.textContent).not.toContain('Refresh'));
+    // A hidden concept has no selection to read: bring it back to see that Refresh left it unselected.
+    When('I click Clear', async () => {
+      await openSearchPanel();
+      await dismissSearchSuggestions();
+      await buttonNamed('Clear').click();
+    });
+    Then('"John Coltrane" is on the map again and not selected', async () => {
+      await expect.poll(shownIds).toContain('trane');
+      expect(selectedIds()).not.toContain('trane');
+    });
   });
 
   Scenario('The open concept survives Refresh', ({ Given, And, When, Then }) => {
     Given('the filter "birth_year:1926" is applied with "John Coltrane" open', withFilter('birth_year:1926', { initialOpenId: 'trane' }));
-    And('I change the birth year of "John Coltrane" to 1927', async () => {
+    And('I change the birth year of "John Coltrane" and "Miles Davis" to 1927', async () => {
       binding.updateEntityField('trane', 'birth_year', 1927);
-      await expect.poll(heldCards).toEqual(['trane']);
+      binding.updateEntityField('miles', 'birth_year', 1927);
+      await expect.poll(heldCards).toEqual(['miles', 'trane']);
     });
     When('I click Refresh', clickRefresh);
-    Then('"John Coltrane" is on the map', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(shownIds()).toContain('trane');
-    });
+    // Refresh ran: the held concept that is not open is gone, the open one stays.
+    Then('"Miles Davis" is not on the map', () => expect.poll(shownIds).not.toContain('miles'));
+    And('"John Coltrane" is on the map', () => expect(shownIds()).toContain('trane'));
   });
 
   Scenario('A wiki link opens a hidden concept', ({ Given, When, Then }) => {

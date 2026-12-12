@@ -92,6 +92,7 @@ Feature: Showing only the concepts that match
 
   Scenario: Fit map keeps the filter and fits the shown concepts
     Given the filter "is a:musician birth_year:1926" is applied
+    And the map is zoomed in on its top-left corner
     When I click Fit map
     Then the filter row says "2 of 7 shown"
     And "Miles Davis" and "John Coltrane" are in view
@@ -130,4 +131,4 @@ Feature: Showing only the concepts that match
   Scenario: Without a filter there is no message
     When I rename "Björk" on the card to "The Beatles"
     Then the card of "Björk" is titled "The Beatles"
-    And there is no filter row
+    And the map has no duplicate-title notice

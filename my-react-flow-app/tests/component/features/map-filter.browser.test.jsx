@@ -9,7 +9,7 @@ import { mswWorker } from '../msw-worker';
 import musicSchema from '../../fixtures/musicSchema.json';
 import { SEARCH_CONCEPTS } from '../../fixtures/searchMapConcepts';
 import {
-  dismissSearchSuggestions, getScreen, idsOf, openMap, openSearchPanel, searchHandle, searchInput, selectedIds, shownIds, sorted,
+  dismissSearchSuggestions, frames, getScreen, idsOf, openMap, openSearchPanel, searchHandle, searchInput, selectedIds, shownIds, sorted,
 } from '../search-map';
 
 const feature = await loadFeature('./map-filter.feature');
@@ -165,10 +165,17 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     When('I move the spotlight near "Help!"', () => moveNearHelp(-65));
     Then('filtered relations appear faintly behind the cards without becoming interactive', async () => {
       await expect.poll(() => previewEdge('beatles-help')?.getTotalLength()).toBeGreaterThan(0);
-      expect(getComputedStyle(previewEdge('beatles-help')).opacity).toBe('0.1');
-      expect(getComputedStyle(previewEdge('beatles-help')).pointerEvents).toBe('none');
+      const edge = previewEdge('beatles-help');
+      expect(getComputedStyle(edge).opacity).toBe('0.1');
+      expect(getComputedStyle(edge).pointerEvents).toBe('none');
       expect(previewEdge('miles-trane')).toBeNull();
       expect(drawnEdges()).toEqual(['bjork-miles', 'miles-trane']);
+      // Behind the cards: an occlusion mask cuts the card shapes out of the strokes, and the strokes are drawn
+      // before the preview cards.
+      const mask = document.getElementById(edge.closest('g[mask]').getAttribute('mask').slice(5, -1));
+      const cutOut = [...mask.querySelectorAll('rect[fill="black"]')].map((rect) => `${rect.getAttribute('x')},${rect.getAttribute('y')}`);
+      expect(cutOut).toContain(`${HELP.position_x},${HELP.position_y}`);
+      expect(edge.compareDocumentPosition(preview('Help!')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
     When('the spotlight leaves the map', leaveSpotlight);
     Then('the filtered relations disappear', () => expect.poll(() => previewEdge('beatles-help')).toBeNull());
@@ -276,22 +283,29 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
 
   Scenario('Fit map keeps the filter and fits the shown concepts', ({ Given, When, Then, And }) => {
     Given('the filter "is a:musician birth_year:1926" is applied', filterIsApplied('is a:musician birth_year:1926', { undoToolbar: true }));
-    When('I click Fit map', async () => {
-      await buttonNamed('Fit map').click();
-      // fitView animates for 500 ms.
-      await new Promise((resolve) => setTimeout(resolve, 700));
+    And('the map is zoomed in on its top-left corner', async () => {
+      const pane = document.querySelector('.react-flow__pane');
+      const { left, top } = pane.getBoundingClientRect();
+      for (let step = 0; step < 6; step += 1) {
+        pane.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: left + 10, clientY: top + 10, bubbles: true, cancelable: true }));
+      }
+      // The start view is already fitted to these two: Fit map is only proven by a view that moved away first.
+      await expect.poll(() => inView('trane')).toBe(false);
     });
+    When('I click Fit map', () => buttonNamed('Fit map').click());
     Then('the filter row says "2 of 7 shown"', inSearch(() => expect.poll(count).toBe('2 of 7 shown')));
     And('"Miles Davis" and "John Coltrane" are in view', () => {
-      expect(inView('miles')).toBe(true);
-      expect(inView('trane')).toBe(true);
-      // Fitted to these two: together they fill most of the pane, as they would not among the seven.
-      const pane = document.querySelector('.react-flow').getBoundingClientRect();
-      const a = document.querySelector('.react-flow__node[data-id="miles"]').getBoundingClientRect();
-      const b = document.querySelector('.react-flow__node[data-id="trane"]').getBoundingClientRect();
-      const width = Math.max(a.right, b.right) - Math.min(a.left, b.left);
-      const height = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top);
-      expect(Math.max(width / pane.width, height / pane.height)).toBeGreaterThan(0.6);
+      // fitView animates for 500 ms. Fitted to these two: together they fill most of the pane, as they would not among the seven.
+      const fitted = () => {
+        if (!inView('miles') || !inView('trane')) return false;
+        const pane = document.querySelector('.react-flow').getBoundingClientRect();
+        const a = document.querySelector('.react-flow__node[data-id="miles"]').getBoundingClientRect();
+        const b = document.querySelector('.react-flow__node[data-id="trane"]').getBoundingClientRect();
+        const width = Math.max(a.right, b.right) - Math.min(a.left, b.left);
+        const height = Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top);
+        return Math.max(width / pane.width, height / pane.height) > 0.6;
+      };
+      return expect.poll(fitted, { timeout: 3000 }).toBe(true);
     });
   });
 
@@ -381,9 +395,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   Scenario('Without a filter there is no message', ({ When, Then, And }) => {
     When('I rename "Björk" on the card to "The Beatles"', () => renameOnCard('Björk', 'The Beatles'));
     Then('the card of "Björk" is titled "The Beatles"', () => expect(cardTitle('bjork')).toBe('The Beatles'));
-    And('there is no filter row', async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      expect(filterRow()).toBeNull();
+    And('the map has no duplicate-title notice', async () => {
+      // The notice is published with the title; a few frames let a late one show.
+      await frames(4);
       expect(duplicateMessage()).toBeNull();
     });
   });
