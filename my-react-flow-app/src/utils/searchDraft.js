@@ -16,13 +16,8 @@ export function writeValue(text) {
 /** @param {import('../search/queryLanguage').Value} value
  * @param {import('../search/fieldCatalogue').Catalogue | null} catalogue */
 function presenceLabel(value, catalogue) {
-  if (value.op === 'eq' && catalogue) {
-    const text = value.text.trim();
-    const name = text.replace(/^no\s+/i, '');
-    const field = catalogue.fields.get(name);
-    if (field) return `${name === text ? '' : 'no '}${field.label}`;
-  }
-  return formatQuery([{ key: 'has', keyQuoted: false, negated: false, values: [value], raw: '' }]).slice(4);
+  const field = value.op === 'eq' && catalogue ? catalogue.fields.get(value.text.trim()) : undefined;
+  return field ? field.label : formatQuery([{ key: 'has', keyQuoted: false, negated: false, values: [value], raw: '' }]).slice(4);
 }
 
 /**
@@ -34,7 +29,7 @@ function presenceLabel(value, catalogue) {
  */
 export function termLabel(term, catalogue = null) {
   if (term.key === null) return formatQuery([term]);
-  const isHas = term.key === 'has';
+  const isHas = term.key === 'has' || term.key === 'has empty';
   const body = isHas
     ? term.values.map((value) => presenceLabel(value, catalogue)).join(', ')
     : formatQuery([{ ...term, key: 'k', keyQuoted: false, negated: false }]).slice(2).replaceAll(',', ', ');

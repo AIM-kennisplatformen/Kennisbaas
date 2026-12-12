@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildFieldCatalogue, prepareQuery } from '../../src/search/fieldCatalogue';
 import { compileQuery, parseDatePeriod } from '../../src/search/matcher';
-import { byId, noSubset, sampleEntities, sampleSchema, sampleSubset } from '../fixtures/searchSampleKb';
+import { byId, sampleEntities, sampleSchema } from '../fixtures/searchSampleKb';
 
-const catalogue = buildFieldCatalogue(sampleSchema, sampleSubset);
+const catalogue = buildFieldCatalogue(sampleSchema);
 
 const compile = (text, cat = catalogue) => compileQuery(prepareQuery(text, cat), cat, sampleSchema);
 const matchIds = (text, entities = sampleEntities) => {
@@ -84,7 +84,7 @@ describe('compileQuery: field values', () => {
     const schema = structuredClone(sampleSchema);
     const musician = schema.concept_types.find((type) => type.type_name === 'musician');
     musician.attributes.find((attribute) => attribute.name === 'birth_year').label = 'Year of Birth';
-    const labelled = buildFieldCatalogue(schema, sampleSubset);
+    const labelled = buildFieldCatalogue(schema);
     const query = compileQuery(prepareQuery('"year of birth":1926', labelled), labelled, schema);
     expect(query.problems).toEqual([]);
     expect(sampleEntities.filter(query.matches).map((e) => e.concept_uuid)).toEqual(['miles', 'trane']);
@@ -98,7 +98,10 @@ describe('compileQuery: field values', () => {
     ];
     expect(matchIds('album:*', entities)).toEqual(['c']);
     expect(matchIds('tags:*', entities)).toEqual(['c']);
-    expect(matchIds('has:no album is a:song', entities)).toEqual(['a', 'b']);
+    expect(matchIds('has:album', entities)).toEqual(['c']);
+    expect(matchIds('has:tags', entities)).toEqual(['c']);
+    expect(matchIds('has empty:album', entities)).toEqual(['a', 'b']);
+    expect(matchIds('has empty:tags', entities)).toEqual(['a', 'b']);
   });
 });
 
@@ -159,36 +162,72 @@ describe('compileQuery: reserved keys', () => {
     ['is a by the technical name', 'is a:unidentified_flying_concept', ['new']],
     ['negated is a', '-is a:musician -is a:band -is a:song', ['new']],
     ['is a wildcard', 'is a:m*', ['miles', 'trane', 'sade', 'bjork']],
-    ['domain', 'domain:jazz', ['miles', 'trane']],
-    ['domain value with accents and spaces', 'domain:"rock en espanol"', ['tacvba']],
-    ['domain several', 'domain:pop,jazz', ['miles', 'trane', 'bjork', 'beatles']],
-    ['domain by the field name', 'team_domain:rock', ['bjork', 'beatles']],
-    ['domain negated', '-domain:jazz is a:musician', ['sade', 'bjork']],
-    ['domain: no value', '-domain:* is a:musician', ['sade']],
     ['finished:no', 'finished:no', ['trane', 'sade', 'new']],
     ['finished:yes', 'finished:yes', ['miles', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
     ['finished:yes negated is unfinished', '-finished:yes', ['trane', 'sade', 'new']],
     ['finished: both values hold for everything', 'finished:yes,no', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
     ['has:wiki', 'has:wiki', ['miles', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
     ['-has:wiki', '-has:wiki', ['trane', 'new']],
-    ['has:no wiki', 'has:no wiki', ['trane', 'new']],
     ['has:birth_year', 'has:birth_year', ['miles', 'trane', 'bjork']],
-    ['has:no birth_year can be combined with a type', 'has:no birth_year is a:musician', ['sade']],
     ['has:live includes both true and false', 'has:live', ['kob', 'help']],
-    ['has: alternatives include a missing field', 'has:birth_year,no wiki', ['miles', 'trane', 'bjork', 'new']],
+    ['has: several values hold as alternatives', 'has:birth_year,wiki', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help']],
+    ['has: a field by its label', 'has:"Birth Year"', ['miles', 'trane', 'bjork']],
+    ['has: title holds for every concept with a title', 'has:title', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
+    ['has empty: a field the concept owns without a value', 'has empty:birth_year', ['sade']],
+    ['has empty: a type without the field is not matched', 'has empty:birth_year is a:song', []],
+    ['has empty: a field by its label', 'has empty:"Birth Year"', ['sade']],
+    ['has empty: wiki holds for every concept', 'has empty:wiki', ['trane', 'new']],
+    ['has empty: can be combined with a type', 'has empty:wiki is a:musician', ['trane']],
+    ['has empty: several values hold as alternatives', 'has empty:birth_year,wiki', ['trane', 'sade', 'new']],
+    ['has empty: a short key needs a type owning one of its fields', 'has empty:year', ['sade']],
+    ['-has empty: matches everything but the concepts owning the field empty', '-has empty:birth_year', ['miles', 'trane', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
+    ['team_domain: the subset field, like any field', 'team_domain:jazz', ['miles', 'trane']],
+    ['team_domain: value with accents and spaces', 'team_domain:"rock en espanol"', ['tacvba']],
+    ['team_domain: several', 'team_domain:pop,jazz', ['miles', 'trane', 'bjork', 'beatles']],
+    ['team_domain: by the field label', '"Team Domain":rock', ['bjork', 'beatles']],
+    ['team_domain: negated', '-team_domain:jazz is a:musician', ['sade', 'bjork']],
+    ['team_domain: no value', '-team_domain:* is a:musician', ['sade']],
   ])('%s', (_name, text, expected) => {
     expect(matchIds(text)).toEqual(expected);
   });
 
-  it('knows no domain when the schema has no subset field', () => {
-    const bare = buildFieldCatalogue(sampleSchema, noSubset);
-    const query = compile('domain:jazz', bare);
+  it('knows no domain key when no field is named domain', () => {
+    const query = compile('domain:jazz');
     expect(query.problems).toEqual([{ index: 0, reason: 'unknown-key' }]);
     expect(query.active).toBe(false);
   });
 
-  it('finds the subset by the field spelling when the schema has no domain on the type', () => {
-    expect(matchIds('domain:*')).toEqual(['miles', 'trane', 'bjork', 'tacvba', 'beatles']);
+  it('matches a field literally named domain like any other field', () => {
+    const schema = structuredClone(sampleSchema);
+    schema.concept_types.find((type) => type.type_name === 'band').attributes
+      .push({ name: 'domain', label: 'Domain', value_type: 'string', multi_valued: true, required: false });
+    const withDomain = buildFieldCatalogue(schema);
+    const entities = [
+      { concept_uuid: 'x', label: 'x', type_name: 'band', domain: ['Rock'] },
+      { concept_uuid: 'y', label: 'y', type_name: 'musician', domain: ['Rock'] },
+      { concept_uuid: 'z', label: 'z', type_name: 'band', domain: ['Jazz'] },
+    ];
+    const query = compileQuery(prepareQuery('Domain:rock', withDomain), withDomain, schema);
+    expect(query.problems).toEqual([]);
+    expect(entities.filter(query.matches).map((entity) => entity.concept_uuid)).toEqual(['x']);
+  });
+
+  it('matches a field only on the types that have it, the subset field included', () => {
+    expect(matchIds('team_domain:*')).toEqual(['miles', 'trane', 'bjork', 'tacvba', 'beatles']);
+  });
+
+  it('keeps has empty from matching a musician that holds one of the fields of a short key', () => {
+    const entities = [
+      { concept_uuid: 'none', label: 'none', type_name: 'musician' },
+      { concept_uuid: 'one', label: 'one', type_name: 'musician', death_year: 1990 },
+      { concept_uuid: 'blank', label: 'blank', type_name: 'musician', birth_year: null, death_year: '' },
+    ];
+    expect(matchIds('has empty:year', entities)).toEqual(['none', 'blank']);
+    expect(matchIds('has:year', entities)).toEqual(['one']);
+  });
+
+  it('no longer reads no as a prefix of a has value: has:no is a bad value of has', () => {
+    expect(compile('has:no birth_year').problems).toEqual([{ index: 0, reason: 'bad-value' }]);
   });
 });
 
@@ -211,6 +250,8 @@ describe('compileQuery: problem terms', () => {
     ['range for a string', 'origin:a..z', 'bad-value'],
     ['unknown finished value', 'finished:happy', 'bad-value'],
     ['unknown has value', 'has:friends', 'bad-value'],
+    ['unknown has empty value', 'has empty:friends', 'bad-value'],
+    ['a has empty comparison', 'has empty:>5', 'bad-value'],
     ['wildcard for a number', 'birth_year:19*', 'bad-value'],
     ['key with nothing after the colon', 'birth_year:', 'no-value'],
     ['negated key with nothing after the colon', '-is a:', 'no-value'],
@@ -251,7 +292,7 @@ describe('compileQuery: problem terms', () => {
 
 describe('compileQuery: combining terms', () => {
   it.each([
-    ['different keys are and', 'is a:musician birth_year:1926 domain:jazz', ['miles', 'trane']],
+    ['different keys are and', 'is a:musician birth_year:1926 team_domain:jazz', ['miles', 'trane']],
     ['negated terms all hold', '-is a:band -is a:song -birth_year:1926', ['sade', 'bjork', 'new']],
     ['same key twice is or (folded by prepareQuery)', 'is a:band is a:song', ['tacvba', 'beatles', 'kob', 'help']],
     ['spaced key', 'john birth year:1926', ['trane']],

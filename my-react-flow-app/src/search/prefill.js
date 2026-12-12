@@ -1,8 +1,8 @@
 /**
  * What a new concept takes from the filter (design section 6, "Prefill"). Pure functions of the filter's terms.
  *
- * The terms are those of `prepareQuery`: keys are written as the catalogue spells them, so the reserved keys read
- * `is a` and `domain`, and positive terms with one key are already folded into one comma list.
+ * The terms are those of `prepareQuery`: keys are written as the catalogue spells them, so a field reads as its field
+ * name and `is a` as `is a`, and positive terms with one key are already folded into one comma list.
  *
  * @typedef {import('./queryLanguage').Term} Term
  */
@@ -36,13 +36,14 @@ export function suggestedTypeName(terms, typeNames) {
 }
 
 /**
- * The domain a new concept gets: the filter's one positive `domain:` value, when the team is assigned it.
+ * The domain a new concept gets: the filter's one positive value of the subset field, when the team is assigned it.
  * @param {Term[]} terms
+ * @param {string} fieldName  The subset field, as the schema names it.
  * @param {string[]} assignedValues  The domains the team is assigned.
  * @returns {string | null}  The domain as the team's assignment spells it.
  */
-export function suggestedDomain(terms, assignedValues) {
-  const text = onlyPositiveValue(terms, 'domain');
+export function suggestedDomain(terms, fieldName, assignedValues) {
+  const text = onlyPositiveValue(terms, fieldName);
   if (text === null) return null;
   const wanted = normalizeKey(text);
   return assignedValues.find((value) => normalizeKey(value) === wanted) ?? null;
@@ -67,7 +68,7 @@ export function subsetInitialValues({ schema, typeName, graphSubset, current, fi
   const ownsSubset = Boolean(field) && schema?.concept_types?.find((type) => type.type_name === typeName)
     ?.attributes?.some((attribute) => attribute.name === field);
   if (!ownsSubset || current?.[field] !== undefined) return {};
-  const filtered = suggestedDomain(filterTerms, graphSubset.assignedValues);
+  const filtered = suggestedDomain(filterTerms, field, graphSubset.assignedValues);
   if (filtered) return { [field]: [filtered] };
   return { [field]: graphSubset.assignedValues.length === 1 ? [graphSubset.assignedValues[0]] : [] };
 }

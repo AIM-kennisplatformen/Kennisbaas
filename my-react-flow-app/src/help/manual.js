@@ -322,12 +322,12 @@ export const MANUAL_TABS = [
           {
             id: 'find-forms',
             term: 'What you can ask',
-            body: 'Terms are separated by spaces, and a concept must match all of them. `jazz` finds titles containing jazz; `-jazz` excludes them. Quote a phrase such as `"blue note"`. `is a:song` finds songs, `is a:song,album` finds either type, and `is a:untyped` finds concepts without a type. A text field matches the whole value unless you use `*`: `title:"Miles Davis"` is exact, and `title:*Davis*` matches any title containing Davis. `has:birth_year` finds concepts with a birth year; `has:no birth_year` finds those without one. `has:wiki` checks for a wiki page. `finished:yes` and `finished:no` use the same rules as To-do. Numbers and dates accept `>`, `>=`, `<`, `<=` and inclusive ranges such as `year:1920..1929`. Yes/no fields take `true` or `false`. `domain:` only works in knowledge bases with domains. Invalid terms are marked and do not filter.',
+            body: 'Terms are separated by spaces, and a concept must match all of them. `jazz` finds titles containing jazz; `-jazz` excludes them. Quote a phrase such as `"blue note"`. `is a:song` finds songs, `is a:song,album` finds either type, and `is a:untyped` finds concepts without a type. A text field matches the whole value unless you use `*`: `title:"Miles Davis"` is exact, and `title:*Davis*` matches any title containing Davis. `has:birth_year` finds concepts with a birth year; `has empty:birth_year` finds concepts whose type has a birth year but that have none. `has:wiki` checks for a wiki page. `finished:yes` and `finished:no` use the same rules as To-do. Numbers and dates accept `>`, `>=`, `<`, `<=` and inclusive ranges such as `year:1920..1929`. Yes/no fields take `true` or `false`. In a knowledge base with domains, the domain field is a key like any other field. Invalid terms are marked and do not filter.',
           },
           {
             id: 'find-keys',
             term: 'Key spellings',
-            body: 'A key is a field name or label. Case, accents, spaces, dashes and underscores do not matter: `birth_year`, `Birth year`, `birth-year` and `BirthYear` name the same field. Type `birth year:1924` or `"birth year":1924`. The chip shows the field name. `is a`, `domain`, `finished`, `has`, `title` and `description` are reserved keys. An unknown key is marked “no such field”.',
+            body: 'A key is a field name or label. Case, accents, spaces, dashes and underscores do not matter: `birth_year`, `Birth year`, `birth-year` and `BirthYear` name the same field. Type `birth year:1924` or `"birth year":1924`. The chip shows the field name. `is a`, `finished`, `has`, `has empty`, `title` and `description` are reserved keys. An unknown key is marked “no such field”.',
           },
           {
             id: 'find-short-keys',
@@ -373,7 +373,7 @@ export const MANUAL_TABS = [
           {
             id: 'find-prefill',
             term: 'New concepts and the filter',
-            body: 'When the filter has exactly one value for `is a`, the type list for a new concept opens with that type highlighted. When it has exactly one value for `domain` that your team works in, a new concept gets that domain as soon as it has a type, if its type has a domain. Only one value written out in full counts: a wildcard, a range, a comparison or a list of several values gives nothing. A new concept stays on the map even if it does not match.',
+            body: 'When the filter has exactly one value for `is a`, the type list for a new concept opens with that type highlighted. When it has exactly one value for the domain field that your team works in, a new concept gets that domain as soon as it has a type, if its type has a domain. Only one value written out in full counts: a wildcard, a range, a comparison or a list of several values gives nothing. A new concept stays on the map even if it does not match.',
           },
           {
             id: 'find-duplicate',

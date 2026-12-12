@@ -93,7 +93,7 @@ function withNeighbourReveals(base, groups, subsetIds) {
  */
 export function useMapFilter({ source, entities, schema, schemaReady, graphSubset, openId, layoutPending = false }) {
   const { filterText, setFilterText } = source;
-  const catalogue = useMemo(() => buildFieldCatalogue(schema, graphSubset), [schema, graphSubset]);
+  const catalogue = useMemo(() => buildFieldCatalogue(schema), [schema]);
   const subsetEntities = useMemo(
     () => getVisibleGraphEntities(entities, schemaReady, graphSubset),
     [entities, schemaReady, graphSubset],

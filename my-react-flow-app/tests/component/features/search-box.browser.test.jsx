@@ -49,12 +49,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
 
   Scenario('Field suggestions close when the search input loses focus', ({ When, Then, And }) => {
     When('I put the cursor in the search box', putCursorInBox);
-    Then('the dropdown offers "is a", "finished" and "has" before field labels such as "Birth Year"', async () => {
+    Then('the dropdown offers "is a", "finished", "has" and "has empty" before field labels such as "Birth Year"', async () => {
       await expect.poll(() => listRows().length).toBeGreaterThan(3);
       const rows = listRows();
       expect(rows.every((row) => row.kind === 'key')).toBe(true);
-      expect(rows.slice(0, 3).map((row) => row.title)).toEqual(['is a', 'finished', 'has']);
-      const fieldTitles = rows.slice(3).map((row) => row.title);
+      expect(rows.slice(0, 4).map((row) => row.title)).toEqual(['is a', 'finished', 'has', 'has empty']);
+      const fieldTitles = rows.slice(4).map((row) => row.title);
       expect(fieldTitles).toEqual(expect.arrayContaining(['Birth Year', 'Formed Year', 'Release Year']));
       expect(fieldTitles).not.toContain('birth_year');
     });
@@ -155,11 +155,18 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     });
   });
 
-  Scenario('A missing field can be completed in the dropdown', ({ When, And, Then }) => {
-    When('I type "has:no birth_year" in the search box', () => typeInBox('has:no birth_year'));
+  Scenario('A field with a value can be completed in the dropdown', ({ When, And, Then }) => {
+    When('I type "has:birth_year" in the search box', () => typeInBox('has:birth_year'));
     And('I choose the suggested value with the arrow key and Enter', () => userEvent.keyboard('{ArrowDown}{Enter}'));
-    Then('the draft holds the chip "has: no Birth Year"', draftHolds('"has: no Birth Year"'));
-    And('four concepts are listed in Matches', () => expect.poll(() => matchesList().getByRole('listitem').elements().length).toBe(4));
+    Then('the draft holds the chip "has: Birth Year"', draftHolds('"has: Birth Year"'));
+    And('three concepts are listed in Matches', () => expect.poll(() => matchesList().getByRole('listitem').elements().length).toBe(3));
+  });
+
+  Scenario('A field without a value can be completed in the dropdown', ({ When, And, Then }) => {
+    When('I type "has empty:wiki" in the search box', () => typeInBox('has empty:wiki'));
+    And('I choose the suggested value with the arrow key and Enter', () => userEvent.keyboard('{ArrowDown}{Enter}'));
+    Then('the draft holds the chip "has empty: wiki"', draftHolds('"has empty: wiki"'));
+    And('six concepts are listed in Matches', () => expect.poll(() => matchesList().getByRole('listitem').elements().length).toBe(6));
   });
 
   Scenario('Every matching concept is listed', ({ Given, When, Then, And }) => {

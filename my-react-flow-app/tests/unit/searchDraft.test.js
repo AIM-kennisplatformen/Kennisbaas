@@ -4,9 +4,9 @@ import { parseQuery } from '../../src/search/queryLanguage';
 import {
   draftText, problemText, readToken, settleDraft, termLabel, withTokenKey, withTokenValue, writeValue,
 } from '../../src/utils/searchDraft';
-import { sampleSchema, sampleSubset } from '../fixtures/searchSampleKb';
+import { sampleSchema } from '../fixtures/searchSampleKb';
 
-const catalogue = buildFieldCatalogue(sampleSchema, sampleSubset);
+const catalogue = buildFieldCatalogue(sampleSchema);
 
 describe('settleDraft: finished key:value terms become chips, the rest stays text', () => {
   it('turns a term followed by a space into a chip', () => {
@@ -25,11 +25,11 @@ describe('settleDraft: finished key:value terms become chips, the rest stays tex
     expect(settleDraft([], 'miles birth year:1924 ', catalogue)).toEqual({ chips: ['birth_year:1924'], text: 'miles ' });
   });
 
-  it('settles a spaced key and a no-prefixed field without splitting either term', () => {
-    expect(settleDraft([], 'is a:band has:no birth_year ', catalogue)).toEqual({
-      chips: ['is a:band', 'has:no birth_year'], text: '',
+  it('settles the spaced keys is a and has empty without splitting either term', () => {
+    expect(settleDraft([], 'is a:band has empty:birth_year ', catalogue)).toEqual({
+      chips: ['is a:band', 'has empty:birth_year'], text: '',
     });
-    expect(readToken('is a:band has:no bir')).toMatchObject({ kind: 'value', key: 'has', prefix: 'no bir', head: 'is a:band ' });
+    expect(readToken('is a:band has empty:bir')).toMatchObject({ kind: 'value', key: 'has empty', prefix: 'bir', head: 'is a:band ' });
     expect(readToken('-is a:ba')).toMatchObject({ kind: 'value', key: 'is a', negated: true, prefix: 'ba', head: '' });
   });
 
@@ -121,7 +121,13 @@ describe('termLabel: how a chip names its term', () => {
   it('lists several values and marks a negated term', () => {
     expect(label('is a:band,musician')).toBe('is a: band, musician');
     expect(label('-has:wiki')).toBe('not has: wiki');
-    expect(label('has:birth_year,no birth_place')).toBe('has: Birth Year, no Birth Place');
+    expect(label('has:birth_year,birth_place')).toBe('has: Birth Year, Birth Place');
+  });
+
+  it('names has empty with the labels of its fields', () => {
+    expect(label('has empty:birth_year')).toBe('has empty: Birth Year');
+    expect(label('has empty:birth_year,wiki')).toBe('has empty: Birth Year, wiki');
+    expect(label('-has empty:birth_year')).toBe('not has empty: Birth Year');
   });
 
   it('writes comparisons, wildcards and "has a value"', () => {

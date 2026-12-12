@@ -21,19 +21,16 @@ const RANGE_WIDTH = 10;
 // ── keys ────────────────────────────────────────────────────────────────
 
 function reservedKeys(catalogue, withText) {
-  const subset = catalogue.subsetFieldName;
-  const keys = [{ key: 'is a', label: 'Concept type', kind: 'reserved' }];
-  if (subset) {
-    keys.push({ key: 'domain', label: catalogue.fields.get(subset)?.label ?? 'Domain', kind: 'reserved' });
-  }
+  const keys = [{ key: 'is a', label: 'concept type', kind: 'reserved' }];
   keys.push(
-    { key: 'finished', label: 'Completion status', kind: 'reserved' },
-    { key: 'has', label: 'Field presence', kind: 'reserved' },
+    { key: 'finished', label: 'yes / no', kind: 'reserved' },
+    { key: 'has', label: 'a value for a data-field', kind: 'reserved' },
+    { key: 'has empty', label: 'data-field', kind: 'reserved' },
   );
   if (withText) {
     keys.push(
-      { key: 'title', label: 'Title', kind: 'reserved' },
-      { key: 'description', label: 'Description', kind: 'reserved' },
+      { key: 'title', label: '', kind: 'reserved' },
+      { key: 'description', label: '', kind: 'reserved' },
     );
   }
   return keys;
@@ -121,7 +118,7 @@ function utcDay(raw) {
  * numeric and datetime fields carry `from`, `to` (numbers only) and the `bucket` the value falls in.
  * @returns {(entity: object) => Array<{ group: string, text: string, label: string, kind: 'value' | 'range', from?: number, to?: number, bucket?: number }>}
  */
-function candidateSource(resolution, catalogue) {
+function candidateSource(resolution) {
   if (resolution.kind === 'reserved') {
     switch (resolution.name) {
       case 'is a':
@@ -129,13 +126,6 @@ function candidateSource(resolution, catalogue) {
           const text = typeText(entityType(entity));
           return [{ group: normalizeKey(text), text, label: text, kind: 'value' }];
         };
-      case 'domain': {
-        const field = catalogue.fields.get(catalogue.subsetFieldName);
-        const types = new Set(field?.typeNames ?? []);
-        return (entity) => (types.has(entityType(entity))
-          ? asList(entity[field.name]).filter(present).map((value) => ({ group: normalizeKey(value), text: String(value), label: String(value), kind: 'value' }))
-          : []);
-      }
       default:
         return () => [];
     }
@@ -203,9 +193,8 @@ const termFor = (key, values) => ({ key, keyQuoted: false, negated: false, value
 
 function fixedValues(key, catalogue) {
   if (key === 'finished') return ['yes', 'no'];
-  if (key !== 'has') return null;
-  return [...new Set(['wiki', 'title', 'description', ...catalogue.fields.keys()])]
-    .flatMap((name) => [name, `no ${name}`]);
+  if (key !== 'has' && key !== 'has empty') return null;
+  return [...new Set(['wiki', 'title', 'description', ...catalogue.fields.keys()])];
 }
 
 /**
@@ -223,7 +212,7 @@ function fixedValues(key, catalogue) {
 export function suggestValues(key, draftTerms, entities, catalogue, schema, prefix = '') {
   const resolution = resolveKey(catalogue, key);
   if (resolution.kind === 'unknown'
-    || (resolution.kind === 'reserved' && !['is a', 'domain', 'finished', 'has'].includes(resolution.name))) return [];
+    || (resolution.kind === 'reserved' && !['is a', 'finished', 'has', 'has empty'].includes(resolution.name))) return [];
 
   const canonical = canonicalKeyOf(catalogue, key);
   const identity = normalizeKey(canonical);
@@ -257,7 +246,7 @@ export function suggestValues(key, draftTerms, entities, catalogue, schema, pref
     }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   }
 
-  const source = candidateSource(resolution, catalogue);
+  const source = candidateSource(resolution);
   const groups = new Map();
   for (const entity of pool) {
     for (const candidate of source(entity)) {

@@ -105,7 +105,8 @@ export function useMapSearch({ filter, inputRef, schema, nodes, setNodes, clearA
     if (token.kind === 'value') {
       const earlier = prepareQuery(draftText(chips, token.head), catalogue);
       const values = suggestValues(token.key, earlier, shownEntities, catalogue, schema, token.prefix);
-      return { ...empty, values: resolveKey(catalogue, token.key).name === 'has' ? values : values.slice(0, VALUE_LIMIT) };
+      const presence = ['has', 'has empty'].includes(resolveKey(catalogue, token.key).name);
+      return { ...empty, values: presence ? values : values.slice(0, VALUE_LIMIT) };
     }
     if (token.kind === 'start') return { ...empty, keys: suggestKeys(catalogue, '') };
     const keys = suggestKeys(catalogue, token.word).slice(0, KEY_LIMIT);

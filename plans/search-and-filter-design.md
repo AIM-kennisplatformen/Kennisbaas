@@ -87,18 +87,18 @@ Rules:
 | Any field name of the schema | That field, on the types that have it. |
 | `title`, `description` | The two fields every concept has. A bare word is short for `title:*word*`. |
 | `is a` | The concept type. `is a:untyped` finds concepts without a type. |
-| `domain` | The knowledge base's subset field, when it has one. The field's own name and label work too. |
 | `finished` | `finished:yes` and `finished:no`, by the rule the To-do tab uses. |
-| `has` | `has:wiki` or any searchable field name, with `no ` in front to check for absence. |
+| `has` | `has:wiki` or any searchable field name: the concept holds a value for it. |
+| `has empty` | Any name `has` takes: the concept's type has the field, but it holds no value. |
 | `wiki` | Reserved. In this version it is reported as "not available yet". |
 
-Reserved keys win over a schema field of the same name. The music schema has no such field; the demand and culinary schemas were not checked, and the catalogue reports a collision when it finds one (implementation step 2).
+Reserved keys win over a schema field of the same name. The music schema has no such field; the demand and culinary schemas were not checked, and the catalogue reports a collision when it finds one (implementation step 2). The knowledge base's subset field (its domains) has no key of its own: it is searched under its own name and label, like any other field.
 
 ### Spelling of keys
 
-A key is compared after lowercasing it and removing everything except letters and digits. `birth_year`, `birthYear`, `birth-year`, `Birth Year` (the label) and `birthyear` are the same key. Type names and option values in `is a:` and `domain:` compare the same way.
+A key is compared after lowercasing it and removing everything except letters and digits. `birth_year`, `birthYear`, `birth-year`, `Birth Year` (the label) and `birthyear` are the same key. Type names in `is a:` compare the same way.
 
-A key with a space needs help, because a space ends a term:
+A key with a space needs help, because a space ends a term. The reserved keys `is a` and `has empty` are recognised with their space; for a field:
 
 - In the search box, choosing the key from the suggestions writes it for you.
 - In typed or pasted text, quote it: `"birth year":1924`.
@@ -122,12 +122,12 @@ Search is the third tab of the left-edge drawer, after To-do and Changes. Only o
 
 | You type | The list offers |
 | --- | --- |
-| Nothing | Keys: `is a`, `domain`, `finished`, `has`, then the fields. |
+| Nothing | Keys: `is a`, `finished`, `has`, `has empty`, then the fields. |
 | A word | Fields whose name or label resembles it, and fields that hold it as a value, each with a count. |
 | A key and a colon | The values that field has on the map, each with the number of concepts, most frequent first. Numbers and dates also offer ranges. |
 | A key, a colon and some text | Those values narrowed to the text. |
 
-- A count is the number of matches on the map with that value added. `has` and `finished` also offer supported values with zero matches.
+- A count is the number of matches on the map with that value added. `has`, `has empty` and `finished` also offer supported values with zero matches.
 - The count, for example **5 matches:**, covers all results, including matches hidden by the filter. Titles use the To-do type colors. If a single title term finds nothing, **Similar titles** can help.
 - A completed `key:value` becomes a chip with a colon between the field label and value, for example **Birth Year: 1926**. Click a chip to edit it again. Use `Left` and `Right` to move between chips. `Backspace` just after a chip clears its value, then clears the key on a second press. `Delete` just before a chip removes it in one step.
 - Typed and pasted text follow the same language; nobody has to use the list.
@@ -214,7 +214,7 @@ stateDiagram-v2
 | The filter contains | A new concept gets |
 | --- | --- |
 | Exactly one `is a:` value, not negated | The type menu opens with that type highlighted, so `Enter` chooses it. |
-| Exactly one `domain:` value, not negated, that the team is assigned | That domain, written when a type with domains is chosen. |
+| Exactly one value of the subset field, not negated, that the team is assigned | That domain, written when a type with domains is chosen. |
 | Anything else | Nothing. The concept is held. |
 
 The domain is a real edit that collaborators see. Ranges and other fields are never prefilled, because the value would be invented.

@@ -241,37 +241,49 @@ function compileFinished(values, schema) {
   return (entity) => isNodeUnfinished(entity, schema) === no;
 }
 
-function fieldPresence(catalogue, name) {
+const EVERY_CONCEPT = () => true;
+
+/**
+ * The fields a `has` or `has empty` value names, each as whether a concept has the field and whether it holds a
+ * value. A concept has a base field, the title, the description and the wiki always; another field only when its
+ * type has it.
+ * @returns {Array<{ owns: (entity: object) => boolean, filled: (entity: object) => boolean }> | null}
+ */
+function presenceChecks(catalogue, name) {
   const key = normalizeKey(name);
-  if (key === 'wiki') return (entity) => Boolean(entity.has_wiki);
-  if (key === 'title' || key === 'label') return (entity) => present(entity.label);
-  if (key === 'description') return (entity) => present(entity.description);
+  if (key === 'wiki') return [{ owns: EVERY_CONCEPT, filled: (entity) => Boolean(entity.has_wiki) }];
+  if (key === 'title' || key === 'label') return [{ owns: EVERY_CONCEPT, filled: (entity) => present(entity.label) }];
+  if (key === 'description') return [{ owns: EVERY_CONCEPT, filled: (entity) => present(entity.description) }];
   const exact = catalogue.fields.get(name);
   const resolution = exact ? null : resolveKey(catalogue, name);
   const fields = exact ? [exact] : resolution.kind === 'field' ? resolution.fields : [];
   if (fields.length === 0) return null;
-  const checks = fields.map(({ name: fieldName, base, typeNames }) => {
-    const types = base ? null : new Set(typeNames);
-    return (entity) => {
-      if (types && !types.has(entityType(entity))) return false;
-      const value = entity[fieldName];
-      return Array.isArray(value) ? value.some(present) : present(value);
+  return fields.map(({ name: fieldName, base, typeNames }) => {
+    const types = new Set(typeNames);
+    return {
+      owns: base ? EVERY_CONCEPT : (entity) => types.has(entityType(entity)),
+      filled: (entity) => {
+        const value = entity[fieldName];
+        return Array.isArray(value) ? value.some(present) : present(value);
+      },
     };
   });
-  return checks.length === 1 ? checks[0] : (entity) => checks.some((check) => check(entity));
 }
 
-function compileHas(values, catalogue) {
-  const checks = [];
+/**
+ * `has:` holds when one named field has a value; `has empty:` when the concept has one of the named fields and
+ * none of them holds a value. Several values mean any of them.
+ */
+function compilePresence(values, catalogue, empty) {
+  const tests = [];
   for (const value of values) {
     if (value.op !== 'eq') return null;
-    const text = value.text.trim();
-    const name = text.replace(/^no\s+/i, '');
-    const check = fieldPresence(catalogue, name);
-    if (!check) return null;
-    checks.push(name === text ? check : (entity) => !check(entity));
+    const checks = presenceChecks(catalogue, value.text.trim());
+    if (!checks) return null;
+    const filled = (entity) => checks.some((check) => check.owns(entity) && check.filled(entity));
+    tests.push(empty ? (entity) => checks.some((check) => check.owns(entity)) && !filled(entity) : filled);
   }
-  return checks.length === 1 ? checks[0] : (entity) => checks.some((check) => check(entity));
+  return tests.length === 1 ? tests[0] : (entity) => tests.some((test) => test(entity));
 }
 
 function compileReserved(name, values, catalogue, schema) {
@@ -279,14 +291,9 @@ function compileReserved(name, values, catalogue, schema) {
     case 'title': return compileStringKey((entity) => entity.label, values, {});
     case 'description': return compileStringKey((entity) => entity.description, values, {});
     case 'is a': return compileStringKey(entityType, values, { normalize: normalizeTypeName });
-    case 'domain': {
-      const fieldName = catalogue.subsetFieldName;
-      const types = new Set(catalogue.fields.get(fieldName)?.typeNames ?? []);
-      const test = compileStringKey((entity) => entity[fieldName], values, { normalize: normalizeKey });
-      return test && ((entity) => (types.size === 0 || types.has(entityType(entity))) && test(entity));
-    }
     case 'finished': return compileFinished(values, schema);
-    case 'has': return compileHas(values, catalogue);
+    case 'has': return compilePresence(values, catalogue, false);
+    case 'has empty': return compilePresence(values, catalogue, true);
     default: return null;
   }
 }

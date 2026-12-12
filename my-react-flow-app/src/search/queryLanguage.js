@@ -17,34 +17,25 @@
 const COMPARISONS = ['>=', '<=', '>', '<'];
 
 const isSpace = (ch) => /\s/.test(ch);
-const TYPE_KEY = /is[ \t]+a(?=:)/iy;
-const HAS_KEY = /has:/iy;
-const NO_PREFIX = /no[ \t]+/iy;
-const NO_FIELD = /^no[ \t]+[^\s,":]+$/i;
+// Reserved keys spelled with a space, kept together up to their colon.
+const SPACED_KEY = /(?:is[ \t]+a|has[ \t]+empty)(?=:)/iy;
+const SPACED_KEYS = new Set(['is a', 'has empty']);
 
 /**
- * Scan one term, keeping the spaces in quotes, `is a:` and `has:no field`.
+ * Scan one term, keeping the spaces in quotes, `is a:` and `has empty:`.
  * Optionally collect the characters and whether they were inside quotes.
  */
 function scanTerm(text, start, chars) {
   let i = start;
   let inQuote = false;
-  TYPE_KEY.lastIndex = start;
-  let protectedUntil = TYPE_KEY.test(text) ? TYPE_KEY.lastIndex : start;
-  HAS_KEY.lastIndex = start;
-  const isHas = HAS_KEY.test(text);
-  let valueStart = isHas ? HAS_KEY.lastIndex : -1;
+  SPACED_KEY.lastIndex = start;
+  const protectedUntil = SPACED_KEY.test(text) ? SPACED_KEY.lastIndex : start;
   while (i < text.length) {
     const ch = text[i];
-    if (i === valueStart) {
-      NO_PREFIX.lastIndex = i;
-      if (NO_PREFIX.test(text)) protectedUntil = NO_PREFIX.lastIndex;
-    }
     if (ch === '"') inQuote = !inQuote;
     else {
       if (!inQuote && i >= protectedUntil && isSpace(ch)) break;
       chars?.push({ ch, q: inQuote });
-      if (isHas && !inQuote && ch === ',') valueStart = i + 1;
     }
     i += 1;
   }
@@ -156,7 +147,7 @@ function quote(text) {
 }
 
 export function writeQueryKey(key, quoted = false) {
-  return quoted || (key !== 'is a' && NEEDS_QUOTES.test(key)) ? quote(key) : key;
+  return quoted || (!SPACED_KEYS.has(key) && NEEDS_QUOTES.test(key)) ? quote(key) : key;
 }
 
 function formatEq(value, bare) {
@@ -186,11 +177,7 @@ function formatValue(value, bare) {
 export function formatQuery(terms) {
   return terms.map((term) => {
     const bare = term.key === null;
-    const body = term.values.map((value) => (
-      term.key === 'has' && value.op === 'eq' && !value.quoted && NO_FIELD.test(value.text)
-        ? value.text
-        : formatValue(value, bare)
-    )).join(',');
+    const body = term.values.map((value) => formatValue(value, bare)).join(',');
     return `${term.negated ? '-' : ''}${bare ? '' : `${writeQueryKey(term.key, term.keyQuoted)}:`}${body}`;
   }).join(' ');
 }

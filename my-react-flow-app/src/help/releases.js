@@ -36,7 +36,7 @@ export const RELEASES = [
     title: 'Find and filter the map, optional smart guides',
     changes: [
       'Open **Search** beside **To-do** and **Changes**, or press `/`. Type a title or a term such as `is a:song`. The map highlights matches while Search is open.',
-      'All matching concepts appear in type colors. Suggestions open directly below the search box. Field suggestions and chips use labels like **Birth Year**. Use `finished:yes` or `finished:no` to check completion, and `has:no birth_year` to find a missing field value.',
+      'All matching concepts appear in type colors. Suggestions open directly below the search box. Field suggestions and chips use labels like **Birth Year**. Use `finished:yes` or `finished:no` to check completion, and `has empty:birth_year` to find a missing field value.',
       'In Search, `Backspace` after a chip clears its value first, then its field. Move to the left of a chip and press `Delete` to remove it in one step.',
       'Use **Select** or **Filter** beside the match count. `Enter` selects shown matches; `Shift+Enter` filters the map when the search has matches. Selecting several matches closes the open wiki.',
       'The spotlight shows faint previews of hidden concepts and relations. Hover over a concept to brighten it, or click it to open its wiki and keep it on the filtered map.',

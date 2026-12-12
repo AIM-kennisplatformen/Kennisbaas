@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatQuery, parseQuery } from '../../src/search/queryLanguage';
+import { formatQuery, parseQuery, writeQueryKey } from '../../src/search/queryLanguage';
 
 const eq = (text, quoted = false) => ({ op: 'eq', text, quoted });
 const word = (text, extra = {}) => ({
@@ -77,6 +77,19 @@ describe('parseQuery key:value', () => {
     ['the words of a spaced key stay separate terms', 'miles birth year:1924', [
       word('miles'), word('birth'), keyed('year', [eq('1924')]),
     ]],
+    ['is a keeps its space', 'is a:band', [keyed('is a', [eq('band')])]],
+    ['has empty keeps its space', 'has empty:birth_year', [keyed('has empty', [eq('birth_year')])]],
+    ['has empty with tab and capitals', 'Has\tEmpty:birth_year', [keyed('Has\tEmpty', [eq('birth_year')])]],
+    ['negated has empty with a list', '-has empty:birth_year,wiki', [
+      keyed('has empty', [eq('birth_year'), eq('wiki')], { negated: true }),
+    ]],
+    ['has empty beside other terms', 'is a:band has empty:origin miles', [
+      keyed('is a', [eq('band')]), keyed('has empty', [eq('origin')]), word('miles'),
+    ]],
+    ['has empty without a colon stays two words', 'has empty', [word('has'), word('empty')]],
+    ['has no is no longer kept together: no starts a new term', 'has:no birth_year', [
+      keyed('has', [eq('no')]), word('birth_year'),
+    ]],
   ])('%s', (_name, text, expected) => {
     expect(parseQuery(text)).toMatchObject(expected);
   });
@@ -146,6 +159,8 @@ describe('formatQuery', () => {
     ['a quoted dash word is not turned into a negation', '"-x"', '"-x"'],
     ['a quoted star is not turned into a wildcard', 'a:"x*"', 'a:"x*"'],
     ['a quoted comparison is not turned into a comparison', 'a:">5"', 'a:">5"'],
+    ['has empty', 'has empty:birth_year', 'has empty:birth_year'],
+    ['has empty is not quoted', '-has empty:a,b', '-has empty:a,b'],
     ['key with nothing after the colon', 'a:', 'a:'],
     ['negated key with nothing after the colon', '-a:', '-a:'],
     ['a lone dash is dropped', 'a - b', 'a b'],
@@ -153,6 +168,13 @@ describe('formatQuery', () => {
     ['an unclosed quote in a value is closed', 'a:"b c', 'a:"b c"'],
   ])('%s', (_name, text, expected) => {
     expect(formatQuery(parseQuery(text))).toBe(expected);
+  });
+
+  it('writes the reserved keys with a space unquoted and any other spaced key quoted', () => {
+    expect(writeQueryKey('is a')).toBe('is a');
+    expect(writeQueryKey('has empty')).toBe('has empty');
+    expect(writeQueryKey('birth year')).toBe('"birth year"');
+    expect(writeQueryKey('has empty', true)).toBe('"has empty"');
   });
 
   it('quotes a key or value that holds a space, comma, quote or colon, built by hand', () => {

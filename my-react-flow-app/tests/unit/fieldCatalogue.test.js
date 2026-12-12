@@ -9,11 +9,8 @@ import {
   resolveKey,
 } from '../../src/search/fieldCatalogue';
 import { formatQuery, parseQuery } from '../../src/search/queryLanguage';
-import { getGraphSubsetFromSchema } from '../../src/store/schemaAtom';
 
 import musicSchema from '../fixtures/musicSchema.json';
-
-const NO_SUBSET = getGraphSubsetFromSchema(musicSchema);
 
 const attribute = (name, valueType = 'string', extra = {}) => ({
   name,
@@ -36,14 +33,14 @@ const subsetSchema = {
   )),
 };
 
-const music = buildFieldCatalogue(musicSchema, NO_SUBSET);
-const withSubset = buildFieldCatalogue(subsetSchema, getGraphSubsetFromSchema(subsetSchema));
+const music = buildFieldCatalogue(musicSchema);
+const withSubset = buildFieldCatalogue(subsetSchema);
 
 /** One integer field whose label is not a respelling of its name. */
 const labelled = buildFieldCatalogue({
   concept_types: [{ type_name: 'a', attributes: [attribute('born', 'integer', { label: 'Year of Birth' })] }],
   base_attributes: [],
-}, { fieldName: null });
+});
 
 const fieldNames = (resolution) => resolution.fields.map((field) => field.name).sort();
 
@@ -99,7 +96,7 @@ describe('buildFieldCatalogue', () => {
     const catalogue = buildFieldCatalogue({
       concept_types: [{ type_name: 'a', attributes: [attribute('ok')] }],
       base_attributes: names.map((name) => attribute(name)),
-    }, { fieldName: null });
+    });
     expect([...catalogue.fields.keys()]).toEqual(['ok']);
   });
 
@@ -111,7 +108,7 @@ describe('buildFieldCatalogue', () => {
       ],
       base_attributes: [attribute('shared')],
     };
-    const catalogue = buildFieldCatalogue(schema, { fieldName: null });
+    const catalogue = buildFieldCatalogue(schema);
     expect(catalogue.fields.get('shared')).toMatchObject({ base: true, typeNames: ['a', 'b'] });
     expect(catalogue.fields.get('x')).toMatchObject({ base: false, typeNames: ['a'] });
   });
@@ -124,7 +121,7 @@ describe('buildFieldCatalogue', () => {
       ],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).fields.get('tag')).toMatchObject({
+    expect(buildFieldCatalogue(schema).fields.get('tag')).toMatchObject({
       multiValued: true,
       options: ['x', 'y'],
       typeNames: ['a', 'b'],
@@ -136,15 +133,9 @@ describe('buildFieldCatalogue', () => {
     ['an empty object', {}],
     ['a schema without attributes', { concept_types: [{ type_name: 'a' }] }],
   ])('copes with %s', (_name, schema) => {
-    const catalogue = buildFieldCatalogue(schema, { fieldName: null });
+    const catalogue = buildFieldCatalogue(schema);
     expect(catalogue.fields.size).toBe(0);
     expect(catalogue.collisions).toEqual([]);
-  });
-
-  it('reports the subset field name, or null', () => {
-    expect(music.subsetFieldName).toBeNull();
-    expect(withSubset.subsetFieldName).toBe('domain');
-    expect(buildFieldCatalogue(musicSchema, undefined).subsetFieldName).toBeNull();
   });
 
   it('reports no collisions for the music schema', () => {
@@ -157,7 +148,7 @@ describe('buildFieldCatalogue', () => {
       concept_types: [{ type_name: 'a', attributes: [attribute('Is A'), attribute('Has Wiki'), attribute('ok')] }],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
+    expect(buildFieldCatalogue(schema).collisions).toEqual([
       { normalized: 'isa', names: ['Is A'] },
     ]);
   });
@@ -170,7 +161,7 @@ describe('buildFieldCatalogue', () => {
       }],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
+    expect(buildFieldCatalogue(schema).collisions).toEqual([
       { normalized: 'isa', names: ['kind'] },
       { normalized: 'finished', names: ['finished'] },
     ]);
@@ -184,7 +175,7 @@ describe('buildFieldCatalogue', () => {
       }],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
+    expect(buildFieldCatalogue(schema).collisions).toEqual([
       { normalized: 'birthyear', names: ['birth_year', 'birthYear'] },
     ]);
   });
@@ -197,23 +188,22 @@ describe('buildFieldCatalogue', () => {
       }],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([
+    expect(buildFieldCatalogue(schema).collisions).toEqual([
       { normalized: 'birthyear', names: ['born', 'birth_year'] },
     ]);
   });
 
-  it('does not treat the subset field itself as clashing with the reserved domain key', () => {
+  it('reports no collision for a field named domain, which is not a reserved key', () => {
     expect(withSubset.collisions).toEqual([]);
   });
 
-  it('reports a domain field only when the subset field is another field', () => {
+  it('reports a field named has_empty as a collision with the reserved has empty key', () => {
     const schema = {
-      concept_types: [{ type_name: 'a', attributes: [attribute('domain')] }],
+      concept_types: [{ type_name: 'a', attributes: [attribute('has_empty')] }],
       base_attributes: [],
     };
-    expect(buildFieldCatalogue(schema, { fieldName: null }).collisions).toEqual([]);
-    expect(buildFieldCatalogue(schema, { fieldName: 'other' }).collisions).toEqual([
-      { normalized: 'domain', names: ['domain'] },
+    expect(buildFieldCatalogue(schema).collisions).toEqual([
+      { normalized: 'hasempty', names: ['has_empty'] },
     ]);
   });
 });
@@ -240,15 +230,15 @@ describe('resolveKey', () => {
     ['IS A', 'is a'],
     ['FINISHED', 'finished'],
     ['has', 'has'],
+    ['HAS EMPTY', 'has empty'],
+    ['has_empty', 'has empty'],
     ['wiki', 'wiki'],
   ])('reserved key %j', (spelling, name) => {
     expect(resolveKey(music, spelling)).toEqual({ kind: 'reserved', name });
   });
 
-  it('resolves domain as reserved only when the schema has a subset field', () => {
+  it('does not reserve domain: it is unknown without a field of that name', () => {
     expect(resolveKey(music, 'domain')).toEqual({ kind: 'unknown' });
-    expect(resolveKey(withSubset, 'domain')).toEqual({ kind: 'reserved', name: 'domain' });
-    expect(resolveKey(withSubset, 'Domain')).toEqual({ kind: 'reserved', name: 'domain' });
   });
 
   it('lets a reserved key win over a field of the same normalized name', () => {
@@ -256,7 +246,7 @@ describe('resolveKey', () => {
       concept_types: [{ type_name: 'a', attributes: [attribute('is_a')] }],
       base_attributes: [],
     };
-    const catalogue = buildFieldCatalogue(schema, { fieldName: null });
+    const catalogue = buildFieldCatalogue(schema);
     expect(resolveKey(catalogue, 'is a')).toEqual({ kind: 'reserved', name: 'is a' });
   });
 
@@ -288,19 +278,15 @@ describe('resolveKey', () => {
       }],
       base_attributes: [],
     };
-    const catalogue = buildFieldCatalogue(schema, { fieldName: null });
+    const catalogue = buildFieldCatalogue(schema);
     const resolution = resolveKey(catalogue, 'year');
     expect(resolution).toMatchObject({ kind: 'field', short: false });
     expect(fieldNames(resolution)).toEqual(['year']);
   });
 
-  it('resolves a field named domain as a field when the subset is not set', () => {
-    const catalogue = buildFieldCatalogue(
-      { ...subsetSchema, graph_subset_field: 'domain' },
-      { fieldName: null },
-    );
-    expect(fieldNames(resolveKey(catalogue, 'domain'))).toEqual(['domain']);
-    expect(fieldNames(resolveKey(catalogue, 'Domain'))).toEqual(['domain']);
+  it('resolves a field named domain as an ordinary field', () => {
+    expect(fieldNames(resolveKey(withSubset, 'domain'))).toEqual(['domain']);
+    expect(fieldNames(resolveKey(withSubset, 'Domain'))).toEqual(['domain']);
   });
 
   it.each(['', '   ', '___', 'nonsense', 'birth year of'])('unknown key %j', (spelling) => {
@@ -309,12 +295,12 @@ describe('resolveKey', () => {
 });
 
 describe('the subset field', () => {
-  it('is a normal field named domain, next to the reserved domain key', () => {
+  it('is an ordinary field, found under its own name on the types that have it', () => {
     expect(withSubset.fields.get('domain')).toMatchObject({
       multiValued: true,
       typeNames: ['musician', 'band'],
     });
-    expect(resolveKey(withSubset, 'domain')).toEqual({ kind: 'reserved', name: 'domain' });
+    expect(resolveKey(withSubset, 'domain')).toMatchObject({ kind: 'field', short: false });
   });
 });
 
@@ -339,7 +325,7 @@ describe('mergeSpacedKeys', () => {
       }],
       base_attributes: [],
     };
-    const catalogue = buildFieldCatalogue(schema, { fieldName: null });
+    const catalogue = buildFieldCatalogue(schema);
     expect(merged('x last known year:2000', catalogue).map(([key]) => key)).toEqual([null, 'last known year']);
     expect(merged('x known year:2000', catalogue).map(([key]) => key)).toEqual([null, 'known year']);
     expect(merged('x lost year:2000', catalogue).map(([key]) => key)).toEqual([null, null, 'year']);
@@ -463,7 +449,7 @@ describe('canonicalizeTerms', () => {
     expect(written(once)).toBe(once);
   });
 
-  it('lowercases Domain: and folds it with domain: into one term', () => {
+  it('writes Domain: as the field name and folds it with domain: into one term', () => {
     expect(written('Domain:jazz domain:rock', withSubset)).toBe('domain:jazz,rock');
   });
 

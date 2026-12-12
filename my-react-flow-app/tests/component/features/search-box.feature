@@ -8,7 +8,7 @@ Feature: Searching the map
 
   Scenario: Field suggestions close when the search input loses focus
     When I put the cursor in the search box
-    Then the dropdown offers "is a", "finished" and "has" before field labels such as "Birth Year"
+    Then the dropdown offers "is a", "finished", "has" and "has empty" before field labels such as "Birth Year"
     And the dropdown has no "Keys" heading
     When I press Escape
     Then the suggestions dropdown is closed
@@ -63,11 +63,17 @@ Feature: Searching the map
     When I type "is a:musician " in the search box
     Then the dropdown starts at the bottom of the box and covers Select, Filter and the results
 
-  Scenario: A missing field can be completed in the dropdown
-    When I type "has:no birth_year" in the search box
+  Scenario: A field with a value can be completed in the dropdown
+    When I type "has:birth_year" in the search box
     And I choose the suggested value with the arrow key and Enter
-    Then the draft holds the chip "has: no Birth Year"
-    And four concepts are listed in Matches
+    Then the draft holds the chip "has: Birth Year"
+    And three concepts are listed in Matches
+
+  Scenario: A field without a value can be completed in the dropdown
+    When I type "has empty:wiki" in the search box
+    And I choose the suggested value with the arrow key and Enter
+    Then the draft holds the chip "has empty: wiki"
+    And six concepts are listed in Matches
 
   Scenario: Every matching concept is listed
     Given a map with 101 songs named "Take 1" through "Take 101"

@@ -1,7 +1,7 @@
 /**
  * The keys a query may use: the schema's fields plus the reserved keys, with the
  * spelling rules of design section 3 ("Spelling of keys", "Short keys").
- * Pure functions of a schema and the team subset.
+ * Pure functions of a schema.
  */
 
 import { formatQuery, parseQuery } from './queryLanguage';
@@ -9,7 +9,7 @@ import { formatQuery, parseQuery } from './queryLanguage';
 /**
  * @typedef {{ name: string, label: string, valueType: string, multiValued: boolean,
  *   options: string[] | null, typeNames: string[], base: boolean }} Field
- * @typedef {{ fields: Map<string, Field>, subsetFieldName: string | null,
+ * @typedef {{ fields: Map<string, Field>,
  *   collisions: Array<{ normalized: string, names: string[] }> }} Catalogue
  * @typedef {{ kind: 'reserved', name: string }
  *   | { kind: 'field', fields: Field[], short: boolean }
@@ -17,8 +17,8 @@ import { formatQuery, parseQuery } from './queryLanguage';
  */
 
 const RESERVED_KEYS = new Map([
-  ['title', 'title'], ['description', 'description'], ['isa', 'is a'], ['domain', 'domain'],
-  ['finished', 'finished'], ['has', 'has'], ['wiki', 'wiki'],
+  ['title', 'title'], ['description', 'description'], ['isa', 'is a'],
+  ['finished', 'finished'], ['has', 'has'], ['hasempty', 'has empty'], ['wiki', 'wiki'],
 ]);
 
 // Fields the editor keeps for itself, plus `label` and `description`, which are the reserved `title` and `description`.
@@ -102,10 +102,9 @@ function indexOf(catalogue) {
 
 /**
  * @param {object | null | undefined} schema  Schema payload (`base_attributes`, `concept_types[].attributes`).
- * @param {{ fieldName?: string | null } | null | undefined} graphSubset  `getGraphSubsetFromSchema(schema)`.
  * @returns {Catalogue}
  */
-export function buildFieldCatalogue(schema, graphSubset) {
+export function buildFieldCatalogue(schema) {
   const conceptTypes = Array.isArray(schema?.concept_types) ? schema.concept_types : [];
   const typeNames = conceptTypes.map((type) => type.type_name);
   const fields = new Map();
@@ -118,22 +117,14 @@ export function buildFieldCatalogue(schema, graphSubset) {
     if (field.base) field.typeNames = [...typeNames];
   }
 
-  const subsetFieldName = typeof graphSubset?.fieldName === 'string' && graphSubset.fieldName
-    ? graphSubset.fieldName
-    : null;
-
   const { aliases } = indexFields(fields);
   const collisions = [];
   for (const [normalized, list] of aliases) {
-    const reserved = RESERVED_KEYS.has(normalized) && (normalized !== 'domain' || subsetFieldName !== null);
-    // The subset field is what the reserved `domain` key means, so sharing its spelling is no clash.
-    const names = list
-      .map((field) => field.name)
-      .filter((name) => !(normalized === 'domain' && name === subsetFieldName));
-    if (reserved ? names.length >= 1 : names.length >= 2) collisions.push({ normalized, names });
+    const names = list.map((field) => field.name);
+    if (RESERVED_KEYS.has(normalized) ? names.length >= 1 : names.length >= 2) collisions.push({ normalized, names });
   }
 
-  return { fields, subsetFieldName, collisions };
+  return { fields, collisions };
 }
 
 /**
@@ -144,7 +135,7 @@ export function buildFieldCatalogue(schema, graphSubset) {
 export function resolveKey(catalogue, rawKey) {
   const key = normalizeKey(rawKey);
   if (!key) return { kind: 'unknown' };
-  if (RESERVED_KEYS.has(key) && (key !== 'domain' || catalogue.subsetFieldName)) {
+  if (RESERVED_KEYS.has(key)) {
     return { kind: 'reserved', name: RESERVED_KEYS.get(key) };
   }
   const { aliases, words } = indexOf(catalogue);

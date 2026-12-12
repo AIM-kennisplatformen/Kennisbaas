@@ -21,7 +21,7 @@ const subsetSchema = {
   )),
 };
 const subset = getGraphSubsetFromSchema(subsetSchema);
-const catalogue = buildFieldCatalogue(subsetSchema, subset);
+const catalogue = buildFieldCatalogue(subsetSchema);
 const terms = (text) => prepareQuery(text, catalogue);
 const typeNames = subsetSchema.concept_types.map((type) => type.type_name);
 
@@ -59,7 +59,16 @@ describe('suggestedDomain', () => {
     ['a wildcard', 'domain:Rock*', null],
     ['no domain', 'is a:band', null],
   ])('%s', (_name, text, expected) => {
-    expect(suggestedDomain(terms(text), assigned)).toBe(expected);
+    expect(suggestedDomain(terms(text), 'domain', assigned)).toBe(expected);
+  });
+
+  it('reads the subset field under its own name, whatever that name is', () => {
+    const renamed = JSON.parse(JSON.stringify(subsetSchema).replaceAll('"domain"', '"team_domain"'));
+    const renamedCatalogue = buildFieldCatalogue(renamed);
+    const read = (text) => suggestedDomain(prepareQuery(text, renamedCatalogue), 'team_domain', assigned);
+    expect(read('team_domain:Rock')).toBe('Rock');
+    expect(read('"Team Domain":rock')).toBe('Rock');
+    expect(read('domain:Rock')).toBeNull();
   });
 });
 
