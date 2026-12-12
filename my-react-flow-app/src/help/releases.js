@@ -22,18 +22,8 @@
 export const RELEASES = [
   {
     version: '0.20',
-    date: '2026-12-11',
-    title: 'Follow links and drag relations into wiki text',
-    changes: [
-      'Hold `Mod` and click a link in the wiki text to follow it. Click without `Mod` to place the cursor for editing.',
-      'Drag a concept from **Relations not (yet) mentioned** into the wiki text. If you drop inside a word, the link lands at the nearer edge of the word.',
-      'Empty dropdowns in **Data** keep their normal height without showing a value.',
-    ],
-  },
-  {
-    version: '0.19',
-    date: '2026-12-11',
-    title: 'Find and filter the map, optional smart guides',
+    date: '2026-12-12',
+    title: 'Find and filter the map, follow links in wiki text',
     changes: [
       'Open **Search** beside **To-do** and **Changes**, or press `/`. Type a title or a term such as `is a:song`. The map highlights matches while Search is open.',
       'All matching concepts appear in type colors. Suggestions open directly below the search box. Field suggestions and chips use labels like **Birth Year**. Use `finished:yes` or `finished:no` to check completion, and `has empty:birth_year` to find a missing field value.',
@@ -45,6 +35,16 @@ export const RELEASES = [
       'The type list for a new concept opens on the type the filter asks for, and the new concept gets the domain the filter names.',
       'Naming a concept after one the filter hides tells you so, with **Show it**.',
       'The filter is part of the web address, so reloading, sharing the link and the browser’s Back button keep it.',
+      'Hold `Mod` and click a link in the wiki text to follow it. Click without `Mod` to place the cursor for editing.',
+      'Drag a concept from **Relations not (yet) mentioned** into the wiki text. If you drop inside a word, the link lands at the nearer edge of the word.',
+      'Empty dropdowns in **Data** keep their normal height without showing a value.',
+    ],
+  },
+  {
+    version: '0.19',
+    date: '2026-12-10',
+    title: 'Optional smart guides',
+    changes: [
       'Open the dotted **Snap grid** menu and uncheck **Smart Guides** to turn off alignment lines and snapping to nearby cards. **Show Grid** still controls the dotted grid and its snapping.',
       'The bottom toolbar uses matching menu arrows and square hover highlights.',
       'Typing in a **Data** field keeps the cursor in that field instead of sending letters into the wiki text.',
