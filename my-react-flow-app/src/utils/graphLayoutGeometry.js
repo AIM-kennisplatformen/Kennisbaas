@@ -5,6 +5,11 @@ export const GRAPH_LAYOUT_GAP = 36;
 export const GRID_COLUMN_OPTIONS = [1, 2, 3, 4, 5, 10, 15, 20];
 
 const AUTOMATIC_LAYOUT_GAP = 24;
+const MIN_GRID_SPACING_PX = 3;
+
+export function gridFitsViewport(zoom) {
+  return GRAPH_GRID_SIZE * zoom >= MIN_GRID_SPACING_PX;
+}
 
 export function snapPositionToGrid(position) {
   return {

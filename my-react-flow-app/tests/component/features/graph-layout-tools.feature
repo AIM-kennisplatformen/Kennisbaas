@@ -27,8 +27,28 @@ Feature: Arranging selected concepts and snapping while dragging
   Scenario: Snapping a single selected concept works with the grid hidden
     Given one selected concept away from the grid
     When I choose "Snap to grid" from the layout menu
-    Then only that concept moves to its nearest 12-unit grid point
+    Then the grid pulses for 500 ms and only that concept snaps at its peak
+    And only that concept moves to its nearest 12-unit grid point
     And that concept remains selected
+    And the temporary grid disappears
+
+  Scenario: Snapping with the grid already visible does not pulse
+    Given one selected concept away from the grid and the grid already visible
+    When I choose "Snap to grid" from the layout menu
+    Then the selected concept snaps immediately without changing the visible grid
+
+  Scenario: Reduced motion skips the grid feedback
+    Given one selected concept away from the grid and reduced motion enabled
+    When I choose "Snap to grid" from the layout menu
+    Then the selected concept snaps immediately without revealing the grid
+    When I turn on the grid
+    Then the grid is visible without pulsing
+
+  Scenario: Undo cancels a snap before the pulse peaks
+    Given one selected concept away from the grid
+    When I start snapping the selection but the grid has not peaked
+    And I undo the unfinished arrangement
+    Then the temporary grid disappears without moving the concept
 
   Scenario Outline: Circle and network commands work on the selection only
     Given three selected concepts and one unselected concept
@@ -47,6 +67,7 @@ Feature: Arranging selected concepts and snapping while dragging
     Given three selected concepts and one unselected concept
     When I turn on the grid
     Then a 12-unit dotted grid is visible and no concept has moved
+    And the dots pulse for 500 ms to twice their usual darkness and settle
     When I turn off the grid
     Then the dotted grid is hidden
 

@@ -767,7 +767,7 @@ function GraphWorkspaceBody({
               fitView
               minZoom={minZoom}
             >
-              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
+              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} gridPulse={layoutTools.gridPulse} lines={layoutTools.lines} /> : <Background />}
             </ReactFlow>
             {appKeyboard && (
               <AppKeyboardBridge

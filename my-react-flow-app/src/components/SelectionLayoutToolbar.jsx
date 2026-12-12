@@ -17,7 +17,7 @@ import {
 } from './ui/menubar';
 
 export function SelectionLayoutToolbar({ layoutTools }) {
-  const { gridEnabled, setGridEnabled, smartGuidesEnabled, changeSmartGuides, selectedCount, canArrange, arrange, onMenuOpen } = layoutTools;
+  const { gridEnabled, changeGridEnabled, smartGuidesEnabled, changeSmartGuides, selectedCount, canArrange, arrange, onMenuOpen } = layoutTools;
   const canSnap = canArrange && selectedCount >= 1;
   const canArrangeSelection = canArrange && selectedCount >= 2;
   const selectionHint = !canArrange
@@ -56,7 +56,7 @@ export function SelectionLayoutToolbar({ layoutTools }) {
           </Hint>
           <MenubarContent side="top" align="start" alignOffset={0} sideOffset={8}>
             <MenubarGroup>
-              <MenubarCheckboxItem checked={gridEnabled} onCheckedChange={setGridEnabled}>
+              <MenubarCheckboxItem checked={gridEnabled} onCheckedChange={changeGridEnabled}>
                 Show Grid
               </MenubarCheckboxItem>
               <MenubarCheckboxItem checked={smartGuidesEnabled} onCheckedChange={changeSmartGuides}>

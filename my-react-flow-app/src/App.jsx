@@ -2468,7 +2468,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           attributionPosition="bottom-left"
           proOptions={FLOW_PRO_OPTIONS}
         >
-          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} />
+          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} gridPulse={layoutTools.gridPulse} lines={layoutTools.lines} />
         </ReactFlow>
 
         {/* Inline Edge Label Input — positioned at the edge midpoint */}

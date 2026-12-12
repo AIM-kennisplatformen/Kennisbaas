@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { GRAPH_GRID_SIZE, arrangeSelectedNodes, snapPositionToGrid } from '../utils/graphLayoutGeometry';
+import { GRAPH_GRID_SIZE, arrangeSelectedNodes, gridFitsViewport, snapPositionToGrid } from '../utils/graphLayoutGeometry';
 import { resolveSnapLines } from '../utils/graphSnapLines';
 import { getNodesFlowBounds } from '../utils/flowLayoutGeometry';
 import { claimLayout, completeLayoutClaim, ownsLayoutClaim, releaseLayoutClaim } from '../utils/layoutClaim';
@@ -8,6 +8,7 @@ import { readGraphRecord } from '../yjs/graphRecords';
 import { createFcoseAnimation } from '../utils/fcoseAnimation';
 
 const EMPTY_LINES = Object.freeze([]);
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function visualBounds(node, element, viewport, canvas) {
   const card = element?.querySelector('[data-graph-card]');
@@ -43,6 +44,7 @@ export function useGraphLayoutTools({
 }) {
   const { getNodes, getEdges, getViewport, setViewport } = useReactFlow();
   const [gridEnabled, setGridEnabled] = useState(false);
+  const [gridPulse, setGridPulse] = useState(null);
   const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true);
   const [guides, setGuides] = useState(null);
   const dragRef = useRef(null);
@@ -59,6 +61,22 @@ export function useGraphLayoutTools({
   const stopSelectionAnimation = useCallback((reason = 'stopped') => animationRef.current?.cancel(reason), []);
   const canArrange = canUserMutate && !isAnimating && !selectionAnimating && !isDragging;
 
+  const pulseGrid = useCallback((atPeak) => {
+    const pulse = { atPeak, finish: () => setGridPulse((current) => current === pulse ? null : current) };
+    setGridPulse(pulse);
+    return pulse;
+  }, []);
+
+  const changeGridEnabled = useCallback((enabled) => {
+    setGridEnabled(enabled);
+    if (enabled && gridFitsViewport(getViewport().zoom) && !prefersReducedMotion()) {
+      // Let an already requested snap reach its peak rather than replacing it.
+      if (!gridPulse?.atPeak) pulseGrid();
+    } else {
+      setGridPulse((current) => current?.atPeak ? current : null);
+    }
+  }, [getViewport, gridPulse, pulseGrid]);
+
   const changeSmartGuides = useCallback((enabled) => {
     setSmartGuidesEnabled(enabled);
     if (!enabled) setGuides(null);
@@ -72,14 +90,54 @@ export function useGraphLayoutTools({
     if (!claim) { onBusy?.(); return false; }
     let animating = false;
     try {
+      if (options.type === 'snap') {
+        const positions = arrangeSelectedNodes(selected, [], options);
+        const publish = () => {
+          if (syncAllPositions(positions, { kind: 'layout' }) === false) return false;
+          completeLayoutClaim(ydoc, claim);
+          return true;
+        };
+        if (gridEnabled || !gridFitsViewport(getViewport().zoom) || prefersReducedMotion()) return publish();
+
+        const entities = ydoc.getMap('entities');
+        const isCurrent = () => documentRef.current === ydoc && !ydoc.isDestroyed
+          && mutationAllowedRef.current && ownsLayoutClaim(ydoc, claim)
+          && selected.every(({ id, position }) => {
+            const record = readGraphRecord(entities.get(String(id)));
+            return record?.position_x === position.x && record?.position_y === position.y;
+          });
+        const settle = () => {
+          releaseLayoutClaim(ydoc, claim);
+          if (animationRef.current === request) {
+            animationRef.current = null;
+            setSelectionAnimation(null);
+          }
+        };
+        const request = {
+          cancel: () => {
+            pulse.finish();
+            settle();
+          },
+          afterCommit: () => {
+            if (!isCurrent()) request.cancel();
+          },
+        };
+        const pulse = pulseGrid(() => {
+          if (animationRef.current !== request) return;
+          if (!isCurrent()) {
+            request.cancel();
+            return;
+          }
+          try { publish(); } finally { settle(); }
+        });
+        animationRef.current = request;
+        setSelectionAnimation({ document: ydoc, request });
+        animating = true;
+        return true;
+      }
       const ids = new Set(selected.map((node) => String(node.id)));
       const edges = getEdges().filter((edge) => ids.has(String(edge.source)) && ids.has(String(edge.target)));
       const positions = arrangeSelectedNodes(selected, edges, { ...options, gridEnabled });
-      if (options.type === 'snap') {
-        if (syncAllPositions(positions, { kind: 'layout' }) === false) return false;
-        completeLayoutClaim(ydoc, claim);
-        return true;
-      }
       const includesNode = (node) => ids.has(String(node.id));
       const includesEdge = (edge) => ids.has(String(edge.source)) && ids.has(String(edge.target));
       const request = createFcoseAnimation({
@@ -117,13 +175,13 @@ export function useGraphLayoutTools({
       setSelectionAnimation({ document: ydoc, request });
       if (!request.check()) return false;
       request.start(Object.fromEntries(positions.map(({ id, position }) => [id, position])), getViewport(),
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        prefersReducedMotion());
       animating = true;
       return true;
     } finally {
       if (!animating) releaseLayoutClaim(ydoc, claim);
     }
-  }, [canArrange, getEdges, getNodes, getViewport, gridEnabled, onBusy, onMenuOpen, setNodes, setViewport, syncAllPositions, ydoc]);
+  }, [canArrange, getEdges, getNodes, getViewport, gridEnabled, onBusy, onMenuOpen, pulseGrid, setNodes, setViewport, syncAllPositions, ydoc]);
 
   // Publish only after the final selected positions have reached the canvas.
   useEffect(() => {
@@ -234,7 +292,7 @@ export function useGraphLayoutTools({
   }, [ydoc]);
 
   return {
-    gridEnabled, setGridEnabled, smartGuidesEnabled, changeSmartGuides,
+    gridEnabled, changeGridEnabled, gridPulse, smartGuidesEnabled, changeSmartGuides,
     selectedCount, canArrange, arrange, onMenuOpen,
     beginDrag, adjustChanges, endDrag,
     layoutRun: { isAnimating: selectionAnimating, stopAnimation: stopSelectionAnimation },
