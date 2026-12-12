@@ -93,6 +93,7 @@ Feature: Search and filter on the map
       | On-call and operational accountability model |
     And the filter row of "Alice" counts 1 shown out of the team subset "DataOps"
     And the knowledgebase of "Alice" holds "Accountability unclear (who ensures responsible use)" outside the team subset "DataOps"
+    And the knowledgebase of "Alice" holds "Ops accountability playbook (you build it, you run it)" outside the team subset "DataOps"
     When "Alice" types "accountab" in the search box
     Then the search box of "Alice" offers the concept "On-call and operational accountability model"
     But the search box of "Alice" does not offer the concept "Accountability unclear (who ensures responsible use)"

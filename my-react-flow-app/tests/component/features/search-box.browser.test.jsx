@@ -61,6 +61,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
     And('the dropdown has no "Keys" heading', () => expect.element(page.getByText('Keys', { exact: true })).not.toBeInTheDocument());
     When('I press Escape', () => userEvent.keyboard('{Escape}'));
     Then('the suggestions dropdown is closed', () => expect.element(page.getByRole('listbox')).not.toBeInTheDocument());
+    And('the search box no longer has focus', () => expect.element(searchInput()).not.toHaveFocus());
   });
 
   Scenario('A key and a colon offer the values of that field with their counts', ({ When, Then, And }) => {
@@ -74,7 +75,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
 
   Scenario('A value is found without naming its field', ({ When, Then }) => {
     When('I type "1926" in the search box', () => typeInBox('1926'));
-    Then('the dropdown offers "Birth Year: 1926" under "Found as a value" with 2', async () => {
+    Then('the dropdown offers "Birth Year: 1926" under the visible "Found as a value" heading with 2', async () => {
+      await expect.element(page.getByText('Found as a value', { exact: true })).toBeVisible();
       await expect.poll(() => listRows().filter((row) => row.group === 'Found as a value')
         .map(({ title, count }) => `${title} ${count}`)).toContain('Birth Year: 1926 2');
     });
@@ -94,9 +96,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   });
 
   Scenario('A short key stands for every field it is a word of', ({ When, Then, And }) => {
-    When('I type "year:1926 " in the search box', () => typeInBox('year:1926 '));
-    Then('the draft holds the chip "year (5 fields): 1926"', draftHolds('"year (5 fields): 1926"'));
-    And('the concepts "Miles Davis" and "John Coltrane" carry the ring', carryRing('the concepts "Miles Davis" and "John Coltrane" carry the ring'));
+    When('I type "year:1965 " in the search box', () => typeInBox('year:1965 '));
+    Then('the draft holds the chip "year (5 fields): 1965"', draftHolds('"year (5 fields): 1965"'));
+    And('the concepts "Björk" and "Help!" carry the ring', carryRing('the concepts "Björk" and "Help!" carry the ring'));
   });
 
   Scenario('Typing rings matches only while Search is open', ({ When, Then, And }) => {

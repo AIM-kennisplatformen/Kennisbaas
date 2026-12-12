@@ -215,7 +215,7 @@ Then(
     const { graphPage, page } = getSession(userSessions, alias);
     const subset = await readTeamSubset(page, subsetValue);
     await graphPage.openSearchPanel();
-    await expect(graphPage.filterCount).toContainText(`${shown} of ${subset.inSubset.length} shown`, { timeout: 30_000 });
+    await expect(graphPage.filterCount).toHaveText(new RegExp(`^${shown} of ${subset.inSubset.length} shown`), { timeout: 30_000 });
   },
 );
 

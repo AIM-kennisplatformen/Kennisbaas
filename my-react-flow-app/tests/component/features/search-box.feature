@@ -12,6 +12,7 @@ Feature: Searching the map
     And the dropdown has no "Keys" heading
     When I press Escape
     Then the suggestions dropdown is closed
+    And the search box no longer has focus
 
   Scenario: A key and a colon offer the values of that field with their counts
     When I type "birth_year:" in the search box
@@ -20,7 +21,7 @@ Feature: Searching the map
 
   Scenario: A value is found without naming its field
     When I type "1926" in the search box
-    Then the dropdown offers "Birth Year: 1926" under "Found as a value" with 2
+    Then the dropdown offers "Birth Year: 1926" under the visible "Found as a value" heading with 2
     When I choose "Birth Year: 1926" in the dropdown
     Then the draft holds the chip "Birth Year: 1926"
 
@@ -34,9 +35,9 @@ Feature: Searching the map
     And the box still holds the word "miles"
 
   Scenario: A short key stands for every field it is a word of
-    When I type "year:1926 " in the search box
-    Then the draft holds the chip "year (5 fields): 1926"
-    And the concepts "Miles Davis" and "John Coltrane" carry the ring
+    When I type "year:1965 " in the search box
+    Then the draft holds the chip "year (5 fields): 1965"
+    And the concepts "Björk" and "Help!" carry the ring
 
   Scenario: Typing rings matches only while Search is open
     When I type "miles" in the search box
