@@ -51,7 +51,13 @@ describe('runTestSuites', () => {
     const { code, ran, summary } = await runLanes([lane('A', 0), lane('B', 3), lane('C', 0), lane('D', 0)]);
     assert.equal(code, 3);
     assert.deepEqual(ran, ['A', 'B']);
-    assert.deepEqual(summary.slice(-2), ['C: not run', 'D: not run']);
+    assert.deepEqual(summary, [
+      'Test summary',
+      'A: 0 PASS · 0 FAIL · 0 SKIP',
+      'B: 0 PASS · 0 FAIL · 0 SKIP',
+      'C: not run',
+      'D: not run',
+    ]);
   });
 
   it('runs every lane with keepGoing and returns the first failing exit status', async () => {
@@ -112,9 +118,18 @@ describe('runTestSuites', () => {
   });
 
   it('draws no live panel in a terminal with failuresOnly', async () => {
-    const { text } = await runLanes([reportingLane('A')], { failuresOnly: true, isTTY: true });
-    assert.equal(text.includes('\x1b[?7l'), false);
-    assert.equal(stripVTControlCharacters(text), 'FAIL [A] breaks\n');
+    const term = process.env.TERM;
+    process.env.TERM = 'xterm-256color'; // TERM=dumb turns the panel off by itself
+    try {
+      const control = await runLanes([reportingLane('A')], { isTTY: true });
+      assert.equal(control.text.includes('\x1b[?7l'), true);
+      const { text } = await runLanes([reportingLane('A')], { failuresOnly: true, isTTY: true });
+      assert.equal(text.includes('\x1b[?7l'), false);
+      assert.equal(stripVTControlCharacters(text), 'FAIL [A] breaks\n');
+    } finally {
+      if (term === undefined) delete process.env.TERM;
+      else process.env.TERM = term;
+    }
   });
 });
 
