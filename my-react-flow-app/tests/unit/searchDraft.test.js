@@ -76,6 +76,7 @@ describe('readToken: what is being typed at the end of the text', () => {
 
   it('keeps the values before the last comma apart from the one being typed', () => {
     expect(readToken('is a:band,mu')).toMatchObject({ completed: 'band,', prefix: 'mu' });
+    expect(readToken('is a:band,song,mu')).toMatchObject({ completed: 'band,song,', prefix: 'mu' });
   });
 
   it('reads quoted keys and values with spaces in them', () => {

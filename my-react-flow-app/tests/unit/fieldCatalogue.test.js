@@ -39,6 +39,12 @@ const subsetSchema = {
 const music = buildFieldCatalogue(musicSchema, NO_SUBSET);
 const withSubset = buildFieldCatalogue(subsetSchema, getGraphSubsetFromSchema(subsetSchema));
 
+/** One integer field whose label is not a respelling of its name. */
+const labelled = buildFieldCatalogue({
+  concept_types: [{ type_name: 'a', attributes: [attribute('born', 'integer', { label: 'Year of Birth' })] }],
+  base_attributes: [],
+}, { fieldName: null });
+
 const fieldNames = (resolution) => resolution.fields.map((field) => field.name).sort();
 
 describe('normalizeKey', () => {
@@ -86,12 +92,15 @@ describe('buildFieldCatalogue', () => {
   });
 
   it('leaves out the fields the editor keeps for itself, and the reserved title and description', () => {
-    for (const name of [
+    const names = [
       'concept_uuid', 'position_x', 'position_y', 'has_wiki', 'is_unplaced', 'created_at', 'updated_at',
       'type_name', 'wiki_content', 'label', 'description',
-    ]) {
-      expect(music.fields.has(name), name).toBe(false);
-    }
+    ];
+    const catalogue = buildFieldCatalogue({
+      concept_types: [{ type_name: 'a', attributes: [attribute('ok')] }],
+      base_attributes: names.map((name) => attribute(name)),
+    }, { fieldName: null });
+    expect([...catalogue.fields.keys()]).toEqual(['ok']);
   });
 
   it('gives a base field every concept type', () => {
@@ -197,7 +206,7 @@ describe('buildFieldCatalogue', () => {
     expect(withSubset.collisions).toEqual([]);
   });
 
-  it('reports a domain field when the schema has no subset field', () => {
+  it('reports a domain field only when the subset field is another field', () => {
     const schema = {
       concept_types: [{ type_name: 'a', attributes: [attribute('domain')] }],
       base_attributes: [],
@@ -219,8 +228,9 @@ describe('resolveKey', () => {
     expect(resolution.short).toBe(false);
   });
 
-  it('resolves a field by its label', () => {
-    expect(fieldNames(resolveKey(music, 'Image Url'))).toEqual(['image_url']);
+  it('resolves a field by its label when the label does not normalise to the name', () => {
+    expect(fieldNames(resolveKey(labelled, 'Year of Birth'))).toEqual(['born']);
+    expect(fieldNames(resolveKey(labelled, 'year-of-birth'))).toEqual(['born']);
   });
 
   it.each([
@@ -284,7 +294,7 @@ describe('resolveKey', () => {
     expect(fieldNames(resolution)).toEqual(['year']);
   });
 
-  it('resolves the subset field by its own name and label', () => {
+  it('resolves a field named domain as a field when the subset is not set', () => {
     const catalogue = buildFieldCatalogue(
       { ...subsetSchema, graph_subset_field: 'domain' },
       { fieldName: null },
@@ -304,6 +314,7 @@ describe('the subset field', () => {
       multiValued: true,
       typeNames: ['musician', 'band'],
     });
+    expect(resolveKey(withSubset, 'domain')).toEqual({ kind: 'reserved', name: 'domain' });
   });
 });
 
@@ -322,13 +333,16 @@ describe('mergeSpacedKeys', () => {
     const schema = {
       concept_types: [{
         type_name: 'a',
-        attributes: [attribute('year', 'integer'), attribute('last_known_year', 'integer')],
+        attributes: [
+          attribute('year', 'integer'), attribute('known_year', 'integer'), attribute('last_known_year', 'integer'),
+        ],
       }],
       base_attributes: [],
     };
     const catalogue = buildFieldCatalogue(schema, { fieldName: null });
     expect(merged('x last known year:2000', catalogue).map(([key]) => key)).toEqual([null, 'last known year']);
-    expect(merged('x known year:2000', catalogue).map(([key]) => key)).toEqual([null, null, 'year']);
+    expect(merged('x known year:2000', catalogue).map(([key]) => key)).toEqual([null, 'known year']);
+    expect(merged('x lost year:2000', catalogue).map(([key]) => key)).toEqual([null, null, 'year']);
   });
 
   it('prefers the longest key that is known', () => {
@@ -340,7 +354,7 @@ describe('mergeSpacedKeys', () => {
     ['no key', 'miles davis'],
     ['a key that is already known', 'miles year:1924'],
     ['words that make no known key', 'foo bar:1'],
-    ['a quoted key', '"birth" year:1'],
+    ['a quoted key', 'birth "year":1'],
     ['a negated word before the key', '-birth year:1924'],
     ['a quoted word before the key', '"birth" is a:band'],
     ['a wildcard word before the key', 'birth* year:1'],
@@ -356,6 +370,8 @@ describe('mergeSpacedKeys', () => {
     expect(key.key).toBe('year');
     const [term] = mergeSpacedKeys(parseQuery('birth year:>1900'), music);
     expect(term).toMatchObject({ key: 'birth year', negated: false, values: [{ op: '>', text: '1900' }] });
+    const [negated] = mergeSpacedKeys(parseQuery('birth -year:>1900'), music);
+    expect(negated).toMatchObject({ key: 'birth year', negated: true, values: [{ op: '>', text: '1900' }] });
   });
 
   it('merges only the words directly before the colon and keeps earlier words', () => {
@@ -382,8 +398,8 @@ describe('canonicalizeTerms', () => {
     ['snake case stays', 'birth_year:1924', 'birth_year:1924'],
     ['camel case', 'birthYear:1924', 'birth_year:1924'],
     ['dashes', 'birth-year:1924', 'birth_year:1924'],
-    ['label spelling', 'Birth-Year:1924', 'birth_year:1924'],
-    ['quoted label', '"Birth Year":1924', 'birth_year:1924'],
+    ['title-cased spelling', 'Birth-Year:1924', 'birth_year:1924'],
+    ['quoted title-cased spelling', '"Birth Year":1924', 'birth_year:1924'],
     ['spaced key', 'birth year:1924', 'birth_year:1924'],
     ['spaced key after a title word', 'miles birth year:1924', 'miles birth_year:1924'],
     ['reserved key is lowercased', 'IS A:band', 'is a:band'],
@@ -395,6 +411,14 @@ describe('canonicalizeTerms', () => {
     ['bare words stay', 'miles "davis jr"', 'miles "davis jr"'],
   ])('%s', (_name, text, expected) => {
     expect(written(text)).toBe(expected);
+  });
+
+  it.each([
+    ['label spelling', 'Year-of-Birth:1924', 'born:1924'],
+    ['quoted label', '"Year of Birth":1924', 'born:1924'],
+    ['spaced label', 'year of birth:1924', 'born:1924'],
+  ])('writes a field by its label: %s', (_name, text, expected) => {
+    expect(formatQuery(prepareQuery(text, labelled))).toBe(expected);
   });
 
   it.each([
@@ -427,8 +451,11 @@ describe('canonicalizeTerms', () => {
   });
 
   it('updates raw of a rewritten term and leaves other terms untouched', () => {
-    const terms = prepareQuery('miles birthYear:1920 Birth-Year:1930 is a:band', music);
-    expect(terms.map((term) => term.raw)).toEqual(['miles', 'birth_year:1920,1930', 'is a:band']);
+    const input = parseQuery('"miles" birthYear:1920 Birth-Year:1930 death_year:"1950"');
+    const terms = canonicalizeTerms(input, music);
+    expect(terms.map((term) => term.raw)).toEqual(['"miles"', 'birth_year:1920,1930', 'death_year:"1950"']);
+    expect(terms[0]).toBe(input[0]);
+    expect(terms[2]).toBe(input[3]);
   });
 
   it('is idempotent', () => {
@@ -436,7 +463,7 @@ describe('canonicalizeTerms', () => {
     expect(written(once)).toBe(once);
   });
 
-  it('writes the subset field as the reserved domain key when the schema has one', () => {
+  it('lowercases Domain: and folds it with domain: into one term', () => {
     expect(written('Domain:jazz domain:rock', withSubset)).toBe('domain:jazz,rock');
   });
 

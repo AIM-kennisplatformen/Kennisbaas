@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFieldCatalogue, prepareQuery } from '../../src/search/fieldCatalogue';
 import { compileQuery, parseDatePeriod } from '../../src/search/matcher';
-import { noSubset, sampleEntities, sampleSchema, sampleSubset } from '../fixtures/searchSampleKb';
+import { byId, noSubset, sampleEntities, sampleSchema, sampleSubset } from '../fixtures/searchSampleKb';
 
 const catalogue = buildFieldCatalogue(sampleSchema, sampleSubset);
 
@@ -16,16 +16,18 @@ describe('compileQuery: titles and text', () => {
     ['a bare word is a title contains', 'davis', ['miles']],
     ['case is ignored', 'DAVIS', ['miles']],
     ['accents are ignored in the entity', 'bjork', ['bjork']],
-    ['accents are ignored in the query', 'cafe', ['tacvba']],
+    ['accents are ignored in the query', 'dávis', ['miles']],
     ['a quoted phrase is one phrase', '"miles davis"', ['miles']],
-    ['words are separate terms and both must hold', 'the beat', ['beatles']],
+    ['words are separate terms', 'davis miles', ['miles']],
+    ['both words must hold', 'john davis', []],
     ['words in another order do not match as a phrase', '"davis miles"', []],
     ['negated bare word', '-davis -john -sade -bjork -the -kind -help -cafe', ['new']],
     ['title key with wildcard at the end', 'title:john*', ['trane']],
     ['title key with wildcard is a whole match', 'title:*blue', ['kob']],
+    ['title key with a leading wildcard is anchored at the end', 'title:*kind', []],
     ['a wildcard in a bare word contains', 'k*d', ['kob']],
     ['wildcard in the middle', 'title:j*coltrane', ['trane']],
-    ['regex characters are literal', 'help!', ['help']],
+    ['regex characters are literal', 'h.lp*', []],
     ['title: with a lone star matches any title', 'title:*', ['miles', 'trane', 'sade', 'bjork', 'tacvba', 'beatles', 'kob', 'help', 'new']],
     ['description key is a whole match', 'description:trumpet', []],
     ['description key with wildcards', 'description:*TRUMPET*', ['miles']],
@@ -42,7 +44,6 @@ describe('compileQuery: titles and text', () => {
 describe('compileQuery: field values', () => {
   it.each([
     ['equals an integer', 'birth_year:1926', ['miles', 'trane']],
-    ['label spelling of the key', '"birth year":1926', ['miles', 'trane']],
     ['several values: any', 'birth_year:1926,1965', ['miles', 'trane', 'bjork']],
     ['greater than', 'birth_year:>1926', ['bjork']],
     ['greater or equal', 'birth_year:>=1926', ['miles', 'trane', 'bjork']],
@@ -53,8 +54,7 @@ describe('compileQuery: field values', () => {
     ['comparison and eq as alternatives', 'birth_year:<1930,1965', ['miles', 'trane', 'bjork']],
     ['exists', 'birth_year:*', ['miles', 'trane', 'bjork']],
     ['not exists also takes types without the field', '-birth_year:*', ['sade', 'tacvba', 'beatles', 'kob', 'help', 'new']],
-    ['negated value: none may match', '-birth_year:1926 is a:musician', ['sade', 'bjork']],
-    ['a type without the field never matches a positive comparison', 'disbanded_year:<2000', ['beatles']],
+    ['negated value: none may match', '-birth_year:1926,1965 is a:musician', ['sade']],
     ['a type without the field matches a negated comparison', '-birth_year:<2000 is a:band', ['tacvba', 'beatles']],
     ['string equals ignores case and accents', 'birth_place:reykjavik', ['bjork']],
     ['string equals is whole value', 'birth_place:east', []],
@@ -73,6 +73,21 @@ describe('compileQuery: field values', () => {
     ['multi-valued exists', 'tags:*', ['kob', 'help']],
   ])('%s', (_name, text, expected) => {
     expect(matchIds(text)).toEqual(expected);
+  });
+
+  it('a type without the field never matches a positive comparison, even when an entity carries a stray value', () => {
+    const stray = { ...byId('sade'), concept_uuid: 'stray', disbanded_year: 1990 };
+    expect(matchIds('disbanded_year:<2000', [...sampleEntities, stray])).toEqual(['beatles']);
+  });
+
+  it('resolves a field by its label when the label does not normalise to the name', () => {
+    const schema = structuredClone(sampleSchema);
+    const musician = schema.concept_types.find((type) => type.type_name === 'musician');
+    musician.attributes.find((attribute) => attribute.name === 'birth_year').label = 'Year of Birth';
+    const labelled = buildFieldCatalogue(schema, sampleSubset);
+    const query = compileQuery(prepareQuery('"year of birth":1926', labelled), labelled, schema);
+    expect(query.problems).toEqual([]);
+    expect(sampleEntities.filter(query.matches).map((e) => e.concept_uuid)).toEqual(['miles', 'trane']);
   });
 
   it('treats an empty array and an empty string as no value', () => {
@@ -217,7 +232,13 @@ describe('compileQuery: problem terms', () => {
   });
 
   it('a short key skips a field the value does not fit and uses the others', () => {
-    // `year` is a short key over integer fields only here; a datetime-like value fits none of them
+    // `birth` is a short key over the integer birth_year and the string birth_place; `hamlet` only fits the string
+    const query = compile('birth:hamlet');
+    expect(query.problems).toEqual([]);
+    expect(sampleEntities.filter(query.matches).map((e) => e.concept_uuid)).toEqual(['trane']);
+  });
+
+  it('a short key whose value fits none of its fields is a bad value', () => {
     expect(compile('year:abc').problems).toEqual([{ index: 0, reason: 'bad-value' }]);
   });
 

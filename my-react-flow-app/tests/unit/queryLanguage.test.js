@@ -157,10 +157,10 @@ describe('formatQuery', () => {
 
   it('quotes a key or value that holds a space, comma, quote or colon, built by hand', () => {
     const terms = [
-      { key: 'birth year', keyQuoted: false, negated: false, values: [eq('a b'), eq('c,d'), eq('e:f')], raw: '' },
+      { key: 'birth year', keyQuoted: false, negated: false, values: [eq('a b'), eq('c,d'), eq('e:f'), eq('g"h')], raw: '' },
       { key: null, keyQuoted: false, negated: true, values: [eq('x y')], raw: '' },
     ];
-    expect(formatQuery(terms)).toBe('"birth year":"a b","c,d","e:f" -"x y"');
+    expect(formatQuery(terms)).toBe('"birth year":"a b","c,d","e:f","gh" -"x y"');
   });
 
   it.each([

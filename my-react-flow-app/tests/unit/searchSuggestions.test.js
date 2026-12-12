@@ -24,11 +24,12 @@ describe('suggestKeys', () => {
 
   it('leaves out domain when the knowledge base has no subset field', () => {
     expect(suggestKeys(plain, '').map((k) => k.key).slice(0, 3)).toEqual(['is a', 'finished', 'has']);
+    expect(suggestKeys(plain, '').map((k) => k.key)).not.toContain('domain');
   });
 
   it.each([
     ['name prefix', 'birth_y', 'birth_year'],
-    ['label prefix', 'Birth Y', 'birth_year'],
+    ['a title-cased label prefix', 'Birth Y', 'birth_year'],
     ['a spelling with no separators', 'birthy', 'birth_year'],
     ['a word of the name', 'place', 'birth_place'],
     ['a typo', 'orgin', 'origin'],
@@ -38,8 +39,25 @@ describe('suggestKeys', () => {
     expect(suggestKeys(catalogue, prefix).map((k) => k.key)).toContain(expected);
   });
 
+  it('finds a key by a label that is not a respelling of its name, ahead of a key that matches by name', () => {
+    const schema = {
+      concept_types: [{
+        type_name: 'a',
+        attributes: [
+          { name: 'born', label: 'Year of Birth', value_type: 'integer' },
+          { name: 'year_of_balance', label: 'Year Of Balance', value_type: 'integer' },
+        ],
+      }],
+      base_attributes: [],
+    };
+    const labelled = buildFieldCatalogue(schema, noSubset);
+    expect(suggestKeys(labelled, 'Year of B').map((k) => k.key)).toEqual(['born', 'year_of_balance']);
+  });
+
   it('puts prefix matches before fuzzy ones', () => {
-    expect(suggestKeys(catalogue, 'birth')[0].key).toMatch(/^birth_/);
+    const keys = suggestKeys(catalogue, 'orig').map((k) => k.key);
+    expect(keys.slice(0, 3)).toEqual(['origin', 'origins', 'origin_region']);
+    expect(keys.slice(3)).toContain('recording_location'); // fuzzy only
   });
 
   it('offers the short key with the number of fields', () => {
@@ -200,7 +218,11 @@ describe('suggestConcepts', () => {
   });
 
   it('puts the best title first and honours the limit', () => {
-    expect(suggestConcepts('miles', sampleEntities)[0].concept_uuid).toBe('miles');
+    const ranked = [
+      { concept_uuid: 'spread', label: 'Mostly Indifferent Lyrics, Even Songs' },
+      { concept_uuid: 'exact', label: 'Miles' },
+    ];
+    expect(suggestConcepts('miles', ranked)[0].concept_uuid).toBe('exact');
     const many = Array.from({ length: 20 }, (_, i) => ({ concept_uuid: `m${i}`, label: `Miles ${i}` }));
     expect(suggestConcepts('miles', many)).toHaveLength(8);
     expect(suggestConcepts('miles', many, 3)).toHaveLength(3);
@@ -211,7 +233,7 @@ describe('fieldsHolding', () => {
   const holding = (value) => fieldsHolding(value, sampleEntities, catalogue, sampleSchema).map(({ field, count }) => [field.name, count]);
 
   it.each([
-    ['a number held by several fields', '1989', [['formed_year', 1]]],
+    ['a number that fits several fields but only one holds', '1989', [['formed_year', 1]]],
     ['a number that is also a year of a datetime', '1965', [['birth_year', 1], ['recorded_at', 1], ['release_year', 1]]],
     ['a text', 'Liverpool', [['origin', 1]]],
     ['text without regard to case and accents', 'reykjavik', [['birth_place', 1]]],
@@ -230,6 +252,6 @@ describe('fieldsHolding', () => {
   });
 
   it('puts the field with the most concepts first', () => {
-    expect(holding('1926')).toEqual([['birth_year', 2]]);
+    expect(holding('jazz')).toEqual([['team_domain', 2], ['tags', 1]]);
   });
 });
