@@ -65,6 +65,19 @@ async function toggleGrid() {
   await snapMenu().click();
   await snapOption('Show Grid').click();
 }
+const grid = () => screen.getByTestId('snap-grid');
+const gridPulse = () => grid().element().getAnimations()[0];
+
+function dotDarkness() {
+  const layer = grid().element();
+  const paint = new OffscreenCanvas(1, 1).getContext('2d');
+  paint.fillStyle = '#fff';
+  paint.fillRect(0, 0, 1, 1);
+  paint.globalAlpha = Number(getComputedStyle(layer).opacity);
+  paint.fillStyle = getComputedStyle(layer.querySelector('pattern circle')).fill;
+  paint.fillRect(0, 0, 1, 1);
+  return Array.from(paint.getImageData(0, 0, 1, 1).data.slice(0, 3), (channel) => 255 - channel);
+}
 const undo = () => screen.getByRole('button', { name: /^Undo / }).click();
 const expectLayoutInProgress = () => expect.element(screen.getByRole('button', { name: /^Fit map$/i })).toHaveAttribute('aria-disabled', 'true');
 function canvasPosition(id) {
@@ -121,6 +134,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   AfterEachScenario(async () => {
     if (pointer) dispatchMouse(window, 'mouseup', pointer.x, pointer.y, 0);
     await cleanup();
+    vi.restoreAllMocks();
     vi.useRealTimers();
     screen = null; ydoc = null; flow = null; pointer = null; guideDx = null;
   });
@@ -186,12 +200,84 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Then('all four concepts have their original positions', () => expect.poll(allPositions).toEqual(ORIGINAL));
   });
   Scenario('Snapping a single selected concept works with the grid hidden', ({ Given, When, Then, And }) => {
+    let pulse;
     Given('one selected concept away from the grid', () => openWorkspace(['a']));
-    When('I choose "Snap to grid" from the layout menu', () => choose('Snap to grid'));
-    Then('only that concept moves to its nearest 12-unit grid point', () => {
+    When('I choose "Snap to grid" from the layout menu', async () => {
+      await choose('Snap to grid');
+      pulse = gridPulse();
+      pulse.pause();
+      pulse.currentTime = 0;
+    });
+    Then('the grid pulses for 500 ms and only that concept snaps at its peak', async () => {
+      expect(pulse.effect.getTiming().duration).toBe(500);
+      expect(getComputedStyle(grid().element()).opacity).toBe('0');
+      pulse.currentTime = 249;
+      await frames();
+      expect(allPositions()).toEqual(ORIGINAL);
+      pulse.currentTime = 250;
+      await expect.poll(() => position('a')).toEqual({ x: 36, y: 60 });
+      expect(getComputedStyle(grid().element()).opacity).toBe('1');
+      expect(transactions).toBe(1);
+      pulse.currentTime = 375;
+      expect(Number(getComputedStyle(grid().element()).opacity)).toBeCloseTo(0.5);
+    });
+    And('only that concept moves to its nearest 12-unit grid point', () => {
       expect(allPositions()).toEqual({ ...ORIGINAL, a: { x: 36, y: 60 } });
     });
     And('that concept remains selected', () => expect(selectedIds()).toEqual(['a']));
+    And('the temporary grid disappears', async () => {
+      pulse.finish();
+      await expect.element(grid()).not.toBeInTheDocument();
+    });
+  });
+  Scenario('Snapping with the grid already visible does not pulse', ({ Given, When, Then }) => {
+    let tone;
+    Given('one selected concept away from the grid and the grid already visible', async () => {
+      await openWorkspace(['a']);
+      await toggleGrid();
+      gridPulse()?.finish();
+      await expect.poll(gridPulse).toBeUndefined();
+      tone = dotDarkness();
+    });
+    When('I choose "Snap to grid" from the layout menu', () => choose('Snap to grid'));
+    Then('the selected concept snaps immediately without changing the visible grid', () => {
+      expect(position('a')).toEqual({ x: 36, y: 60 });
+      expect(gridPulse()).toBeUndefined();
+      expect(dotDarkness()).toEqual(tone);
+    });
+  });
+  Scenario('Reduced motion skips the grid feedback', ({ Given, When, Then }) => {
+    Given('one selected concept away from the grid and reduced motion enabled', async () => {
+      const matchMedia = window.matchMedia.bind(window);
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) => query === '(prefers-reduced-motion: reduce)'
+        ? { matches: true } : matchMedia(query));
+      await openWorkspace(['a']);
+    });
+    When('I choose "Snap to grid" from the layout menu', () => choose('Snap to grid'));
+    Then('the selected concept snaps immediately without revealing the grid', async () => {
+      expect(position('a')).toEqual({ x: 36, y: 60 });
+      await expect.element(grid()).not.toBeInTheDocument();
+    });
+    When('I turn on the grid', toggleGrid);
+    Then('the grid is visible without pulsing', async () => {
+      await expect.element(grid()).toBeVisible();
+      expect(gridPulse()).toBeUndefined();
+    });
+  });
+  Scenario('Undo cancels a snap before the pulse peaks', ({ Given, When, And, Then }) => {
+    Given('one selected concept away from the grid', () => openWorkspace(['a']));
+    When('I start snapping the selection but the grid has not peaked', async () => {
+      await choose('Snap to grid');
+      const pulse = gridPulse();
+      pulse.pause();
+      pulse.currentTime = 100;
+    });
+    And('I undo the unfinished arrangement', undo);
+    Then('the temporary grid disappears without moving the concept', async () => {
+      await expect.element(grid()).not.toBeInTheDocument();
+      expect(allPositions()).toEqual(ORIGINAL);
+      expect(transactions).toBe(0);
+    });
   });
   ScenarioOutline('Circle and network commands work on the selection only', ({ Given, When, Then, And }, values) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
@@ -223,9 +309,14 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('I undo the arrangement', undo);
     Then('all four concepts have their original positions', () => expect.poll(allPositions).toEqual(ORIGINAL));
   });
-  Scenario('Show Grid controls a canvas-anchored 12-unit grid', ({ Given, When, Then }) => {
+  Scenario('Show Grid controls a canvas-anchored 12-unit grid', ({ Given, When, Then, And }) => {
+    let pulse;
     Given('three selected concepts and one unselected concept', () => openWorkspace());
-    When('I turn on the grid', toggleGrid);
+    When('I turn on the grid', async () => {
+      await toggleGrid();
+      pulse = gridPulse();
+      pulse?.pause();
+    });
     Then('a 12-unit dotted grid is visible and no concept has moved', async () => {
       await snapMenu().click();
       await expect.element(snapOption('Show Grid')).toHaveAttribute('aria-checked', 'true');
@@ -243,6 +334,16 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.poll(() => [pattern().getAttribute('width'), pattern().getAttribute('height')]).toEqual(['24', '24']);
       expect([pattern().getAttribute('x'), pattern().getAttribute('y')]).toEqual(['6', '7']);
       expect(allPositions()).toEqual(ORIGINAL);
+    });
+    And('the dots pulse for 500 ms to twice their usual darkness and settle', async () => {
+      expect(pulse.effect.getTiming().duration).toBe(500);
+      pulse.currentTime = 250;
+      const peak = dotDarkness();
+      pulse.finish();
+      await expect.poll(gridPulse).toBeUndefined();
+      const normal = dotDarkness();
+      expect(normal.every((channel) => channel > 0)).toBe(true);
+      normal.forEach((channel, index) => expect(Math.abs(peak[index] - 2 * channel)).toBeLessThanOrEqual(2));
     });
     When('I turn off the grid', toggleGrid);
     Then('the dotted grid is hidden', () => expect.element(screen.getByTestId('snap-grid')).not.toBeInTheDocument());
@@ -394,7 +495,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given('a dragged concept and a nearby visible alignment target', () => guideWorkspace());
     And('I turn on the grid', toggleGrid);
     When('I drag within six screen pixels of that border', () => nearBorder(5));
-    Then('the visible guide has six-pixel dashes and three-pixel gaps in the grid-dot color', () => {
+    Then('the visible guide has six-pixel dashes and three-pixel gaps in the grid-dot color', async () => {
+      await expect.poll(gridPulse).toBeUndefined();
       const guide = xGuides()[0];
       expect(guide).toBeDefined();
       const dot = screen.getByTestId('snap-grid').element().querySelector('pattern circle');
@@ -425,6 +527,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     Given('three selected concepts and one unselected concept', () => openWorkspace());
     And('I snapped the selection to the grid', async () => {
       await choose('Snap to grid');
+      await expect.poll(() => transactions).toBe(1);
       before = allPositions();
     });
     When('I start a row arrangement', async () => {

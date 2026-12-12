@@ -15,6 +15,32 @@ Feature: Field-grained collaborative graph editing
     When I replace the birth year with another value
     Then the original birth year remains visible and stored
 
+  Scenario: A text field can add and remove distinct values
+    Given the Data panel shows an existing alias
+    When I add "Luna, Jr." as an alias and try to add it again
+    Then both distinct aliases are visible and stored separately
+    When I remove both aliases
+    Then the alias field is empty and its stored list is cleared
+
+  Scenario: Needed choices can be cleared and filled again
+    Given the finished concept has a recording status and one style
+    Then the choice fields say they are needed to finish, not required to save
+    When I clear the status and remove the last style
+    Then both fields are stored empty and listed as needed
+    When I fill both choice fields again
+    Then the concept is finished again
+
+  Scenario: Multi-value fields store values in their schema types
+    Given the Data panel has empty numeric, yes-no and date-time lists
+    When I add recording year 0, rating 4.5, false and a session time
+    Then the stored lists contain a number, a decimal, a boolean and a date-time respectively
+
+  Scenario: A pending list value cannot be saved into a replaced concept type
+    Given I have typed but not added a new alias
+    When another collaborator changes the type away and back with a different alias
+    And I press Enter in the still-focused alias field
+    Then the replacement type keeps only the collaborator's alias
+
   Scenario: Typing in a data field leaves the wiki text unchanged
     Given a musician's wiki contains an internal link and the caret is in the wiki text
     When I switch to Birth Place and type Oslo

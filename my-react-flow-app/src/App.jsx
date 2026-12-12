@@ -2562,7 +2562,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           attributionPosition="bottom-left"
           proOptions={FLOW_PRO_OPTIONS}
         >
-          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} />
+          <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} gridPulse={layoutTools.gridPulse} lines={layoutTools.lines} />
           <FilteredNodeSpotlight ref={spotlightRef} filter={mapFilter} schema={schema} nodes={nodes} relations={graphEdges} />
         </ReactFlow>
 

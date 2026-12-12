@@ -357,6 +357,12 @@
   overflow: hidden;
 }
 
+/* Keep long lists from covering the wiki or pushing the panel header offscreen. */
+.properties-body:not(.properties-body--collapsed) > .properties-flow:has(> .properties-multi-value) {
+  max-height: min(9rem, 32dvh);
+  overflow: auto;
+}
+
 /* ── Field pair (label + input inline) ──── */
 
 .properties-field-pair {
@@ -380,7 +386,7 @@
   flex-shrink: 0;
 }
 
-.properties-required {
+.properties-needed {
   color: #ef4444; /* red-500 */
   margin-left: 1px;
   font-weight: 600;

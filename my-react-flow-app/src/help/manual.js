@@ -237,7 +237,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-data',
             term: 'Data',
-            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a field to edit it without changing the wiki text. A field marked * is required.',
+            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a single-value field to edit it. If a field allows several values, choose an unused option, or type one value and click **Add** or press `Enter`. Click the cross beside a value to remove it. You can leave any field empty, even one marked *: the mark means the field is needed to finish the concept, not to save it.',
           },
         ],
       },
@@ -248,7 +248,7 @@ export const MANUAL_TABS = [
           {
             id: 'unfinished',
             term: 'Unfinished',
-            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type needs to be considered finished. In some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
             figure: 'unfinished',
           },
           {
@@ -399,12 +399,12 @@ export const MANUAL_TABS = [
           {
             id: 'snap-grid',
             term: 'Show the grid',
-            body: 'Open the dotted **Snap grid** menu in the bottom toolbar and check **Show Grid** to show a 12-unit grid and snap cards to it as you move them. The grid is off by default. Zooming out hides dots once they are less than 3 screen pixels apart, without turning snapping off. Turning the grid on does not move existing cards. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
+            body: 'Open the dotted **Snap grid** menu in the bottom toolbar and check **Show Grid** to show a 12-unit grid and snap cards to it as you move them. The grid is off by default. When turned on, the dots briefly darken and settle without moving any cards. Zooming out hides dots once they are less than 3 screen pixels apart, without turning snapping off. A dragged selection keeps its relative spacing: its top-left corner snaps, rather than each card separately. Normal card widths and heights are multiples of 12; the temporary enlargement of selected or open cards stays.',
           },
           {
             id: 'selection-layout',
             term: 'Arrange a selection',
-            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point, even when the grid is hidden; it needs at least one selected card. **Make row**, **Make columns**, **Make circle** and **Make network** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
+            body: 'Open **Layout** in the bottom toolbar. **Snap to grid** rounds every selected card to its nearest grid point; it needs at least one selected card. If **Show Grid** is off, the dots briefly appear and the cards snap when the dots are darkest. Snapping is immediate if **Show Grid** is on, the dots are too close together to draw, or reduced motion is enabled. **Make row**, **Make columns**, **Make circle** and **Make network** need at least two. Only the selected cards move, they remain selected, and one **Undo** brings their positions back.',
           },
           {
             id: 'layout-rows-columns',

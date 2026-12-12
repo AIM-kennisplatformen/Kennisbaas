@@ -904,7 +904,7 @@ function GraphWorkspaceBody({
               fitView
               minZoom={minZoom}
             >
-              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} lines={layoutTools.lines} /> : <Background />}
+              {undoToolbar ? <GraphLayoutOverlay gridEnabled={layoutTools.gridEnabled} gridPulse={layoutTools.gridPulse} lines={layoutTools.lines} /> : <Background />}
               <FilteredNodeSpotlight ref={spotlightRef} filter={mapFilter} schema={schema} nodes={nodes} relations={edgesState} />
             </ReactFlow>
             {appKeyboard && (
