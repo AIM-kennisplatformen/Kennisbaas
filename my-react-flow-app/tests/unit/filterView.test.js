@@ -26,13 +26,13 @@ describe('advanceFilterView: no filter', () => {
   ])('shows the whole subset and holds nothing (%s)', (_name, previous) => {
     const next = advanceFilterView(previous, {
       filterKey: '',
-      subsetIds: ids('a', 'b'),
-      matchIds: ids('a', 'b'),
+      subsetIds: ids('a', 'b', 'c'),
+      matchIds: ids(),
       openId: 'a',
       holdIds: ids('b'),
     });
     expect(next.filterKey).toBe('');
-    expect(sorted(next.shownIds)).toEqual(['a', 'b']);
+    expect(sorted(next.shownIds)).toEqual(['a', 'b', 'c']);
     expect(next.heldIds.size).toBe(0);
   });
 
@@ -175,7 +175,7 @@ describe('advanceFilterView: edge cases', () => {
   });
 
   it.each([
-    ['same filter, then edited away', view('type:band', ['a', 'b'], ['b']), 'type:band'],
+    ['same filter, a hidden concept is opened', view('type:band', ['a', 'b'], ['b']), 'type:band'],
     ['filter changed', view('type:band', ['a', 'b'], ['b']), 'type:person'],
     ['refresh token', view('type:band', ['a', 'b'], ['b']), 'type:band\u0000r1'],
     ['no previous view', null, 'type:band'],
@@ -210,7 +210,7 @@ describe('advanceFilterView: edge cases', () => {
 
 describe('advanceFilterView: reference stability', () => {
   it('returns the previous object when sets are equal regardless of order', () => {
-    const previous = view('type:band', ['a', 'b'], ['b']);
+    const previous = view('type:band', ['b', 'a'], ['b']);
     const next = advance(previous, { matchIds: ids('a'), holdIds: ids('b') });
     expect(next).toBe(previous);
     expect(next.shownIds).toBe(previous.shownIds);

@@ -34,7 +34,7 @@ describe('suggestedTypeName', () => {
     ['two types', 'is a:band,song', null],
     ['two types in two terms', 'is a:band is a:song', null],
     ['a negated type', '-is a:band', null],
-    ['a wildcard', 'is a:b*', null],
+    ['a wildcard', 'is a:band*', null],
     ['any type', 'is a:*', null],
     ['a type the schema does not have', 'is a:planet', null],
     ['no type', 'birth_year:1926', null],
@@ -56,7 +56,7 @@ describe('suggestedDomain', () => {
     ['two domains', 'domain:Rock,Jazz', null],
     ['a negated domain', '-domain:Rock', null],
     ['a range', 'domain:Jazz..Rock', null],
-    ['a wildcard', 'domain:R*', null],
+    ['a wildcard', 'domain:Rock*', null],
     ['no domain', 'is a:band', null],
   ])('%s', (_name, text, expected) => {
     expect(suggestedDomain(terms(text), assigned)).toBe(expected);
@@ -126,6 +126,7 @@ describe('findHiddenWithTitle', () => {
   });
 
   it('finds nothing for an empty title', () => {
-    expect(findHiddenWithTitle(entities, shown, '   ', 'a')).toBeNull();
+    const withBlank = [...entities, { concept_uuid: 'e', label: '' }, { concept_uuid: 'f' }];
+    expect(findHiddenWithTitle(withBlank, shown, '   ', 'a')).toBeNull();
   });
 });

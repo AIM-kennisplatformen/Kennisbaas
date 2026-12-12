@@ -316,7 +316,7 @@ describe('hidden related concepts of shown concepts', () => {
 
   it('lists, per shown concept, the hidden concepts related to it by any relation, each once', () => {
     const snapshot = sources(createGraphProjection(), [a, b, d, e], arrows, { shownEntityIds: new Set(['a', 'e']) });
-    // a: b and d (d through two relations, in both directions); e: d and b. Relations between hidden concepts add nothing.
+    // a: b and d (d through two relations, in both directions); e: d and b.
     expect(counts(snapshot)).toEqual({ a: ['b', 'd'], e: ['d', 'b'] });
   });
 
