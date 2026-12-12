@@ -237,7 +237,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-data',
             term: 'Data',
-            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a field to edit it without changing the wiki text. A field marked * is required.',
+            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a single-value field to edit it. If a field allows several values, choose an unused option, or type one value and click **Add** or press `Enter`. Click the cross beside a value to remove it. You can leave any field empty, even one marked *: the mark means the field is needed to finish the concept, not to save it.',
           },
         ],
       },
@@ -248,7 +248,7 @@ export const MANUAL_TABS = [
           {
             id: 'unfinished',
             term: 'Unfinished',
-            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type needs to be considered finished. In some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
             figure: 'unfinished',
           },
           {
