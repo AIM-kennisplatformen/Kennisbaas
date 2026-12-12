@@ -12,6 +12,9 @@ import musicSchema from '../../fixtures/musicSchema.json';
 import {
   dismissSearchSuggestions, getScreen, idsOf, openMap, openSearchPanel, searchHandle, selectedIds, shownIds,
 } from '../search-map';
+// The wiki link popover's layer order (z-index above the detail panel) lives in App.css,
+// which App.jsx imports in production.
+import '@/App.css';
 
 const feature = await loadFeature('./map-filter-held.feature');
 
