@@ -2,16 +2,10 @@ import { Button } from './ui/button';
 import { UndoToolbar } from './UndoToolbar';
 import { ClipboardToolbar } from './ClipboardToolbar';
 import { SelectionLayoutToolbar } from './SelectionLayoutToolbar';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
-import { LAYOUT_BUSY_MESSAGE, LAYOUT_UNAVAILABLE_TOOLTIP } from '../utils/graphHistoryText';
 import { HelpButton } from '../help/HelpButton';
 import { Hint } from './Hint';
 import './graphActionBar.css';
-import {
-  CMD_VIEW_FIT_MAP,
-  CMD_NAV_DESELECT_ALL,
-  CMD_NAV_CLOSE_DETAIL_PANEL,
-} from '../commands';
+import { CMD_VIEW_FIT_MAP } from '../commands';
 import {
   Menubar,
   MenubarContent,
@@ -20,15 +14,13 @@ import {
   MenubarSeparator,
   MenubarTrigger,
 } from './ui/menubar';
-import { ArrowLeftRight, ChevronDown, LogOut, Maximize, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, LogOut, Maximize } from 'lucide-react';
 
 /**
  * FloatingButtonBar - A floating toolbar that sits on top of the graph area
- * Contains clipboard controls (when given), undo/redo, "Fit Map" and "Layout".
- * `onNotify(text)` shows a neutral message in the undo toolbar's live region.
+ * Contains clipboard controls (when given), undo/redo, the selection layout tools and "Fit map".
  */
 export function FloatingButtonBar({
-  onFcoseLayout,
   dispatch,
   identityPanel = null,
   teamSlug,
@@ -40,29 +32,10 @@ export function FloatingButtonBar({
   clipboard = null,
   layoutTools = null,
   historyFeedback = null,
-  onNotify = null,
 }) {
   const handleFitMap = () => {
     if (isAnimating) return;
     dispatch(CMD_VIEW_FIT_MAP);
-  };
-
-  // Editing is paused when the history says so; a bar without history has nothing that can pause it.
-  const editable = history?.canUserMutate !== false;
-  const layoutAvailable = editable && !isAnimating;
-
-  const handleCleanupLayout = () => {
-    if (!layoutAvailable) return;
-    onFcoseLayout?.({
-      // Deselect + close panel (same prep as Fit Map, but without fitView —
-      // the fcose layout algorithm handles its own viewport animation).
-      // Only once the layout runs: a refused layout changes nothing.
-      onStart: () => {
-        dispatch(CMD_NAV_DESELECT_ALL);
-        dispatch(CMD_NAV_CLOSE_DETAIL_PANEL);
-      },
-      onBusy: () => onNotify?.(LAYOUT_BUSY_MESSAGE),
-    });
   };
 
   return (
@@ -125,24 +98,6 @@ export function FloatingButtonBar({
               <span>Fit map</span>
             </Button>
           </Hint>
-          {onFcoseLayout && <Tooltip>
-            <TooltipTrigger asChild>
-              <span data-testid="layout-trigger" className="inline-flex">
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="cleanup-layout-button"
-                  className="graph-action-button"
-                  onClick={handleCleanupLayout}
-                  aria-disabled={!layoutAvailable}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>{isAnimating ? 'Animating…' : 'Clean-up layout'}</span>
-                </Button>
-              </span>
-            </TooltipTrigger>
-            {!editable && <TooltipContent side="top" sideOffset={8}>{LAYOUT_UNAVAILABLE_TOOLTIP}</TooltipContent>}
-          </Tooltip>}
         </div>
         {/* The larger help circle projects above and below the shared bar, like the account avatar. */}
         <HelpButton />

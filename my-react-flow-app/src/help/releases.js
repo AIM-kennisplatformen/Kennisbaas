@@ -21,6 +21,26 @@
  */
 export const RELEASES = [
   {
+    version: '0.20',
+    date: '2026-12-12',
+    title: 'Find and filter the map, follow links in wiki text',
+    changes: [
+      'Open **Search** beside **To-do** and **Changes**, or press `/`. Type a title or a term such as `is a:song`. The map highlights matches while Search is open.',
+      'All matching concepts appear in type colors. Suggestions open directly below the search box. Field suggestions and chips use labels like **Birth Year**. Use `finished:yes` or `finished:no` to check completion, and `has empty:birth_year` to find a missing field value.',
+      'In Search, `Backspace` after a chip clears its value first, then its field. Move to the left of a chip and press `Delete` to remove it in one step.',
+      'Use **Select** or **Filter** beside the match count. `Enter` selects shown matches; `Shift+Enter` filters the map when the search has matches. Selecting several matches closes the open wiki.',
+      'The spotlight shows faint previews of hidden concepts and relations. Hover over a concept to brighten it, or click it to open its wiki and keep it on the filtered map.',
+      'To-do, Changes and Search have muted red, green and blue tabs with darker panels to match.',
+      'Concepts you create, paste, open or bring back stay on a filtered map with a dashed outline until you choose **Refresh**. Use **reveal 2** and **hide 2** on a card to show and hide its related concepts.',
+      'The type list for a new concept opens on the type the filter asks for, and the new concept gets the domain the filter names.',
+      'Naming a concept after one the filter hides tells you so, with **Show it**.',
+      'The filter is part of the web address, so reloading, sharing the link and the browser’s Back button keep it.',
+      'Hold `Mod` and click a link in the wiki text to follow it. Click without `Mod` to place the cursor for editing.',
+      'Drag a concept from **Relations not (yet) mentioned** into the wiki text. If you drop inside a word, the link lands at the nearer edge of the word.',
+      'Empty dropdowns in **Data** keep their normal height without showing a value.',
+    ],
+  },
+  {
     version: '0.19',
     date: '2026-12-10',
     title: 'Optional smart guides',

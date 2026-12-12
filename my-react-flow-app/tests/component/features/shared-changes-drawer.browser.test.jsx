@@ -343,7 +343,7 @@ function installMemberHandlers() {
 // Cucumber executes each step as a Vitest test; setup resets MSW after each one.
 beforeEach(installMemberHandlers);
 
-async function openWorkspace(includeUnfinished, feed = retainedFeed) {
+async function openWorkspace(includeUnfinished, feed = retainedFeed, { searchBox = false } = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
   installComponentSession({ userId: BOB_ID, email: 'bob@example.com', name: 'Bob Jansen', isAdmin: false });
@@ -358,8 +358,7 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed) {
   fixtureKnownReads = 0;
   setCurrentEntry({ kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', kbName: 'Music', teamId: TEAM_ID, teamName: 'Curators' });
   installMemberHandlers();
-  const store = createStore();
-  store.set(activeKnowledgebaseContextAtom, { kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', teamId: TEAM_ID });
+  const schemaContext = { kbId: KB_ID, accountId: BOB_ID, kbSlug: 'music', teamId: TEAM_ID };
   const entities = [{
     concept_uuid: MILES_ID, type_name: 'musician', label: 'Miles Davis — current title',
     birth_year: 1926, birth_place: 'Alton, Illinois', has_wiki: true,
@@ -370,6 +369,16 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed) {
     birth_year: 1933, birth_place: 'Tryon, North Carolina', has_wiki: false,
     position_x: 100, position_y: 134,
   });
+  if (searchBox) {
+    screen = await render(
+      <MemoryRouter initialEntries={[`/kb/music?team_id=${TEAM_ID}`]}>
+        <GraphWorkspace searchBox initialEntities={entities} initialEdges={[]} initialOpenId={null} schemaContext={schemaContext} />
+      </MemoryRouter>,
+    );
+    return;
+  }
+  const store = createStore();
+  store.set(activeKnowledgebaseContextAtom, schemaContext);
   store.set(initializeEntitiesAtom, { entities, relationships: [], edges: [] });
   onSelectNode = vi.fn();
   screen = await render(
@@ -478,6 +487,52 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     fixtureToken = null;
     fixtureFeed = retainedFeed;
     vi.useRealTimers();
+  });
+
+  Scenario('Drawer actions show a hand pointer, unlike the backdrop and query field', ({ Given, When, Then }) => {
+    const searchHandle = () => screen.getByRole('button', { name: 'Search and filter', exact: true });
+    const searchInput = () => screen.getByRole('combobox', { name: 'Search or filter the map', exact: true });
+    const button = (name) => screen.getByRole('button', { name, exact: true });
+    const expectHand = async (control) => {
+      await control.hover();
+      expect(getComputedStyle(control.element()).cursor).toBe('pointer');
+    };
+
+    Given('all three drawer tabs are available with unfinished concepts and retained changes', () => openWorkspace(true, retainedFeed, { searchBox: true }));
+    When('I open Todo', () => todoHandle().click());
+    Then('the tabs and Todo actions show a hand pointer, but the backdrop does not', async () => {
+      await expectHand(todoHandle());
+      await expectHand(changesHandle());
+      await expectHand(searchHandle());
+      await expectHand(button('Nina Simone'));
+      await expectHand(button('Does not have a wiki article yet'));
+      const backdrop = button('Close drawer');
+      const bounds = backdrop.element().getBoundingClientRect();
+      const panel = screen.getByRole('complementary').element().getBoundingClientRect();
+      await backdrop.hover({ position: { x: (panel.right + bounds.right) / 2 - bounds.left, y: bounds.height / 2 } });
+      expect(getComputedStyle(backdrop.element()).cursor).not.toBe('pointer');
+    });
+    When('I switch to Changes', () => changesHandle().click());
+    Then('the Changes filters and detail control show a hand pointer', async () => {
+      await expectHand(screen.getByText('Contributor', { exact: true }));
+      await expectHand(screen.getByRole('combobox', { name: 'Contributor', exact: true }));
+      await expectHand(screen.getByRole('combobox', { name: 'Change type', exact: true }));
+      await expectHand(screen.getByRole('list', { name: 'Retained changes' }).getByRole('button', { expanded: false }));
+    });
+    When('I search for "Nina"', async () => {
+      await searchHandle().click();
+      await searchInput().fill('Nina');
+      await userEvent.keyboard('{Escape}');
+    });
+    Then('the Search actions and result show a hand pointer, but the query field shows an I-beam', async () => {
+      await expectHand(button('Hide search'));
+      await expectHand(button('Clear the search'));
+      await expectHand(button('Select'));
+      await expectHand(button('Filter'));
+      await expectHand(screen.getByRole('list', { name: 'Matches', exact: true }).getByRole('button', { name: 'Nina Simone', exact: true }));
+      await searchInput().hover();
+      expect(getComputedStyle(searchInput().element()).cursor).toBe('text');
+    });
   });
 
   ScenarioOutline('Hovering the tab-side third reveals an overlapped item', ({ Given, When, Then, And }, variables) => {

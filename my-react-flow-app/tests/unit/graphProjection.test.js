@@ -103,7 +103,8 @@ describe('canvas-scoped graph projection', () => {
     const edited = sources(cache, [a, { ...b, label: 'Remote B' }, c], arrows);
     const next = render(cache, edited, localNodes, 'a');
 
-    expect(edited.visibleEntityIds).toBe(initial.visibleEntityIds);
+    expect(edited.subsetEntityIds).toBe(initial.subsetEntityIds);
+    expect(edited.shownEntityIds).toBe(initial.shownEntityIds);
     expect(edited.topologyNodes).toBe(initial.topologyNodes);
     expect(edited.topologyEdges).toBe(initial.topologyEdges);
     expect(edited.normalizedGraphEdges).toBe(initial.normalizedGraphEdges);
@@ -116,9 +117,9 @@ describe('canvas-scoped graph projection', () => {
     expect(next.nodes[2].data).toBe(localNodes[2].data);
     expect(next.nodes[2]).toMatchObject({ dragging: true, selected: true,
       position: { x: 725, y: 40 }, measured: { width: 200, height: 95 }, data: { distance: 2 } });
-    expect(cache.prepare({ entities: edited.visibleEntities, graphEdges: arrows, schema, schemaReady: true,
-      graphSubset: unrestricted, getEntityStyle, getSubtitleAttributes }).visibleEntityIds)
-      .toBe(initial.visibleEntityIds);
+    expect(cache.prepare({ entities: edited.shownEntities, graphEdges: arrows, schema, schemaReady: true,
+      graphSubset: unrestricted, getEntityStyle, getSubtitleAttributes }).shownEntityIds)
+      .toBe(initial.shownEntityIds);
   });
 
   it('applies only changed authoritative coordinates and retains node.data for a coordinate-only edit', () => {
@@ -222,7 +223,7 @@ describe('canvas-scoped graph projection', () => {
 
     const nextSchema = { concept_types: [{ ...schema.concept_types[0], subtitle_attributes: [],
       display: { bg_color: '#fff', color: '#654321', icon: 'Star' } }] };
-    const schemaEdit = sources(cache, subtitleEdit.visibleEntities, arrows, { schema: nextSchema,
+    const schemaEdit = sources(cache, subtitleEdit.shownEntities, arrows, { schema: nextSchema,
       getEntityStyle: (type) => getStyleFromSchema(nextSchema, type),
       getSubtitleAttributes: (type) => getSubtitleAttributesFromSchema(nextSchema, type) });
     const restyled = render(cache, schemaEdit, next.nodes, 'a');
@@ -251,6 +252,96 @@ describe('canvas-scoped graph projection', () => {
     expect(restored.nodes[0]).toMatchObject({ position: { x: 90, y: 110 }, data: { label: 'Replacement' } });
     expect(restored.nodes[0]).not.toBe(first.nodes[0]);
     expect(restored.edges[0]).not.toBe(first.edges[0]);
+  });
+});
+
+describe('the team subset and the filter are two sets', () => {
+  const a = entity('a', 0, 0, { domains: ['one'] });
+  const b = entity('b', 300, 0, { domains: ['one'] });
+  const c = entity('c', 600, 0, { domains: ['two'] });
+  const d = entity('d', 900, 0, { domains: ['one'] });
+  const arrows = [arrow('ab', 'a', 'b'), arrow('bd', 'b', 'd'), arrow('ac', 'a', 'c')];
+  const subset = { fieldName: 'domains', assignedValues: ['one'] };
+
+  it('keeps every concept of the subset in subsetEntityIds while the cards come from the shown ones', () => {
+    const cache = createGraphProjection();
+    const snapshot = sources(cache, [a, b, c, d], arrows, { graphSubset: subset, shownEntityIds: new Set(['a', 'b']) });
+    expect([...snapshot.subsetEntityIds]).toEqual(['a', 'b', 'd']);
+    expect([...snapshot.shownEntityIds]).toEqual(['a', 'b']);
+    const drawn = render(cache, snapshot, [], 'a');
+    expect(drawn.nodes.map((node) => node.id)).toEqual(['a', 'b']);
+    expect(drawn.edges.map((edge) => edge.id)).toEqual(['ab']);
+  });
+
+  it('never shows a concept outside the subset, even when the filter names it', () => {
+    const cache = createGraphProjection();
+    const snapshot = sources(cache, [a, b, c, d], arrows, { graphSubset: subset, shownEntityIds: new Set(['a', 'c']) });
+    expect([...snapshot.shownEntityIds]).toEqual(['a']);
+    expect(snapshot.shownEntities.map((shown) => shown.concept_uuid)).toEqual(['a']);
+  });
+
+  it('counts distances over the shown concepts and drawn relations only', () => {
+    const cache = createGraphProjection();
+    const snapshot = sources(cache, [a, b, c, d], arrows, { graphSubset: subset, shownEntityIds: new Set(['a', 'd']) });
+    const distances = render(cache, snapshot, [], 'a').distances;
+    expect(Number.isFinite(distances.get('d') ?? Infinity)).toBe(false);
+    const all = sources(cache, [a, b, c, d], arrows, { graphSubset: subset });
+    expect(render(cache, all, [], 'a').distances.get('d')).toBe(2);
+  });
+
+  it('shows the whole subset without a filter and keeps the sets and their identity when only a field changes', () => {
+    const cache = createGraphProjection();
+    const first = sources(cache, [a, b, c, d], arrows, { graphSubset: subset });
+    expect(first.shownEntityIds).toBe(first.subsetEntityIds);
+    const edited = sources(cache, [a, { ...b, label: 'Edited' }, c, d], arrows, { graphSubset: subset });
+    expect(edited.shownEntityIds).toBe(first.shownEntityIds);
+    const hidden = sources(cache, [a, { ...b, label: 'Edited' }, c, d], arrows, { graphSubset: subset, shownEntityIds: new Set(['a']) });
+    expect(hidden.subsetEntityIds).toBe(first.subsetEntityIds);
+    expect([...hidden.shownEntityIds]).toEqual(['a']);
+    const sameFilter = sources(cache, [a, { ...b, label: 'Edited again' }, c, d], arrows, { graphSubset: subset, shownEntityIds: new Set(['a']) });
+    expect(sameFilter.shownEntityIds).toBe(hidden.shownEntityIds);
+  });
+});
+
+describe('hidden related concepts of shown concepts', () => {
+  const a = entity('a', 0, 0, { domains: ['one'] });
+  const b = entity('b', 300, 0, { domains: ['one'] });
+  const c = entity('c', 600, 0, { domains: ['two'] });
+  const d = entity('d', 900, 0, { domains: ['one'] });
+  const e = entity('e', 1200, 0, { domains: ['one'] });
+  const arrows = [arrow('ab', 'a', 'b'), arrow('da', 'd', 'a'), arrow('ad', 'a', 'd'), arrow('ac', 'a', 'c'),
+    arrow('de', 'd', 'e'), arrow('be', 'b', 'e')];
+  const subset = { fieldName: 'domains', assignedValues: ['one'] };
+  const counts = (snapshot) => Object.fromEntries([...snapshot.hiddenNeighbours].map(([id, ids]) => [id, ids]));
+
+  it('lists, per shown concept, the hidden concepts related to it by any relation, each once', () => {
+    const snapshot = sources(createGraphProjection(), [a, b, d, e], arrows, { shownEntityIds: new Set(['a', 'e']) });
+    // a: b and d (d through two relations, in both directions); e: d and b.
+    expect(counts(snapshot)).toEqual({ a: ['b', 'd'], e: ['d', 'b'] });
+  });
+
+  it('does not count a concept outside the team subset', () => {
+    const snapshot = sources(createGraphProjection(), [a, b, c, d, e], arrows, { graphSubset: subset, shownEntityIds: new Set(['a']) });
+    expect(counts(snapshot)).toEqual({ a: ['b', 'd'] });
+  });
+
+  it('has none without a filter, and none for concepts whose neighbours are all shown', () => {
+    const cache = createGraphProjection();
+    expect(sources(cache, [a, b, d, e], arrows).hiddenNeighbours.size).toBe(0);
+    const all = sources(cache, [a, b, d, e], arrows, { shownEntityIds: new Set(['a', 'b', 'd', 'e']) });
+    expect(all.hiddenNeighbours.size).toBe(0);
+  });
+
+  it('follows the relations and the shown set, and keeps its identity when only a field changes', () => {
+    const cache = createGraphProjection();
+    const shown = new Set(['a']);
+    const first = sources(cache, [a, b, d, e], arrows, { shownEntityIds: shown });
+    const edited = sources(cache, [a, { ...b, label: 'Edited' }, d, e], arrows, { shownEntityIds: shown });
+    expect(edited.hiddenNeighbours).toBe(first.hiddenNeighbours);
+    const fewer = sources(cache, [a, b, d, e], [arrows[0]], { shownEntityIds: shown });
+    expect(counts(fewer)).toEqual({ a: ['b'] });
+    const held = sources(cache, [a, b, d, e], arrows, { shownEntityIds: new Set(['a', 'b']) });
+    expect(counts(held)).toEqual({ a: ['d'], b: ['e'] });
   });
 });
 

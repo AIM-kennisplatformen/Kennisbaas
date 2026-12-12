@@ -6,7 +6,6 @@ import { render } from 'vitest-browser-react';
 import { mswWorker } from './msw-worker';
 import { LoginPage } from '@/pages/LoginPage';
 import { IdentityPanel } from '@/components/IdentityPanel';
-import { FloatingButtonBar } from '@/components/FloatingButtonBar';
 import {
   installComponentSession,
   ManagementShell,
@@ -125,32 +124,6 @@ test('self avatar is emphasized and still identifies the current user', async ()
   expect(getComputedStyle(element).boxShadow).not.toBe('none');
   await avatar.hover();
   await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Alice');
-});
-
-test('the Clean-up layout control does nothing while editing is paused or a layout is animating, and keeps focus', async () => {
-  const dispatch = vi.fn();
-  const onFcoseLayout = vi.fn();
-  const history = { canUserMutate: false, canUndo: false, canRedo: false, undoLabel: null, redoLabel: null, undo: vi.fn(), redo: vi.fn() };
-  const screen = await render(
-    <FloatingButtonBar dispatch={dispatch} onFcoseLayout={onFcoseLayout} teamSlug="music" history={history} />,
-  );
-  const cleanup = screen.getByTestId('cleanup-layout-button');
-  await expect.element(cleanup).toHaveAttribute('aria-disabled', 'true');
-  expect(cleanup.element().disabled).toBe(false);
-  cleanup.element().focus();
-  // The DOM click bypasses `pointer-events: none`, as a keyboard activation does.
-  cleanup.element().click();
-  expect(document.activeElement).toBe(cleanup.element());
-  expect(dispatch).not.toHaveBeenCalled();
-  expect(onFcoseLayout).not.toHaveBeenCalled();
-
-  await screen.rerender(
-    <FloatingButtonBar dispatch={dispatch} onFcoseLayout={onFcoseLayout} teamSlug="music" history={{ ...history, canUserMutate: true }} isAnimating />,
-  );
-  await expect.element(cleanup).toHaveAttribute('aria-disabled', 'true');
-  cleanup.element().click();
-  expect(dispatch).not.toHaveBeenCalled();
-  expect(onFcoseLayout).not.toHaveBeenCalled();
 });
 
 test('knowledgebase drawer opens and closes exact team assignment dialog', async () => {

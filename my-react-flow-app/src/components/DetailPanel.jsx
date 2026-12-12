@@ -2,11 +2,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { X } from 'lucide-react';
 import { Hint } from './Hint';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import { MarkdownEditor } from './MarkdownEditor';
 import { AttributeForm } from './AttributeForm';
 import { SubsetTagControl } from './SubsetTagControl';
 import { entityAtomFamily, allEntitiesAtom } from '../store/knowledgeGraphAtoms';
+import { reportDuplicateTitle } from '../store/duplicateTitleAtoms';
 import { isNodeUnfinished, validateNode } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { ensureUniqueLabel, formatTypeName } from '../utils/labelUtils';
@@ -66,6 +67,8 @@ export function DetailPanel({
   const entity = useAtomValue(entityAtomFamily(String(nodeId)));
   // All entities needed for MarkdownEditor wiki link resolution
   const entities = useAtomValue(allEntitiesAtom);
+  // Read at commit time only (design section 8).
+  const store = useStore();
 
   const entityType = entity?.type_name || 'nugget';
   const entityColor = getEntityColor(entityType, schema);
@@ -167,13 +170,15 @@ export function DetailPanel({
       setTitleEditValue(finalValue);
       titleEditRef.current = finalValue;
     }
-    // Ensure final value is persisted
-    updateEntityField(String(nodeId), 'label', finalValue, { labelInput: labelInputRef.current });
+    // Ensure final value is persisted. A title that another concept already has becomes "Title (2)".
+    updateEntityField(String(nodeId), 'label', ensureUniqueLabel(finalValue, entities, String(nodeId)), { labelInput: labelInputRef.current });
     if (commitLabelInput(labelInputRef.current) === false) return false;
     labelInputRef.current = null;
     setIsTitleEditing(false);
+    // The title as typed: a concept that the filter hides may have it (design section 8).
+    if (finalValue !== titleOriginalRef.current) reportDuplicateTitle(store, finalValue, nodeId);
     return true;
-  }, [nodeId, updateEntityField, commitLabelInput]);
+  }, [nodeId, entities, store, updateEntityField, commitLabelInput]);
 
   const revertTitleEdit = useCallback(() => {
     const handle = labelInputRef.current;

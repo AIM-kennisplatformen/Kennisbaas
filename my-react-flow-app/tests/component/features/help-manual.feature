@@ -1,10 +1,6 @@
 @component @help
 Feature: The in-app manual and its release notes
 
-  Scenario: The editor hides the Clean-up layout button
-    Given the editor's floating buttons are on screen
-    Then Clean-up layout is absent while Fit map and help remain available
-
   Scenario: The help button opens the manual on Basics
     Given the editor's floating buttons are on screen
     When I click the help button

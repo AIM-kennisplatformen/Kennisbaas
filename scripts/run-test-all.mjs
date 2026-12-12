@@ -26,16 +26,16 @@ function allSuites() {
     PYTEST_PLUGINS: ['test_all_pytest', process.env.PYTEST_PLUGINS].filter(Boolean).join(','),
   };
   return [
-    { name: 'Vitest unit', command: 'npm', args: ['run', 'test:unit', ...vitest] },
-    { name: 'Vitest component', command: 'npm', args: ['run', 'test:component', ...vitest] },
-    { name: 'Awareness / ESM', command: 'npm', args: ['run', 'test:awareness:esm'], env: nodeEnv },
-    { name: 'Awareness / CJS', command: 'npm', args: ['run', 'test:awareness:cjs'], env: nodeEnv },
-    { name: 'Provider retention', command: 'npm', args: ['run', 'test:provider-retention'], env: nodeEnv },
-    { name: 'Hocuspocus', command: 'npm', args: ['--prefix', '../hocuspocus-server', 'test'], env: nodeEnv },
-    { name: 'Script tests', command: process.execPath, args: ['--test', '../scripts/*.test.mjs'], env: nodeEnv },
-    { name: 'Backend', command: process.execPath, args: ['../scripts/run-backend-pytest.mjs'], env: pytestEnv },
-    { name: 'API integration', command: process.execPath, args: ['../scripts/run-test-stack.mjs', 'api-integration'], env: pytestEnv },
-    { name: 'Playwright', command: 'npm', args: ['run', 'test:e2e'] },
+    { id: 'unit', name: 'Vitest unit', command: 'npm', args: ['run', 'test:unit', ...vitest] },
+    { id: 'component', name: 'Vitest component', command: 'npm', args: ['run', 'test:component', ...vitest] },
+    { id: 'awareness-esm', name: 'Awareness / ESM', command: 'npm', args: ['run', 'test:awareness:esm'], env: nodeEnv },
+    { id: 'awareness-cjs', name: 'Awareness / CJS', command: 'npm', args: ['run', 'test:awareness:cjs'], env: nodeEnv },
+    { id: 'provider-retention', name: 'Provider retention', command: 'npm', args: ['run', 'test:provider-retention'], env: nodeEnv },
+    { id: 'hocuspocus', name: 'Hocuspocus', command: 'npm', args: ['--prefix', '../hocuspocus-server', 'test'], env: nodeEnv },
+    { id: 'scripts', name: 'Script tests', command: process.execPath, args: ['--test', '../scripts/*.test.mjs'], env: nodeEnv },
+    { id: 'backend', name: 'Backend', command: process.execPath, args: ['../scripts/run-backend-pytest.mjs'], env: pytestEnv },
+    { id: 'api-integration', name: 'API integration', command: process.execPath, args: ['../scripts/run-test-stack.mjs', 'api-integration'], env: pytestEnv },
+    { id: 'playwright', name: 'Playwright', command: 'npm', args: ['run', 'test:e2e'] },
   ];
 }
 
@@ -80,15 +80,30 @@ function startLane(name) {
   return { name, selected: 0, collected: false, skips: new Set(), active: new Map(), results: new Map(), counts: emptyCounts() };
 }
 
+/**
+ * Runs the lanes in order. By default the first failing lane stops the run; `keepGoing` runs every lane and returns
+ * the exit status of the first one that failed. `skip` lists lane ids not to start. The summary lists each lane in
+ * order, marking skipped lanes, then each lane a failure kept from starting. `only` lists the lane ids to run and
+ * skips every other lane. `failuresOnly` prints only failed tests
+ * and lanes that failed without a failed test: no passing, skipped or running tests, no live panel, no summary.
+ */
 export async function runTestSuites(suites, {
-  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout,
+  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout, keepGoing = false, skip = [], only = [],
+  failuresOnly = false,
 } = {}) {
+  const unknown = [...new Set([...skip, ...only])].filter((id) => !suites.some((suite) => suite.id === id));
+  if (unknown.length) {
+    throw new Error(`Unknown lane: ${unknown.join(', ')}. Lanes: ${suites.map(({ id }) => id).join(', ')}`);
+  }
+  const skipped = new Set(skip);
+  if (only.length) for (const { id } of suites) if (!only.includes(id)) skipped.add(id);
   const directory = mkdtempSync(path.join(tmpdir(), 'test-all-'));
   const eventFile = path.join(directory, 'events.ndjson');
-  const live = output.isTTY && process.env.TERM !== 'dumb';
+  const color = output.isTTY && process.env.TERM !== 'dumb';
+  const live = color && !failuresOnly;
   const render = terminal(output, live);
   const badge = (status) => {
-    if (!live) return status;
+    if (!color) return status;
     const colored = styleText(statusColors[status], status, { stream: output });
     // The terminal theme may map ANSI bright white to a different color.
     return colored === status ? status : `\x1b[38;2;255;255;255m${colored}\x1b[39m`;
@@ -109,8 +124,13 @@ export async function runTestSuites(suites, {
     const totals = emptyCounts();
     const summary = [];
     let code = 0;
+    let notRun = [];
 
-    for (const suite of suites) {
+    for (const [index, suite] of suites.entries()) {
+      if (skipped.has(suite.id)) {
+        summary.push({ name: suite.name, skipped: true });
+        continue;
+      }
       let lane = startLane(suite.name);
       let failedSublane = false;
       const errorLine = (name) => `ERROR [${name}] (see ${path.basename(logPath)})`;
@@ -162,7 +182,7 @@ export async function runTestSuites(suites, {
           }
           const { id, name, status, titlePrefix } = event;
           const title = plainTitle(name);
-          const styledTitle = live && titlePrefix !== undefined ? styleText('bold', title, { stream: output }) : title;
+          const styledTitle = color && titlePrefix !== undefined ? styleText('bold', title, { stream: output }) : title;
           const label = `[${lane.name}] ${plainTitle(titlePrefix ?? '')}${styledTitle}`;
           const previous = lane.results.get(id);
           if (previous) {
@@ -172,7 +192,7 @@ export async function runTestSuites(suites, {
           }
           if (status === 'RUNNING') {
             lane.active.set(id, label);
-            if (!live) lines.push(`RUNNING ${label}`);
+            if (!live && !failuresOnly) lines.push(`RUNNING ${label}`);
           } else {
             lane.active.delete(id);
             lane.results.set(id, status);
@@ -180,7 +200,7 @@ export async function runTestSuites(suites, {
             totals[status]++;
             if (status === 'SKIP') lane.skips.add(id);
             else lane.skips.delete(id);
-            lines.push(`${badge(status)} ${label}`);
+            if (!failuresOnly || status === 'FAIL') lines.push(`${badge(status)} ${label}`);
           }
         }
         draw(lines);
@@ -188,21 +208,31 @@ export async function runTestSuites(suites, {
       draw();
 
       const timer = setInterval(drain, 40);
+      let exitCode;
       try {
-        code = await run(suite, log, eventFile);
+        exitCode = await run(suite, log, eventFile);
+        code ||= exitCode;
         drain();
       } finally {
         clearInterval(timer);
         render([]);
       }
       const lines = [];
-      if (lane) finishLane(code, lines);
-      else if (code && !failedSublane) lines.push(errorLine(suite.name));
+      if (lane) finishLane(exitCode, lines);
+      else if (exitCode && !failedSublane) lines.push(errorLine(suite.name));
       render(lines);
-      if (code) break;
+      if (exitCode && !keepGoing) {
+        notRun = suites.slice(index + 1);
+        break;
+      }
     }
-    const summaryLines = summary.map(({ name, counts }) => `${name}: ${formatCounts(counts, { colorZeros: false })}`);
-    render(['Test summary', ...summaryLines]);
+    if (!failuresOnly) {
+      const summaryLines = summary.map(({ name, counts, skipped: wasSkipped }) => (wasSkipped
+        ? `${name}: skipped`
+        : `${name}: ${formatCounts(counts, { colorZeros: false })}`));
+      const notRunLines = notRun.map(({ id, name }) => `${name}: ${skipped.has(id) ? 'skipped' : 'not run'}`);
+      render(['Test summary', ...summaryLines, ...notRunLines]);
+    }
     return code;
   } finally {
     if (events !== undefined) closeSync(events);
@@ -211,9 +241,33 @@ export async function runTestSuites(suites, {
   }
 }
 
+const usage = 'Usage: run-test-all.mjs [--keep-going] [--failures-only] [--skip <lane>[,<lane>...]] '
+  + '[--only <lane>[,<lane>...]]';
+
+export function parseArguments(args) {
+  const options = { keepGoing: false, failuresOnly: false, skip: [], only: [] };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    const list = ['skip', 'only'].find((name) => arg === `--${name}` || arg.startsWith(`--${name}=`));
+    if (arg === '--keep-going') {
+      options.keepGoing = true;
+    } else if (arg === '--failures-only') {
+      options.failuresOnly = true;
+    } else if (list) {
+      const value = arg === `--${list}` ? args[++index] : arg.slice(`--${list}=`.length);
+      const lanes = (value ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+      if (!lanes.length) throw new Error(`--${list} needs at least one lane. ${usage}`);
+      options[list].push(...lanes);
+    } else {
+      throw new Error(`Unknown argument: ${arg}. ${usage}`);
+    }
+  }
+  return options;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.exitCode = await runTestSuites(allSuites());
+    process.exitCode = await runTestSuites(allSuites(), parseArguments(process.argv.slice(2)));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

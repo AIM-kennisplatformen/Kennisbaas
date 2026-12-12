@@ -1,1 +1,4 @@
 node_modules
+
+# Vitest browser mode screenshots of failed steps
+__screenshots__/

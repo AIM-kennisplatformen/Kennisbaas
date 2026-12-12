@@ -64,7 +64,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-todo',
             term: 'Left edge',
-            body: 'The **To-do** and **Changes** tabs share a panel on the left edge. To-do lists unfinished concepts. Changes shows who changed what in this knowledge base. Click a tab to open it or switch panels; click the active tab again, click outside the panel, or press `Esc` inside it to close.',
+            body: 'Three tabs share a panel on the left edge: **To-do** (red), **Changes** (green), and **Search** (blue). To-do lists unfinished concepts, and Changes shows who changed what. Search finds and filters concepts without dimming the map. Click a tab to open or switch panels; click the active tab again to close it. The pointer turns into a hand over tabs and enabled controls. The search field keeps its text cursor.',
           },
         ],
       },
@@ -85,7 +85,7 @@ export const MANUAL_TABS = [
           {
             id: 'fit-map',
             term: 'Fit map',
-            body: '**Fit map** at the bottom right brings the whole map into view. It also closes the open concept and clears the selection.',
+            body: '**Fit map** at the bottom right brings the whole map into view. It also closes the open concept and clears the selection. It keeps a filter: only the concepts the filter shows are fitted, and the others stay hidden.',
             commands: ['view.fitMap'],
           },
           {
@@ -232,7 +232,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-change-link',
             term: 'Change a link',
-            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**.',
+            body: 'Put the cursor in a link. For a concept: **Go to** or **Unlink**. For a web page: **Open**, **Unlink**, or edit the address. Pointing at a concept link also offers **Go to**. `Mod` + click follows a link at once: a concept link goes to that concept, a web link opens in a new tab. While you hold `Mod`, the pointer over a link becomes a hand.',
           },
           {
             id: 'wiki-data',
@@ -248,7 +248,7 @@ export const MANUAL_TABS = [
           {
             id: 'unfinished',
             term: 'Unfinished',
-            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title then shows in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title and wiki text then show in a typewriter font, a red line circles the card, and the panel says what is missing.',
             figure: 'unfinished',
           },
           {
@@ -288,13 +288,107 @@ export const MANUAL_TABS = [
           {
             id: 'select-all',
             term: 'Select all',
-            body: '`Mod+A` on the map selects every card on it, including those off screen. The open concept stays open.',
+            body: '`Mod+A` on the map selects every card on it, including those off screen. While a filter is on, that means the cards shown; concepts the filter hides are not selected. The open concept stays open.',
             commands: ['navigation.selectAll'],
           },
           {
             id: 'clear-selection',
             term: 'Clear',
             body: '`Esc`, a click on empty canvas (which also closes the open concept), or right-click empty canvas and choose **Deselect** (it says how many). Double-clicking a card in a selection renames just that card.',
+          },
+        ],
+      },
+      {
+        id: 'find-filter',
+        title: 'Find and filter',
+        rows: [
+          {
+            id: 'find-box',
+            term: 'Open Search',
+            body: `Click **Search** on the left edge or press ${keysMarkup(SHORTCUTS.search)} on the map. A word finds titles that contain it, ignoring case and accents. Matches get a blue ring while Search is open. A term such as \`is a:song\` becomes a chip when you type a space. \`Esc\` leaves the box. Press it again to close Search without losing your draft. The cross in the box clears the draft, not the applied filter.`,
+            commands: ['search.focus'],
+          },
+          {
+            id: 'find-edit-chips',
+            term: 'Edit chips',
+            body: 'Click a chip to edit it or its cross to remove it. Use `Left` or `Right` to move between chips. `Backspace` just after a chip removes its value and leaves the field and colon ready for another value. Press `Backspace` again to remove the field and colon. `Delete` just before a chip removes it in one step.',
+          },
+          {
+            id: 'find-suggest',
+            term: 'Suggestions and counts',
+            body: 'Suggestions open directly below the search box, over the match controls and results. Press `Esc` to dismiss them. Fields use labels like **Birth Year** in suggestions and chips. Choose a field to see its possible values. **Found as a value** shows fields that contain what you typed. Counts include only concepts shown on the map. Use `Up` and `Down` to move through suggestions, `Enter` to choose one and `Tab` to complete an unfinished key or value.',
+            figure: 'search-box',
+          },
+          {
+            id: 'find-forms',
+            term: 'What you can ask',
+            body: 'Terms are separated by spaces, and a concept must match all of them. `jazz` finds titles containing jazz; `-jazz` excludes them. Quote a phrase such as `"blue note"`. `is a:song` finds songs, `is a:song,album` finds either type, and `is a:untyped` finds concepts without a type. A text field matches the whole value unless you use `*`: `title:"Miles Davis"` is exact, and `title:*Davis*` matches any title containing Davis. `has:birth_year` finds concepts with a birth year; `has empty:birth_year` finds concepts whose type has a birth year but that have none. `has:wiki` checks for a wiki page. `finished:yes` and `finished:no` use the same rules as To-do. Numbers and dates accept `>`, `>=`, `<`, `<=` and inclusive ranges such as `year:1920..1929`. Yes/no fields take `true` or `false`. In a knowledge base with domains, the domain field is a key like any other field. Invalid terms are marked and do not filter.',
+          },
+          {
+            id: 'find-keys',
+            term: 'Key spellings',
+            body: 'A key is a field name or label. Case, accents, spaces, dashes and underscores do not matter: `birth_year`, `Birth year`, `birth-year` and `BirthYear` name the same field. Type `birth year:1924` or `"birth year":1924`. The chip shows the field name. `is a`, `finished`, `has`, `has empty`, `title` and `description` are reserved keys. An unknown key is marked “no such field”.',
+          },
+          {
+            id: 'find-short-keys',
+            term: 'Short keys',
+            body: 'A word that several field names share also works as a key and searches all of those fields: with `birth_year` and `formed_year` in the knowledge base, `year:1924` finds concepts with either. The key list offers such words as you type, and the chip says how many fields the key covers, for example “year (2 fields)”. The fields may hold different kinds of values; a field that the value does not fit, such as a text field for `year:>1950`, is skipped. A key that is a field’s whole name or label always wins over a short key.',
+          },
+          {
+            id: 'find-select',
+            term: 'Select matches',
+            body: 'Click **Select** beside the match count, or press `Enter` in the box. This selects the highlighted cards without filtering. Selecting several cards clears the current concept and closes its wiki. If you highlighted a suggestion with `Up` or `Down`, `Enter` chooses it instead. **Show them** brings hidden matches onto the map and selects them.',
+          },
+          {
+            id: 'find-open',
+            term: 'Choose a concept',
+            body: 'The results heading, for example **5 matches:**, counts every match, including concepts hidden by the filter. Titles use the same type colors as To-do. If a title search finds nothing, **Similar titles** can help with a spelling slip. Choose a result to open its page and bring it into view. If it was hidden by the filter, it comes back with a dashed outline. Opening a result closes Search without clearing the draft.',
+          },
+          {
+            id: 'find-show-only',
+            term: 'Filter the map',
+            body: `When the search has matches, click **Filter** next to **Select**, or press ${keysMarkup(SHORTCUTS.showOnly)} in the box. The terms join the applied filter and the draft clears. The map shows only the matching concepts and the relations between them. A key used more than once accepts either value. The open concept stays visible.`,
+          },
+          {
+            id: 'find-filter-spotlight',
+            term: 'Peek at hidden concepts',
+            body: 'Move the pointer over a filtered map to see faint previews of hidden concepts and their relations. Hover over a concept to make it clearer, or click it to open its wiki and keep it on the map without clearing the filter. Preview relations stay behind the cards and aren’t clickable.',
+          },
+          {
+            id: 'find-filter-row',
+            term: 'Applied filter',
+            body: `Open **Search** to see the applied filter. Click a chip to take its term out of the filter and back into the box for editing; ${keysMarkup(SHORTCUTS.showOnly)} applies it again. The cross on a chip removes the term. **Clear** removes the whole filter. When the panel is closed, the Search tab shows the count, such as “12 of 80”. The count compares the concepts on the map with all your team can see. If nothing matches, the middle of the map says so and offers **Clear filter**.`,
+          },
+          {
+            id: 'find-held',
+            term: 'Held concepts and Refresh',
+            body: 'A filter does not make concepts vanish under your hands. A concept stays on the map, with a dashed outline, when an edit makes it stop matching, and when you create, paste or duplicate a concept, bring one back with **Undo** or **Redo**, or open one from a wiki link, the To-do list, Changes or the browser’s address. Point at it for a short note. The count then adds “· 2 outside filter”. A concept that starts matching appears at once; one that someone else creates and that does not match stays hidden. **Refresh** next to the count lets all held concepts go except the open one. Changing the filter or reloading the page does the same.',
+          },
+          {
+            id: 'find-plus-n',
+            term: 'Hidden neighbours',
+            body: 'Click **reveal 2** at the top right of a card to show its two hidden neighbours and their relations. Click **hide 2** to put them back. A concept that’s open or held for another reason stays visible. **Refresh** resets all the badges. Concepts outside your team’s domains aren’t counted.',
+            figure: 'held-card',
+          },
+          {
+            id: 'find-prefill',
+            term: 'New concepts and the filter',
+            body: 'When the filter has exactly one value for `is a`, the type list for a new concept opens with that type highlighted. When it has exactly one value for the domain field that your team works in, a new concept gets that domain as soon as it has a type, if its type has a domain. Only one value written out in full counts: a wildcard, a range, a comparison or a list of several values gives nothing. A new concept stays on the map even if it does not match.',
+          },
+          {
+            id: 'find-duplicate',
+            term: 'A hidden twin',
+            body: 'If you give a concept the title of one hidden by the filter, a notice appears at the top of the map. **Show it** brings the hidden concept onto the map, selects it and moves it into view. The cross dismisses the notice. It also goes when the filter changes or when that concept is shown. A concept still called `????` never triggers it.',
+          },
+          {
+            id: 'find-link',
+            term: 'The filter in the link',
+            body: 'The filter is part of the web address, as `?filter=` after the address of the knowledge base or concept, so reloading the page, bookmarking it or sending it to someone gives the same filtered map. Every change of the filter is a step in the browser’s history: Back returns to the filter before it, Forward to the one after. What you are still typing in the box is not in the address. A filter is your own view; it hides nothing for the others in the knowledge base.',
+          },
+          {
+            id: 'find-unchanged',
+            term: 'What a filter leaves alone',
+            body: 'A filter changes only what your map draws; no concept, relation or wiki page is changed, and the others in the knowledge base see their own maps. **To-do** still lists every unfinished concept and **Changes** every saved change, hidden or not; click one the filter hides and it comes onto the map, held. Wiki links to hidden concepts work the same way. Concepts that others change or add reach you as before: a match appears at once, a concept that does not match stays hidden. **Undo** and **Redo** still reach hidden concepts and bring them into view.',
           },
         ],
       },
@@ -411,7 +505,7 @@ export const MANUAL_TABS = [
           {
             id: 'link-unmentioned',
             term: 'Not yet mentioned',
-            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**.',
+            body: 'Relations on the map that the text does not link to yet are listed at the end of the page, under “Relations not (yet) mentioned”. Point at one for **Insert in text** or **Go to**, or drag the colored concept pill into the text. Dropped inside a word, the link goes before or after that word, whichever is nearer, and gets a space to separate it from the words around it.',
           },
         ],
       },
@@ -708,6 +802,8 @@ export const MANUAL_TABS = [
           { id: 'key-zoom', term: '`Mod` + scroll', body: 'Zoom in and out.' },
           { id: 'key-shift-click', term: '`Shift` + click', body: 'Add a card to the selection, or take it out.' },
           { id: 'key-clear', term: '`Esc`', body: 'Clear the selection.' },
+          { id: 'key-search', term: keysMarkup(SHORTCUTS.search), body: 'Open Search and put the cursor in its box. It works on the map, not while you type in a field or the wiki.' },
+          { id: 'key-show-only', term: keysMarkup(SHORTCUTS.showOnly), body: 'In the search box: apply the filter if the search has matches.' },
           { id: 'key-native-menu', term: '`Ctrl` + right-click', body: 'The browser’s own menu instead of the editor’s.' },
         ],
       },
@@ -732,7 +828,7 @@ export const MANUAL_TABS = [
           { id: 'key-cut', term: keysMarkup(SHORTCUTS.cut), body: 'Cut them. They go at once; the first paste in this tab brings them back.' },
           { id: 'key-paste', term: keysMarkup(SHORTCUTS.paste), body: 'Paste under the pointer, or in the middle of the map.' },
           { id: 'key-duplicate', term: keysMarkup(SHORTCUTS.duplicate), body: 'Duplicate the selection next to it.' },
-          { id: 'key-select-all', term: keysMarkup(SHORTCUTS.selectAll), body: 'Select every card on the map.' },
+          { id: 'key-select-all', term: keysMarkup(SHORTCUTS.selectAll), body: 'Select every card on the map; with a filter on, every card shown.' },
           { id: 'key-edit-text', term: 'In text', body: 'The same keys copy, cut, paste and select text, as anywhere else.' },
         ],
       },
@@ -745,6 +841,7 @@ export const MANUAL_TABS = [
           { id: 'key-bullet-list', term: keysMarkup(SHORTCUTS.bulletList), body: 'Bullet list on or off.' },
           { id: 'key-numbered-list', term: keysMarkup(SHORTCUTS.numberedList), body: 'Numbered list on or off.' },
           { id: 'key-link-concept', term: `\`[[\`, ${keysMarkup(SHORTCUTS.linkConcept)} or ${keysMarkup(SHORTCUTS.linkConceptShort)}`, body: 'Open the link suggestions: a concept, or **Link to URL…** for a web page.' },
+          { id: 'key-follow-link', term: '`Mod` + click', body: 'Follow the link under the pointer: go to its concept, or open its web page in a new tab.' },
           { id: 'key-close-panel', term: '`Esc`', body: 'Close the panel.' },
         ],
       },

@@ -835,21 +835,34 @@ test('backup projection timeout keeps new accepts fenced until the exact owner r
   await assert.rejects(journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate), /maintenance/i);
   await assert.rejects(journal.recover('music'), /maintenance/i);
   await assert.rejects(journal.releaseBackup(otherBackupOwner), /ownership/i);
-  await journal.releaseBackup(backupOwner);
   releaseProjection.resolve();
   await journal.waitForApplied('kb-id', 'epoch-1', 1);
+  // Neither another owner's release nor the late projection lifts the fence.
+  await assert.rejects(journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate), /maintenance/i);
+  await journal.releaseBackup(backupOwner);
   assert.equal((await journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate)).accepted_sequence, 1);
   await assert.rejects(journal.acquireBackup(backupOwner), /released|cancelled/i);
 });
 
 test('backup ownership drains every stream, checks without regranting, and excludes stream maintenance', async (t) => {
-  const { open, path } = await fixture(t, { backendClient: {
-    applyDelta: async (_slug, batch) => ({ ...checkpoint, kb_id: batch.kb_id,
-      applied_sequence: batch.sequence, applied_batch_id: batch.batch_id }),
-  } });
+  const musicFailed = Promise.withResolvers();
+  let failMusic = true;
+  const { open, path } = await fixture(t, {
+    onTiming: (event, details) => {
+      if (event === 'projection-failed' && details.kb_id === 'music-id') musicFailed.resolve();
+    },
+    backendClient: {
+      applyDelta: async (_slug, batch) => {
+        if (batch.kb_id === 'music-id' && failMusic) { failMusic = false; throw new Error('TypeDB unavailable'); }
+        return { ...checkpoint, kb_id: batch.kb_id, applied_sequence: batch.sequence, applied_batch_id: batch.batch_id };
+      },
+    },
+  });
   const journal = open();
   const demand = journal.accept('demand', checkpoint, coordinate);
   const music = journal.accept('music', { ...checkpoint, kb_id: 'music-id' }, coordinate);
+  await musicFailed.promise;
+  await new Promise((resolve) => setImmediate(resolve)); // music now sits in its 60 s retry backoff with no running pump
   const acquisition = journal.acquireBackup(backupOwner);
   await assert.rejects(journal.accept('demand', checkpoint, coordinate), /maintenance/i);
   await assert.rejects(journal.acquire('demand', 'kb-id', 'stream-owner'), /maintenance/i);
@@ -883,11 +896,14 @@ test('backup release cancels an in-flight recovery and no delayed acquire can re
   const recovery = journal.recover('demand');
   const failedRecovery = assert.rejects(recovery, /maintenance/i);
   await snapshotStarted.promise;
-  const acquisition = journal.acquireBackup(backupOwner);
-  const failedAcquisition = assert.rejects(acquisition, /released|cancelled/i);
-  const release = journal.releaseBackup(backupOwner);
+  // The drain cannot finish while the recovery is parked, so its deadline ends the acquisition;
+  // the release then clears the ownership completely before the snapshot returns.
+  const acquisition = journal.acquireBackup(backupOwner, { timeoutMs: 25 });
+  await assert.rejects(acquisition, { code: 'TIMEOUT' });
+  await journal.releaseBackup(backupOwner);
   releaseSnapshot.resolve();
-  await Promise.all([failedRecovery, failedAcquisition, release]);
+  // No ownership is left to fence it: only the generation guard can still fail the recovery.
+  await failedRecovery;
   await assert.rejects(journal.acquireBackup(backupOwner), /released|cancelled/i);
   await assert.rejects(journal.checkBackup(backupOwner), /ownership/i);
   assert.equal((await journal.recover('demand')).accepted_sequence, 0);
@@ -947,7 +963,10 @@ async function backupRuntimeFixture(t, options = {}) {
 
 test('backup HTTP controls require service authentication and exact UUID ownership', async (t) => {
   const { request } = await backupRuntimeFixture(t);
-  assert.equal((await request('acquire', backupOwner, '')).status, 401);
+  for (const action of ['acquire', 'check', 'release']) {
+    assert.equal((await request(action, backupOwner, '')).status, 401);
+    assert.equal((await request(action, backupOwner, 'Bearer kb-token')).status, 401);
+  }
   assert.equal((await request('acquire', 'not-a-uuid')).status, 400);
   assert.deepEqual(await request('acquire'), { status: 200, body: { status: 'ok', ownership_id: backupOwner } });
   assert.deepEqual(await request('check'), { status: 200, body: { status: 'ok', ownership_id: backupOwner } });

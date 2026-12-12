@@ -30,9 +30,11 @@ import {
   zoomTo100Command,
 } from './navigationCommands';
 import { redoCommand, undoCommand } from './historyCommands';
+import { focusSearchCommand } from './searchCommands';
 
 // Re-export command ID constants for type-safe dispatch calls
 export { CMD_EDIT_REDO, CMD_EDIT_UNDO } from './historyCommands';
+export { CMD_SEARCH_FOCUS } from './searchCommands';
 export { CMD_NODE_DELETE, CMD_NODE_START_RENAME } from './nodeCommands';
 export {
   CMD_NODE_COPY,
@@ -71,6 +73,7 @@ const builtinCommands = [
   zoomTo100Command,
   undoCommand,
   redoCommand,
+  focusSearchCommand,
 ];
 
 function assertUniqueBuiltinIds(commands) {

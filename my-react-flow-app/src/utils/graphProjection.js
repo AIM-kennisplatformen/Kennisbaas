@@ -90,6 +90,40 @@ export function applyNodeDistances(nodes, distances) {
   return changed ? next : nodes;
 }
 
+const NO_HIDDEN_NEIGHBOURS = new Map();
+
+/**
+ * For each shown concept, the ids of the concepts the filter hides that are related to it through any relation
+ * (design section 7). A concept outside the team subset is never counted, and a neighbour is listed once however
+ * many relations join them. Returns `previous` when nothing changed, so the cards' atom is not republished.
+ */
+export function collectHiddenNeighbours(graphEdges, subsetIds, shownIds, previous) {
+  const next = new Map();
+  const add = (shown, hidden) => {
+    const ids = next.get(shown);
+    if (!ids) next.set(shown, [hidden]);
+    else if (!ids.includes(hidden)) ids.push(hidden);
+  };
+  for (const edge of graphEdges) {
+    const source = String(edge.source_concept_uuid);
+    const target = String(edge.target_concept_uuid);
+    if (!subsetIds.has(source) || !subsetIds.has(target)) continue;
+    const sourceShown = shownIds.has(source);
+    const targetShown = shownIds.has(target);
+    if (sourceShown && !targetShown) add(source, target);
+    else if (targetShown && !sourceShown) add(target, source);
+  }
+  if (next.size === 0) return NO_HIDDEN_NEIGHBOURS;
+  // A concept whose list did not change keeps its array, so only its own card sees a new answer.
+  let same = previous?.size === next.size;
+  for (const [id, ids] of next) {
+    const before = previous?.get(id);
+    if (before?.length === ids.length && ids.every((value, index) => value === before[index])) next.set(id, before);
+    else same = false;
+  }
+  return same ? previous : next;
+}
+
 // One instance belongs to one canvas/document. Every cache below retains only
 // the current visible records, geometry and one selection-distance result.
 export function createGraphProjection() {
@@ -116,24 +150,40 @@ export function createGraphProjection() {
   let renderedEditingEdgeId;
   let renderedSelectedEdgeId;
 
+  /**
+   * Two sets of concepts come out of one call. `subsetEntityIds` is what the team may see (the knowledge base's
+   * subset field); the wiki, link suggestions, Changes links and undo use it. `shownEntityIds` is what the canvas
+   * draws: the subset narrowed by the filter. Cards, drawn relations and distances come from the shown ones.
+   * `shownEntityIds` in the inputs is the filter's view (`null`: no filter); a concept outside the subset is
+   * never shown, whatever the view says. With no filter, `shownEntityIds` is `subsetEntityIds` itself.
+   */
   function prepare(inputs) {
-    const { entities, graphEdges, schema, schemaReady, graphSubset, getEntityStyle, getSubtitleAttributes } = inputs;
+    const { entities, graphEdges, schema, schemaReady, graphSubset, getEntityStyle, getSubtitleAttributes,
+      shownEntityIds: filterShownIds = null } = inputs;
     const inputKeys = [entities, graphEdges, schema, schemaReady, graphSubset.fieldName,
-      graphSubset.assignedValues, getEntityStyle, getSubtitleAttributes];
+      graphSubset.assignedValues, getEntityStyle, getSubtitleAttributes, filterShownIds];
     if (sameArray(previousInputs, inputKeys)) return snapshot;
     const styleChanged = previousInputs?.[6] !== getEntityStyle;
     const subtitlesChanged = previousInputs?.[7] !== getSubtitleAttributes;
     const schemaChanged = previousInputs?.[2] !== schema;
     if (styleChanged) styles = new Map();
     if (subtitlesChanged) subtitleAttributes = new Map();
-    const visible = getVisibleGraphEntities(entities, schemaReady, graphSubset);
-    const visibleEntities = sameArray(snapshot?.visibleEntities, visible) ? snapshot.visibleEntities : visible;
-    const membershipUnchanged = snapshot?.visibleEntityIds.size === visible.length
-      && visible.every((entity) => snapshot.visibleEntityIds.has(String(entity.concept_uuid)));
-    const visibleEntityIds = membershipUnchanged
-      ? snapshot.visibleEntityIds : new Set(visible.map((entity) => String(entity.concept_uuid)));
-    const topologyNodes = membershipUnchanged ? snapshot.topologyNodes
-      : Array.from(visibleEntityIds, (id) => ({ id }));
+    const subset = getVisibleGraphEntities(entities, schemaReady, graphSubset);
+    const subsetUnchanged = snapshot?.subsetEntityIds.size === subset.length
+      && subset.every((entity) => snapshot.subsetEntityIds.has(String(entity.concept_uuid)));
+    const subsetEntityIds = subsetUnchanged
+      ? snapshot.subsetEntityIds : new Set(subset.map((entity) => String(entity.concept_uuid)));
+    const visible = filterShownIds === null
+      ? subset : subset.filter((entity) => filterShownIds.has(String(entity.concept_uuid)));
+    const shownEntities = sameArray(snapshot?.shownEntities, visible) ? snapshot.shownEntities : visible;
+    const membershipUnchanged = snapshot?.shownEntityIds.size === visible.length
+      && visible.every((entity) => snapshot.shownEntityIds.has(String(entity.concept_uuid)));
+    let shownIds;
+    if (filterShownIds === null) shownIds = subsetEntityIds;
+    else if (membershipUnchanged && snapshot.shownEntityIds !== snapshot.subsetEntityIds) shownIds = snapshot.shownEntityIds;
+    else shownIds = new Set(visible.map((entity) => String(entity.concept_uuid)));
+    const topologyNodes = membershipUnchanged && shownIds === snapshot.shownEntityIds ? snapshot.topologyNodes
+      : Array.from(shownIds, (id) => ({ id }));
     const subtitleSchemaKey = schemaChanged || !snapshot ? JSON.stringify(
       (schema?.concept_types ?? []).map((type) => [type.type_name,
         Array.isArray(type.subtitle_attributes) ? type.subtitle_attributes : []]),
@@ -141,7 +191,7 @@ export function createGraphProjection() {
     const nextRecords = new Map();
     const nextMeasurementKeys = new Map();
     const visibleTypes = new Set();
-    for (const entity of visibleEntities) {
+    for (const entity of shownEntities) {
       const id = String(entity.concept_uuid);
       const previous = records.get(id);
       visibleTypes.add(entity.type_name);
@@ -181,14 +231,14 @@ export function createGraphProjection() {
 
     let normalizedGraphEdges = snapshot?.normalizedGraphEdges;
     let topologyEdges = snapshot?.topologyEdges;
-    if (!snapshot || graphEdges !== previousInputs[1] || visibleEntityIds !== snapshot.visibleEntityIds) {
+    if (!snapshot || graphEdges !== previousInputs[1] || shownIds !== snapshot.shownEntityIds) {
       const nextNormalized = [];
       const nextNormalizedRecords = new Map();
       for (const edge of graphEdges) {
         const id = String(edge.arrow_uuid);
         const source = String(edge.source_concept_uuid);
         const target = String(edge.target_concept_uuid);
-        if (!visibleEntityIds.has(source) || !visibleEntityIds.has(target)) continue;
+        if (!shownIds.has(source) || !shownIds.has(target)) continue;
         const previous = normalizedRecords.get(id);
         let normalized = previous?.normalized;
         if (previous?.raw !== edge) {
@@ -207,9 +257,15 @@ export function createGraphProjection() {
       if (!sameTopology) topologyEdges = nextNormalized.map(({ id, source, target }) => ({ id, source, target }));
       normalizedRecords = nextNormalizedRecords;
     }
+    let hiddenNeighbours = NO_HIDDEN_NEIGHBOURS;
+    if (filterShownIds !== null) {
+      hiddenNeighbours = snapshot && graphEdges === previousInputs[1] && subsetEntityIds === snapshot.subsetEntityIds
+        && shownIds === snapshot.shownEntityIds ? snapshot.hiddenNeighbours
+        : collectHiddenNeighbours(graphEdges, subsetEntityIds, shownIds, snapshot?.hiddenNeighbours);
+    }
     records = nextRecords;
     previousInputs = inputKeys;
-    snapshot = { visibleEntities, visibleEntityIds, topologyNodes, topologyEdges, normalizedGraphEdges,
+    snapshot = { shownEntities, subsetEntityIds, shownEntityIds: shownIds, hiddenNeighbours, topologyNodes, topologyEdges, normalizedGraphEdges,
       subtitleSchemaKey, subtitleMeasurementKeysById, records: nextRecords };
     return snapshot;
   }
@@ -229,8 +285,8 @@ export function createGraphProjection() {
       appliedSnapshot = input;
     }
     const currentById = new Map(currentNodes.map((node) => [node.id, node]));
-    let changed = currentNodes.length !== input.visibleEntities.length;
-    const next = input.visibleEntities.map((entity, index) => {
+    let changed = currentNodes.length !== input.shownEntities.length;
+    const next = input.shownEntities.map((entity, index) => {
       const id = String(entity.concept_uuid);
       const current = currentById.get(id);
       const record = input.records.get(id);

@@ -215,6 +215,23 @@ export function getDetailPanelFrame({ viewportWidth, viewportHeight, panelWidth 
   };
 }
 
+/**
+ * Pixels at the left of the canvas that the detail panel or the left drawer (todo list, Changes) covers.
+ * Reveals and the search box keep clear of them.
+ */
+export function getCoveredLeftInset({ detailPanelOpen, detailPanelWidth = null, sharedDrawerOpen }) {
+  return Math.max(
+    detailPanelOpen
+      ? getDetailPanelFrame({
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        panelWidth: detailPanelWidth,
+      }).right
+      : 0,
+    sharedDrawerOpen ? getSharedDrawerWidth(window.innerWidth) : 0,
+  );
+}
+
 export function getNodeCenter(nodePosition) {
   return {
     x: Number(nodePosition?.x ?? 0) + FLOW_NODE_WIDTH / 2,

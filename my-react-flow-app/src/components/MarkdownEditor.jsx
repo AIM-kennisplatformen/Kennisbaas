@@ -8,7 +8,6 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $convertFromMarkdownString, ORDERED_LIST, TRANSFORMERS, UNORDERED_LIST } from '@lexical/markdown';
 import { LinkNode, $isLinkNode } from '@lexical/link';
 import {
-  $getNearestNodeFromDOMNode,
   $getNodeByKey,
   $getRoot,
   BLUR_COMMAND,
@@ -26,7 +25,6 @@ import {
   syncYjsStateToLexicalV2__EXPERIMENTAL,
 } from '@lexical/yjs';
 import { useYjs } from '../contexts/YjsContext';
-import { $isWikiLinkNode } from '../nodes/WikiLinkNode';
 import { EDITOR_NODES } from '../lexical/editorNodes';
 import { WIKI_LINK } from '../transformers/WikiLinkTransformer';
 import { KeyboardShortcutPlugin } from '../plugins/KeyboardShortcutPlugin';
@@ -35,6 +33,7 @@ import { WikiLinkColorPlugin } from '../plugins/WikiLinkColorPlugin';
 import { WikiLinkHoverPlugin } from '../plugins/WikiLinkHoverPlugin';
 import { WikiLinkAutocompletePlugin } from '../plugins/WikiLinkAutocompletePlugin';
 import { LinkEditPlugin } from '../plugins/LinkEditPlugin';
+import { LinkModifierClickPlugin } from '../plugins/LinkModifierClickPlugin';
 import { WikiYjsHistoryPlugin } from '../plugins/WikiYjsHistoryPlugin';
 import { mergeIntoPreviousStep } from '../yjs/undoHistory';
 import { WikiLinkStatusPlugin } from '../plugins/WikiLinkStatusPlugin';
@@ -396,69 +395,6 @@ function WikiCollaborationBridge({
   );
 }
 
-// Plugin to handle link clicks
-function LinkClickPlugin({ onLinkClick, interceptWikiLinks = true }) {
-  const [editor] = useLexicalComposerContext();
-
-  useEffect(() => {
-    if (!onLinkClick) return;
-
-    const handleClick = (event) => {
-      let target = event.target instanceof Element ? event.target : event.target?.parentElement;
-
-      if (!target) {
-        return;
-      }
-      
-      // Only wiki links are routed through graph navigation. Plain external
-      // <a> links are handled by the LinkEditPlugin popover (Open button).
-      let isWikiLink = interceptWikiLinks && (target.classList.contains('wiki-link') || target.hasAttribute('data-wiki-target'));
-      
-      // If not found, check parent element (for ElementNode children)
-      if (!isWikiLink && target.parentElement) {
-        const parent = target.parentElement;
-        isWikiLink = interceptWikiLinks && (parent.classList.contains('wiki-link') || parent.hasAttribute('data-wiki-target'));
-        if (isWikiLink) {
-          target = parent;
-        }
-      }
-      
-      if (isWikiLink) {
-        event.preventDefault();
-        
-        editor.read(() => {
-          let node = $getNearestNodeFromDOMNode(target);
-          
-          // If we got a TextNode, check if its parent is a WikiLinkNode
-          if (node && !$isWikiLinkNode(node) && !$isLinkNode(node)) {
-            const parent = node.getParent();
-            if (parent && $isWikiLinkNode(parent)) {
-              node = parent;
-            }
-          }
-          
-          if ($isWikiLinkNode(node)) {
-            // For wiki-links, pass both the stable UUID (rename-safe) and the
-            // title fallback so navigation prefers the UUID when present.
-            onLinkClick({
-              targetId: node.getTargetId(),
-              target: node.getTarget(),
-            });
-          }
-        });
-      }
-    };
-
-    const editorElement = editor.getRootElement();
-    if (editorElement) {
-      editorElement.addEventListener('click', handleClick);
-      return () => editorElement.removeEventListener('click', handleClick);
-    }
-  }, [editor, interceptWikiLinks, onLinkClick]);
-
-  return null;
-}
-
 // Reusable placeholder/loading message style for wiki editor states
 function WikiEditorPlaceholder({ text }) {
   return (
@@ -529,28 +465,28 @@ function ExternalLinkSafetyPlugin() {
   return null;
 }
 
-// Create a theme factory that adjusts fonts based on unfinished state
-// Using [font-family:inherit] to properly inherit from parent when unfinished
-const createEditorTheme = (isUnfinished) => ({
-  paragraph: `mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+// The content inherits its typeface from the editor root, which can change
+// while the editor is open. Lexical only reads its theme at initialization.
+const EDITOR_THEME = {
+  paragraph: 'mb-2 text-[0.95rem] leading-[1.8]',
   heading: {
-    h1: `text-3xl font-semibold mb-2 mt-8 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
-    h2: `text-2xl font-semibold mb-1 mt-7 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
-    h3: `text-xl font-semibold mb-1 mt-6 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    h1: 'text-3xl font-semibold mb-2 mt-8',
+    h2: 'text-2xl font-semibold mb-1 mt-7',
+    h3: 'text-xl font-semibold mb-1 mt-6',
   },
   list: {
-    ul: `list-disc ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
-    ol: `list-decimal ml-4 mb-2 text-[0.95rem] leading-[1.8] ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+    ul: 'list-disc ml-4 mb-2 text-[0.95rem] leading-[1.8]',
+    ol: 'list-decimal ml-4 mb-2 text-[0.95rem] leading-[1.8]',
   },
-  quote: `my-4 mx-12 text-[0.9rem] leading-[1.4]  text-slate-700 ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
-  link: `text-blue-600 hover:underline ${isUnfinished ? '[font-family:inherit]' : 'font-serif'}`,
+  quote: 'my-4 mx-12 text-[0.9rem] leading-[1.4] text-slate-700',
+  link: 'text-blue-600 hover:underline',
   text: {
     bold: 'font-bold',
     italic: 'italic',
     code: 'bg-gray-100 px-1 py-0.5 rounded font-mono text-sm',
   },
   code: 'bg-gray-100 p-4 rounded font-mono text-sm block my-2',
-});
+};
 
 // Import persisted markdown with the full supported document grammar, but keep
 // live typing shortcuts intentionally narrow per Phase 1 (lists + wiki links).
@@ -622,7 +558,6 @@ function CollaborativeMarkdownEditor({
   const ydoc = yjsContext?.ydoc ?? null;
   const getInitialMarkdown = yjsContext?.getInitialMarkdown;
   const getWikiXmlFragment = yjsContext?.getWikiXmlFragment;
-  const editorTheme = useMemo(() => createEditorTheme(isUnfinished), [isUnfinished]);
   const rootName = useMemo(
     () => (normalizedEntityId ? getWikiRootDocKey(normalizedEntityId) : null),
     [normalizedEntityId],
@@ -741,7 +676,7 @@ function CollaborativeMarkdownEditor({
 
   const initialConfig = {
     namespace: 'MarkdownEditorCollaboration',
-    theme: editorTheme,
+    theme: EDITOR_THEME,
     onError: (error) => {
       console.error('Lexical collaboration error:', error);
     },
@@ -807,7 +742,7 @@ function CollaborativeMarkdownEditor({
           createEdge={onCreateEdge}
           onCreateEntityFromWiki={onCreateEntityFromWiki}
         />
-        {onWikiLinkClick && <LinkClickPlugin onLinkClick={onWikiLinkClick} interceptWikiLinks={false} />}
+        <LinkModifierClickPlugin onWikiLinkClick={onWikiLinkClick} />
         <WikiLinkColorPlugin entities={entities} />
         {onWikiLinkClick && <WikiLinkHoverPlugin onWikiLinkClick={onWikiLinkClick} suppressHover={isFloatingToolbarOpen} />}
         <WikiCollaborationBridge

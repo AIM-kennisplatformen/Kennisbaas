@@ -698,6 +698,11 @@
   filter: brightness(0.94);
 }
 
+/* Only the target chip is draggable while the wiki is editable. */
+.unmentioned-relation-item .wiki-chip[draggable='true'] {
+  cursor: grab;
+}
+
 /* Muted relation-label prefix before the coloured target chip. */
 .unmentioned-relation-label {
   font-size: 12px;

@@ -1,6 +1,15 @@
 Feature: One shared Todo and Changes drawer
   Members can read retained movements even when their knowledgebase has no unfinished concepts.
 
+  Scenario: Drawer actions show a hand pointer, unlike the backdrop and query field
+    Given all three drawer tabs are available with unfinished concepts and retained changes
+    When I open Todo
+    Then the tabs and Todo actions show a hand pointer, but the backdrop does not
+    When I switch to Changes
+    Then the Changes filters and detail control show a hand pointer
+    When I search for "Nina"
+    Then the Search actions and result show a hand pointer, but the query field shows an I-beam
+
   Scenario Outline: Hovering the tab-side third reveals an overlapped item
     Given Bob Jansen is viewing Music with unfinished concept Nina Simone
     When I open "<panel>" with a tall item beneath both tabs

@@ -1,7 +1,9 @@
 import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { Handle, Position } from '@xyflow/react';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useStore } from 'jotai';
 import { entityAtomFamily } from '../store/knowledgeGraphAtoms';
+import { isHeldAtomFamily, isHitAtomFamily } from '../store/searchAtoms';
+import { reportDuplicateTitle } from '../store/duplicateTitleAtoms';
 import { isNodeUnfinished } from '../utils/nodeValidation';
 import { getEntityColor } from '../utils/colorUtils';
 import { formatTypeName } from '../utils/labelUtils';
@@ -10,6 +12,8 @@ import { useSchemaDiscovery } from '../hooks/useSchemaDiscovery';
 import { useNodeMeasurementRefresh } from '../contexts/NodeMeasurementContext';
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip';
 import { BorderBeam } from './ui/border-beam';
+import { Hint } from './Hint';
+import { HiddenNeighboursBadge } from './HiddenNeighboursBadge';
 
 // `!z-10` keeps the connectable handles above the node's content. Handles sit
 // centred on the node border, so their inner half overlaps the content div;
@@ -59,6 +63,13 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
   const { schema, getSubtitleAttributes } = useSchemaDiscovery();
   const requestMeasurement = useNodeMeasurementRefresh();
   const entity = useAtomValue(entityAtomFamily(String(id)));
+  // Read at commit time only (design section 8): the set of hidden concepts is never a subscription of a card.
+  const store = useStore();
+  // A match of what is typed in the search box (design section 4). Only a card whose answer flips renders again.
+  const isSearchHit = useAtomValue(isHitAtomFamily(String(id)));
+  // Shown although the filter does not match it (design section 6). Like the hit, only a card whose answer flips renders again.
+  const isHeld = useAtomValue(isHeldAtomFamily(String(id)));
+  const [heldTipOpen, setHeldTipOpen] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
   // Local edit value for instant input feedback (avoids Y.js round-trip delay)
@@ -184,8 +195,9 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     if (commitLabelInput(labelInputRef.current) === false) return false;
     labelInputRef.current = null;
     setIsEditing(false);
+    if (finalValue !== originalTitleRef.current) reportDuplicateTitle(store, finalValue, id);
     return true;
-  }, [id, updateEntityField, commitLabelInput]);
+  }, [id, store, updateEntityField, commitLabelInput]);
 
   const revertEdit = useCallback(() => {
     const handle = labelInputRef.current;
@@ -288,6 +300,12 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
     : undefined;
 
   return (
+    <Hint
+      label="Does not match the filter."
+      pointerOnly
+      open={isHeld && heldTipOpen}
+      onOpenChange={setHeldTipOpen}
+    >
     <div
       className={`
         group relative transition-opacity duration-500 ease-in-out
@@ -329,6 +347,8 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         className={`
           relative min-w-[144px] overflow-hidden rounded-xl
           transition-all duration-200 ease-out cursor-pointer select-none
+          ${isSearchHit ? 'outline-3 outline-sky-500 outline-offset-2' : ''}
+          ${isHeld && !isSearchHit ? 'outline-2 outline-dashed outline-slate-400 outline-offset-2' : ''}
           ${isCCN
             ? 'bg-[#ebe4da] dark:bg-[#2b2926]/92 scale-[1.2]'
             : isFlowSelected
@@ -352,6 +372,8 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
           ...(isUnplaced ? { backgroundColor: '#fdf3c4' } : {}),
         }}
         data-unplaced={isUnplaced ? 'true' : undefined}
+        data-search-hit={isSearchHit ? 'true' : undefined}
+        data-held={isHeld ? 'true' : undefined}
       >
         <div
           className="pointer-events-none absolute left-0 top-0 right-3 h-[2px]"
@@ -431,6 +453,8 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         </div>
       </div>
 
+      <HiddenNeighboursBadge id={id} />
+
       {unfinished && (
         <div className="absolute -inset-[4px] rounded-[16px] pointer-events-none overflow-hidden">
           <BorderBeam
@@ -443,5 +467,6 @@ const NodeCard = memo(function NodeCard({ id, data, selected }) {
         </div>
       )}
     </div>
+    </Hint>
   );
 });

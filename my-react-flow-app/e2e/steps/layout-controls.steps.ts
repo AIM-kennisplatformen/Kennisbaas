@@ -115,15 +115,6 @@ function getNamedSession(userSessions: Map<string, UserSession>, userName: strin
   return session;
 }
 
-function getFirstSession(userSessions: Map<string, UserSession>): UserSession {
-  const session = Array.from(userSessions.values())[0];
-  if (!session) {
-    throw new Error('No active user session found');
-  }
-
-  return session;
-}
-
 /**
  * Read every entity's `concept_uuid` -> `{ x, y }` position straight from the
  * page's Y.Doc. Keyed by `concept_uuid` (stable across reload) rather than
@@ -366,16 +357,6 @@ Then(
     ).toBeLessThanOrEqual(2);
   },
 );
-
-Then('the clean-up layout button should be visible', async ({ page, userSessions }) => {
-  const assertionPage = userSessions.size > 0 ? getFirstSession(userSessions).page : page;
-  await expect(assertionPage.getByTestId('cleanup-layout-button')).toBeVisible();
-});
-
-Then('the clean-up layout button should contain text {string}', async ({ page, userSessions }, label: string) => {
-  const assertionPage = userSessions.size > 0 ? getFirstSession(userSessions).page : page;
-  await expect(assertionPage.getByTestId('cleanup-layout-button')).toContainText(label);
-});
 
 async function seededLayoutSnapshot(page: Page): Promise<SeededLayoutSnapshot> {
   return await page.evaluate(() => {

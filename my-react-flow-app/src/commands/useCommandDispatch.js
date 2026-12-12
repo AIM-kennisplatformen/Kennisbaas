@@ -11,6 +11,8 @@
 import { useCallback, useRef } from 'react';
 import { commandRegistry } from './registry';
 
+const noop = () => {};
+
 /**
  * @param {Object} deps — all state reads, Y.js operations, React Flow
  *   operations, and UI callbacks that commands need.
@@ -57,7 +59,7 @@ export function useCommandDispatch({
   contextMenuOpenRef,
   setTsmOpen,
   clearCcn,
-  handleFcoseLayout,
+  focusSearch = noop,
 
   // Graph undo/redo (see GraphHistory in types.js)
   history,
@@ -99,7 +101,7 @@ export function useCommandDispatch({
     contextMenuOpenRef,
     setTsmOpen,
     clearCcn,
-    handleFcoseLayout,
+    focusSearch,
     history,
   };
 
@@ -171,12 +173,12 @@ export function useCommandDispatch({
         setTsmOpen: s.setTsmOpen,
         clearCcn: s.clearCcn,
         closeDetailPanel: () => s.clearCcn(),
+        focusSearch: () => s.focusSearch(),
         dispatchRenameNode: (nodeId) => {
           window.dispatchEvent(
             new CustomEvent('graph:rename-node', { detail: { nodeId } }),
           );
         },
-        runCleanupLayout: s.handleFcoseLayout,
       },
 
       history: s.history,

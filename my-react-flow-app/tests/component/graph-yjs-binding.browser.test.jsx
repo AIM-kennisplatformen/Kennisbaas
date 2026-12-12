@@ -9,7 +9,6 @@ import { createEntityRecord, createEdgeRecord, readGraphRecord, setGraphPosition
 import schema from '../fixtures/musicSchema.json';
 import { act as reactAct } from './react-act';
 import { attachGraphUndoManager, isUndoableTransaction } from '@/collaboration/graphCommands';
-import { isUndoableLayoutSource } from '@/utils/layoutSource';
 
 const documents = [];
 afterEach(() => {
@@ -176,7 +175,7 @@ test('edge common updates preserve labels and reject clearing persisted-required
   await expect.element(screen.getByText('plays', { exact: true })).toBeVisible();
 });
 
-test('every undoable graph action is one undo step and the automatic initial layout is none', async () => {
+test('every undoable graph action is one undo step and a layout published with undoable: false is none', async () => {
   const document = createDocument('Original');
   const entities = document.getMap('entities');
   const edges = document.getMap('edges');
@@ -200,14 +199,14 @@ test('every undoable graph action is one undo step and the automatic initial lay
       ['move', () => binding.updateEntityPosition('n1', { x: 9, y: 9 })],
       ['user layout', () => binding.syncAllPositions([
         { id: 'n1', position: { x: 20, y: 20 } }, { id: 'shared-id', position: { x: 30, y: 30 } },
-      ], { kind: 'layout', undoable: isUndoableLayoutSource('cleanup-button') })],
+      ], { kind: 'layout' })],
       ['delete edge', () => binding.deleteEdge('e2')],
       ['delete node with its edges', () => binding.deleteEntities(['n2'])],
     ];
-    // The automatic initial layout is saved and shared, but is no step of the user.
+    // A layout published with `undoable: false` (as the automatic initial layout does) is saved and shared, but is no step of the user.
     await reactAct(() => expect(binding.syncAllPositions([
       { id: 'shared-id', position: { x: 500, y: 500 } },
-    ], { kind: 'layout', undoable: isUndoableLayoutSource('auto-seeded') })).toBe(true));
+    ], { kind: 'layout', undoable: false })).toBe(true));
     expect(undoManager.undoStack).toHaveLength(0);
     expect(readGraphRecord(entities.get('shared-id'))).toMatchObject({ position_x: 500, position_y: 500 });
 

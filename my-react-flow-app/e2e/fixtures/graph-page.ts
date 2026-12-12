@@ -1247,4 +1247,81 @@ export class GraphPage {
     if (!firstId || !secondId) throw new Error('Could not get node IDs');
     return { firstId, secondId };
   }
+
+  // ── Search box and filter ──────────────────────────────────────────────
+
+  get searchHandle(): Locator {
+    return this.page.getByTestId('search-handle');
+  }
+
+  async openSearchPanel(): Promise<void> {
+    if (await this.searchHandle.getAttribute('aria-expanded') !== 'true') await this.searchHandle.click();
+    await expect(this.searchInput).toBeVisible();
+  }
+
+  /** The query box inside Search. */
+  get searchBox(): Locator {
+    return this.page.getByTestId('search-box');
+  }
+
+  get searchInput(): Locator {
+    return this.searchBox.getByRole('combobox', { name: 'Search or filter the map' });
+  }
+
+  get filterRow(): Locator {
+    return this.page.getByTestId('filter-row');
+  }
+
+  get filterChips(): Locator {
+    return this.page.getByTestId('filter-chip');
+  }
+
+  /** "N of M shown", optionally followed by the held count. */
+  get filterCount(): Locator {
+    return this.page.getByTestId('filter-count');
+  }
+
+  /** A search result that opens a concept, found by its title. */
+  getConceptSuggestion(title: string): Locator {
+    return this.page.getByRole('list', { name: /^(Matches|Similar titles)$/ })
+      .getByRole('button').filter({ has: this.page.getByText(title, { exact: true }) });
+  }
+
+  /**
+   * Type a query into the search box and press Shift+Enter, which adds the
+   * query's terms to the filter and empties the draft.
+   */
+  async showOnly(query: string): Promise<void> {
+    await this.openSearchPanel();
+    await this.searchInput.fill(query);
+    await this.searchInput.press('Shift+Enter');
+    await expect(this.filterRow).toBeVisible();
+    // The terms leave the draft once they are part of the filter.
+    await expect(this.searchInput).toHaveValue('');
+    await expect(this.page.getByTestId('draft-chip')).toHaveCount(0);
+  }
+
+  /** The "Clear" action of the filter row. */
+  async clearFilter(): Promise<void> {
+    await this.openSearchPanel();
+    if (await this.searchInput.getAttribute('aria-expanded') === 'true') await this.searchInput.press('Escape');
+    await this.filterRow.getByRole('button', { name: 'Clear', exact: true }).click();
+  }
+
+  /** The message in the middle of the map when the filter leaves nothing to draw. */
+  get filterEmptyNotice(): Locator {
+    return this.page.getByTestId('filter-empty');
+  }
+
+  /** The titles of the concepts the canvas draws, sorted. */
+  async getRenderedConceptTitles(): Promise<string[]> {
+    return await this.page.evaluate(() => Array.from(
+      document.querySelectorAll('.react-flow__node [data-testid="node-title"]'),
+    ).map((title) => (title.textContent ?? '').trim()).sort());
+  }
+
+  /** The `filter` query parameter of the current address, or null when it has none. */
+  getFilterParam(): string | null {
+    return new URL(this.page.url()).searchParams.get('filter');
+  }
 }

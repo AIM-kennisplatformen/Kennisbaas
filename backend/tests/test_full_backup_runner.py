@@ -155,6 +155,7 @@ def test_local_restore_mounts_only_the_archive_readonly(deployment):
     result = run("restore", archive.name)
     assert result.returncode == 0, result.stderr
     invocation = json.loads((root / "invocation.json").read_text())
+    assert invocation.count("--volume") == 1
     assert invocation[invocation.index("--volume") + 1] == f"{archive}:/backup-input/archive.tar.gz:ro"
     assert invocation[-2:] == ["restore", "/backup-input/archive.tar.gz"]
     assert "--no-deps" in invocation
@@ -309,14 +310,18 @@ def test_unknown_management_path_does_not_trigger_a_backup(local_backup):
     assert state["backups"] == 0
 
 
-def test_backup_failures_are_non_successful_without_disclosing_credentials(deployment, caplog):
+def test_backup_failures_are_non_successful_without_disclosing_credentials(deployment, caplog, capsys):
     state, run, _ = deployment
     state["failure"] = "https://private-share.example/secret-token password=private-password"
     result = run()
+    direct = httpx.post(f"http://{state['address']}/backup", trust_env=False)
+    server = capsys.readouterr()
+    output = result.stdout + result.stderr + caplog.text + server.out + server.err + direct.text
     assert result.returncode != 0
-    assert state["backups"] == 1
-    assert "secret-token" not in result.stdout + result.stderr + caplog.text
-    assert "private-password" not in result.stdout + result.stderr + caplog.text
+    assert direct.status_code == 500
+    assert state["backups"] == 2
+    assert "secret-token" not in output
+    assert "private-password" not in output
 
 
 @pytest.mark.asyncio
@@ -351,8 +356,11 @@ def test_http_backup_publishes_verified_bytes_before_returning(local_backup, mon
         staged.append(archive)
         return archive
 
+    requests = []
+
     def dav(request):
         name = request.url.path.rsplit("/", 1)[-1]
+        requests.append((request.method, name))
         if request.method == "PUT":
             files[name] = request.read()
             return httpx.Response(201)
@@ -373,3 +381,7 @@ def test_http_backup_publishes_verified_bytes_before_returning(local_backup, mon
     assert response.json() == {"archive": ARCHIVE}
     assert files == {ARCHIVE: b"paired snapshot"}
     assert not staged[0].exists()
+    assert requests == [  # staged bytes and the published archive are both read back before the 200
+        ("PUT", f"{ARCHIVE}.uploading"), ("GET", f"{ARCHIVE}.uploading"),
+        ("MOVE", f"{ARCHIVE}.uploading"), ("GET", ARCHIVE),
+    ]

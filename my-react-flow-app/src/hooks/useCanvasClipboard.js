@@ -63,6 +63,7 @@ export const GRAPH_NOTICE_MS = 10_000;
  * @param {Function} options.insertGraphFragment
  * @param {Function} options.deleteEntities
  * @param {(ids: string[]) => void} options.requestDelete deletes the menu's targets
+ * @param {(ids: string[]) => void} [options.holdConcepts] pasted and duplicated concepts stay on a filtered map
  */
 export function useCanvasClipboard(options) {
   const optionsRef = useRef(options);
@@ -151,6 +152,7 @@ export function useCanvasClipboard(options) {
       if (focused != null && ids.includes(String(focused))) current.onFocusedConceptRemoved();
     },
     onPasted: (ids) => {
+      optionsRef.current.holdConcepts?.(ids);
       // A click just before must not open its concept and move the viewport away.
       optionsRef.current.cancelPendingFocus();
       pendingSelectionRef.current = { ids: new Set(ids.map(String)), at: Date.now() };

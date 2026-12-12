@@ -28,6 +28,11 @@ const C = {
   badge: '#dc2626',
   handle: '#64748b',
   slate: '#cbd5e1',
+  chipFill: '#f0f9ff',
+  chipBorder: '#7dd3fc',
+  chipInk: '#082f49',
+  heldOutline: '#94a3b8',
+  badgeInk: '#475569',
 };
 const SANS = 'Overpass, ui-sans-serif, system-ui, sans-serif';
 
@@ -279,6 +284,41 @@ const DRAWINGS = {
       <Label x={118} y={32.7} size={4.4} color="#fff" weight={600}>+2</Label>
       <Label x={84} y={54} size={5}>you</Label>
       <Label x={110} y={54} size={5}>others</Label>
+    </>
+  ),
+
+  // The Search drawer: field suggestions directly below the search box.
+  'search-box': () => (
+    <>
+      <rect x={10} y={0} width={104} height={64} fill="hsl(215 30% 15%)" />
+      <Label x={21} y={9} size={5.6} weight={600} color="#fff" anchor="start">Search and filter</Label>
+      <path d="M10 12h104" stroke="#4a5565" strokeWidth={0.5} />
+      <rect x={19} y={16} width={86} height={11} rx={2} fill="#101828" stroke={C.chipBorder} strokeWidth={0.6} />
+      <rect x={22} y={17.5} width={45} height={8} rx={4} fill={C.chipFill} stroke={C.chipBorder} strokeWidth={0.6} />
+      <Label x={25} y={23} size={4.1} color={C.chipInk} anchor="start">Birth Year: 1926</Label>
+      <path d="M62.2 20.2l2.6 2.6 M64.8 20.2l-2.6 2.6" fill="none" stroke={C.chipInk} strokeWidth={0.5} />
+      <line x1={70} y1={18.5} x2={70} y2={24.5} stroke="#fff" strokeWidth={0.6} />
+      <rect x={19} y={27} width={86} height={33} rx={2} fill="#101828" stroke="#4a5565" strokeWidth={0.6} />
+      {[['is a', 'Concept type', 33], ['finished', 'Completion status', 39], ['has', 'Field presence', 45], ['Birth Place', '', 51], ['Birth Year', '', 57]].map(([label, detail, y], index) => (
+        <g key={label}>
+          {index === 0 && <rect x={19} y={y - 4.7} width={86} height={6.8} rx={1.5} fill="#364153" />}
+          <Label x={21} y={y} size={5} color="#fff" anchor="start" weight={600}>{label}</Label>
+          {detail && <Label x={102} y={y} size={4.8} color={C.slate} anchor="end">{detail}</Label>}
+        </g>
+      ))}
+    </>
+  ),
+
+  // A held card with a dashed outline and its hidden-neighbour toggle.
+  'held-card': () => (
+    <>
+      <rect x={38} y={16} width={46} height={26} rx={6} fill="none" stroke={C.heldOutline} strokeWidth={1.2} strokeDasharray="3 2" />
+      <Card x={40} y={18} w={42} h={22} title="Held" />
+      <rect x={69} y={17} width={26} height={8} rx={4} fill="#fff" stroke={C.heldOutline} strokeWidth={0.7} />
+      <Label x={82} y={22.6} size={4.8} color={C.badgeInk} weight={600}>reveal 2</Label>
+      <Label x={100} y={20} size={4.4} anchor="start">hidden</Label>
+      <Label x={100} y={25} size={4.4} anchor="start">neighbours</Label>
+      <Label x={61} y={55} size={4.4}>dashed: held outside the filter</Label>
     </>
   ),
 };

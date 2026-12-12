@@ -20,10 +20,7 @@ export function historyTooltip(direction, label, editable = true) {
   return editable ? `${verb} ${label}` : `${verb} is unavailable while editing is paused`;
 }
 
-/** Tooltip of the Clean-up layout button while it is unavailable, worded like the undo tooltip. */
-export const LAYOUT_UNAVAILABLE_TOOLTIP = 'Layout is unavailable while editing is paused';
-
-/** Shown when Clean-up layout is refused because another client's layout holds the shared layout claim; never names that client. */
+/** Shown when arranging a selection is refused because another client's layout holds the shared layout claim; never names that client. */
 export const LAYOUT_BUSY_MESSAGE = 'Another layout is running. Try again in a moment.';
 
 /** The keyboard shortcut of the platform: ⌘Z and ⌘⇧Z on a Mac, Ctrl+Z and Ctrl+Y elsewhere. */

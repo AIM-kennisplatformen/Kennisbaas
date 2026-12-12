@@ -1181,7 +1181,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
         initialSelectedIds: ['entity-b'],
         children: (
           <MemoryRouter>
-            <FloatingButtonBar dispatch={() => {}} onFcoseLayout={() => {}} />
+            <FloatingButtonBar dispatch={() => {}} />
           </MemoryRouter>
         ),
       });
