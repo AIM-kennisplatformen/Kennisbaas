@@ -100,6 +100,22 @@ describe('runTestSuites', () => {
     assert.deepEqual(summary.slice(-2), ['B: not run', 'C: skipped']);
   });
 
+  it('runs only the lanes named by only and marks the others skipped', async () => {
+    const { code, ran, summary } = await runLanes(
+      [lane('A', 3), lane('B', 0), lane('C', 0), lane('D', 0)],
+      { only: ['b', 'd'] },
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(ran, ['B', 'D']);
+    assert.deepEqual(summary.slice(1), [
+      'A: skipped', 'B: 0 PASS · 0 FAIL · 0 SKIP', 'C: skipped', 'D: 0 PASS · 0 FAIL · 0 SKIP',
+    ]);
+  });
+
+  it('refuses an unknown lane in only', async () => {
+    await assert.rejects(runLanes([lane('A', 0)], { only: ['nope'] }), /Unknown lane: nope/);
+  });
+
   it('refuses an unknown lane before starting any lane', async () => {
     await assert.rejects(
       runLanes([lane('A', 0), lane('B', 0)], { skip: ['b', 'nope'] }),
@@ -135,10 +151,10 @@ describe('runTestSuites', () => {
 
 describe('parseArguments', () => {
   it('reads --keep-going and --failures-only', () => {
-    assert.deepEqual(parseArguments([]), { keepGoing: false, failuresOnly: false, skip: [] });
+    assert.deepEqual(parseArguments([]), { keepGoing: false, failuresOnly: false, skip: [], only: [] });
     assert.deepEqual(
       parseArguments(['--keep-going', '--failures-only']),
-      { keepGoing: true, failuresOnly: true, skip: [] },
+      { keepGoing: true, failuresOnly: true, skip: [], only: [] },
     );
   });
 
@@ -149,8 +165,15 @@ describe('parseArguments', () => {
     );
   });
 
-  it('refuses --skip without a lane', () => {
+  it('collects lanes from repeated and comma-separated --only', () => {
+    assert.deepEqual(parseArguments(['--only', 'unit,component', '--only=playwright']).only, [
+      'unit', 'component', 'playwright',
+    ]);
+  });
+
+  it('refuses --skip or --only without a lane', () => {
     assert.throws(() => parseArguments(['--skip']), /--skip needs at least one lane/);
+    assert.throws(() => parseArguments(['--only']), /--only needs at least one lane/);
     assert.throws(() => parseArguments(['--skip=']), /--skip needs at least one lane/);
   });
 

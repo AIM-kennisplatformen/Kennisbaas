@@ -54,7 +54,8 @@ of the first lane that failed. `--skip <lane>[,<lane>...]` (repeatable) does not
 start the named lanes; the summary marks them `skipped`. Lane ids: `unit`,
 `component`, `awareness-esm`, `awareness-cjs`, `provider-retention`,
 `hocuspocus`, `scripts`, `backend`, `api-integration`, `playwright`. An unknown
-id stops the command before any lane starts.
+id stops the command before any lane starts. `--only <lane>[,<lane>...]` runs
+only the named lanes and marks every other lane `skipped`.
 `--failures-only` prints only failed tests, plus an `ERROR` line for a lane
 that failed without a failed test (a crash, a startup error): no passing,
 skipped or running tests, no live panel and no summary. The exit status and

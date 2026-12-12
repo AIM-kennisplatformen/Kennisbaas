@@ -83,18 +83,20 @@ function startLane(name) {
 /**
  * Runs the lanes in order. By default the first failing lane stops the run; `keepGoing` runs every lane and returns
  * the exit status of the first one that failed. `skip` lists lane ids not to start. The summary lists each lane in
- * order, marking skipped lanes, then each lane a failure kept from starting. `failuresOnly` prints only failed tests
+ * order, marking skipped lanes, then each lane a failure kept from starting. `only` lists the lane ids to run and
+ * skips every other lane. `failuresOnly` prints only failed tests
  * and lanes that failed without a failed test: no passing, skipped or running tests, no live panel, no summary.
  */
 export async function runTestSuites(suites, {
-  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout, keepGoing = false, skip = [],
+  logPath = path.join(frontend, 'test-output.txt'), output = process.stdout, keepGoing = false, skip = [], only = [],
   failuresOnly = false,
 } = {}) {
-  const skipped = new Set(skip);
-  const unknown = [...skipped].filter((id) => !suites.some((suite) => suite.id === id));
+  const unknown = [...new Set([...skip, ...only])].filter((id) => !suites.some((suite) => suite.id === id));
   if (unknown.length) {
     throw new Error(`Unknown lane: ${unknown.join(', ')}. Lanes: ${suites.map(({ id }) => id).join(', ')}`);
   }
+  const skipped = new Set(skip);
+  if (only.length) for (const { id } of suites) if (!only.includes(id)) skipped.add(id);
   const directory = mkdtempSync(path.join(tmpdir(), 'test-all-'));
   const eventFile = path.join(directory, 'events.ndjson');
   const color = output.isTTY && process.env.TERM !== 'dumb';
@@ -239,21 +241,23 @@ export async function runTestSuites(suites, {
   }
 }
 
-const usage = 'Usage: run-test-all.mjs [--keep-going] [--failures-only] [--skip <lane>[,<lane>...]]';
+const usage = 'Usage: run-test-all.mjs [--keep-going] [--failures-only] [--skip <lane>[,<lane>...]] '
+  + '[--only <lane>[,<lane>...]]';
 
 export function parseArguments(args) {
-  const options = { keepGoing: false, failuresOnly: false, skip: [] };
+  const options = { keepGoing: false, failuresOnly: false, skip: [], only: [] };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
+    const list = ['skip', 'only'].find((name) => arg === `--${name}` || arg.startsWith(`--${name}=`));
     if (arg === '--keep-going') {
       options.keepGoing = true;
     } else if (arg === '--failures-only') {
       options.failuresOnly = true;
-    } else if (arg === '--skip' || arg.startsWith('--skip=')) {
-      const value = arg === '--skip' ? args[++index] : arg.slice('--skip='.length);
+    } else if (list) {
+      const value = arg === `--${list}` ? args[++index] : arg.slice(`--${list}=`.length);
       const lanes = (value ?? '').split(',').map((id) => id.trim()).filter(Boolean);
-      if (!lanes.length) throw new Error(`--skip needs at least one lane. ${usage}`);
-      options.skip.push(...lanes);
+      if (!lanes.length) throw new Error(`--${list} needs at least one lane. ${usage}`);
+      options[list].push(...lanes);
     } else {
       throw new Error(`Unknown argument: ${arg}. ${usage}`);
     }
