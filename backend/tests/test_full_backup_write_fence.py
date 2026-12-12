@@ -216,11 +216,14 @@ async def test_background_work_keeps_the_lock_even_when_request_is_cancelled(
 def test_failed_exclusive_acquisition_releases_its_turnstile(
     fenced_app: WriteFenceMiddleware, tmp_path: Path
 ) -> None:
-    with exclusive_lock(tmp_path / APPLICATION_LOCK):
+    from app.backup.write_fence import _shared_lock
+
+    # An in-flight request holds `active`: the backup takes the gate, then times out on it.
+    with TestClient(fenced_app) as client, _shared_lock(tmp_path / APPLICATION_LOCK):
         with pytest.raises(TimeoutError):
-            with exclusive_lock(tmp_path / APPLICATION_LOCK, timeout=0):
-                pytest.fail("A second exclusive owner entered")
-    with TestClient(fenced_app) as client:
+            with exclusive_lock(tmp_path / APPLICATION_LOCK, timeout=0.05):
+                pytest.fail("Backup entered while a request was in flight")
+        # The failed backup must have let go of the gate: new requests are not fenced.
         assert client.get("/ordinary-request").status_code == 200
 
 
