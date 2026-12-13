@@ -129,7 +129,7 @@ export const RELEASES = [
       'Switching to another team in the same knowledge base takes effect straight away.',
       'Creating a concept from a wiki link works end to end: it gets its type, joins the to-do list, and the page you are writing stays open.',
       'If a knowledge base has to be reloaded, the editor tells you instead of failing quietly.',
-      'A knowledge base an administrator has published can be read by anyone at its public address, without an account. Publishing itself is not in the app yet.',
+      'A knowledge base an administrator has published can be read by anyone at its public address, without an account.',
     ],
   },
   {

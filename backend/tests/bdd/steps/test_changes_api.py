@@ -2972,21 +2972,12 @@ def unauthenticated_visitor_cannot_read_changes(
     state = real_backend_state
     client = real_api_client
     if visitor == "public visitor":
-        admin = changes_account_headers(client, state.admin_email, state.admin_password)
-        published = client.put(
-            f"/registry/knowledgebases/{state.music.kb_id}/publication",
-            headers=admin, json={"is_published": True},
-        )
-        assert published.status_code == 200, published.text
-        graph = client.get(f"/public/knowledgebases/{state.music.slug}/graph")
-        assert graph.status_code == 200, graph.text
-        concept, = graph.json()["concepts"]
-        assert concept["concept_uuid"] == "2d6c7c1d-3fd4-4d65-87ec-c3cf11021270"
-        assert concept["label"] == "Miles Davis"
-        assert (concept["position_x"], concept["position_y"]) == (22, 34)
-        public_feed = client.get(f"/public/knowledgebases/{state.music.slug}/changes")
-        assert public_feed.status_code == 404, public_feed.text
-        assert changes_state["first_movement"]["group_id"] not in public_feed.text
+        # The old anonymous live-graph routes no longer exist, so no public
+        # path can show the editor's retained movement.
+        for path in ("graph", "changes"):
+            public_feed = client.get(f"/public/knowledgebases/{state.music.slug}/{path}")
+            assert public_feed.status_code == 404, public_feed.text
+            assert changes_state["first_movement"]["group_id"] not in public_feed.text
     else:
         assert visitor == "anonymous reader"
     denied = client.get(f"/knowledgebases/{state.music.slug}/changes")

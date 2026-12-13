@@ -941,8 +941,8 @@ When('Bob follows the retained arrow from an open current concept', async ({ sce
   await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
   await state.bob.graphPage.clickNodeByLabel(state.before.label);
   await expect(state.bob.graphPage.detailPanel).toHaveAttribute('data-node-id', state.before.concept_uuid);
-  await expect.poll(() => new URL(state.bob.page.url()).pathname)
-    .toBe(`/kb/${state.bob.kbSlug}/node/${state.before.concept_uuid}`);
+  const conceptPath = await state.bob.graphPage.editorPath(state.before.concept_uuid);
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(conceptPath);
   await state.bob.page.getByRole('button', { name: 'Changes', exact: true }).click();
   const row = state.bob.page.locator(`[data-change-group-id="${direction.group_id}"]`);
   const summary = row.locator('button[aria-expanded]');
@@ -952,7 +952,8 @@ When('Bob follows the retained arrow from an open current concept', async ({ sce
 Then('the current arrow remains selected after Changes and the concept panel close', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   if (!state.directionArrow) throw new Error('No current arrow was revealed');
-  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(`/kb/${state.bob.kbSlug}`);
+  const rootPath = await state.bob.graphPage.editorPath();
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(rootPath);
   await state.bob.graphPage.waitForViewportStable();
   await expect(state.bob.page.getByRole('list', { name: 'Retained changes', exact: true })).toBeHidden();
   await expect(state.bob.graphPage.detailPanel).toBeHidden();
@@ -965,8 +966,8 @@ When('Bob goes back after revealing the retained arrow', async ({ scenarioKey })
 });
 Then('the original current concept is restored by browser history', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
-  await expect.poll(() => new URL(state.bob.page.url()).pathname)
-    .toBe(`/kb/${state.bob.kbSlug}/node/${state.before.concept_uuid}`);
+  const conceptPath = await state.bob.graphPage.editorPath(state.before.concept_uuid);
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(conceptPath);
   await expect(state.bob.graphPage.detailPanel).toHaveAttribute('data-node-id', state.before.concept_uuid);
   await expect(state.bob.graphPage.getNodeById(state.before.concept_uuid)).toHaveClass(/\bselected\b/);
 });
@@ -976,7 +977,8 @@ When('Bob goes forward after returning to the current concept', async ({ scenari
 Then('the graph root is shown without changing saved content or retained activity', async ({ scenarioKey }) => {
   const state = stateFor(scenarioKey);
   if (!state.inspectionBefore) throw new Error('No pre-navigation content snapshot was recorded');
-  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(`/kb/${state.bob.kbSlug}`);
+  const rootPath = await state.bob.graphPage.editorPath();
+  await expect.poll(() => new URL(state.bob.page.url()).pathname).toBe(rootPath);
   await expect(state.bob.graphPage.detailPanel).toBeHidden();
   const saved = await getInternalKnowledgebaseGraph(BACKEND_URL, state.bob.kbSlug, resolveHocuspocusServiceToken());
   expect(saved.status).toBe(200);

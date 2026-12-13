@@ -9,6 +9,7 @@ import {
 } from '../support/api-helpers';
 import { waitForYjsConnection, waitForYjsEntityByLabel } from '../support/yjs-helpers';
 import { redactCredentials } from '../support/logging';
+import { editorPath } from '../support/published-site';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
 const HOCUSPOCUS_CONTROL_URL = process.env.HOCUSPOCUS_CONTROL_URL || 'http://localhost:1235';
@@ -197,6 +198,7 @@ When(
       kb_id: string;
       name: string;
       slug: string;
+      public_slug: string;
       schema_name: string;
     }>;
     const matchingKnowledgebases = knowledgebases.filter(
@@ -216,7 +218,7 @@ When(
     await expect(row).toBeVisible({ timeout: 15_000 });
     await row.getByRole('button').click();
     await session.page.waitForURL(
-      (url) => url.pathname === `/kb/${knowledgebase.slug}`,
+      (url) => url.pathname === editorPath(knowledgebase.public_slug),
       { timeout: 15_000 },
     );
 

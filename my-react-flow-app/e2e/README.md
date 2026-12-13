@@ -194,11 +194,29 @@ registered arrow type. An unavailable or ambiguous schema must not invent a
 `generic_arrow` fallback. Fixing a writer does not repair already-accepted invalid
 journal batches; retained-state recovery is a separate, explicit operation.
 
-Anonymous public-site fixtures arrange concepts, a concrete `demand_arrow`, and
-wiki content in one service-authenticated ordered `/delta` batch. They read the
-initial checkpoint, verify the applied checkpoint and graph/wiki readback, then
-publish. This setup does not authenticate the visitor or open their collaboration
-room, and does not use the removed graph-snapshot or wiki-bulk POST routes.
+Editor and published site share one origin, `FRONTEND_URL`. A knowledgebase's
+editor is `${FRONTEND_URL}/<public-slug>/editor` (a concept is
+`/<public-slug>/editor/concepts/<uuid>`) and its published site is
+`${FRONTEND_URL}/<public-slug>` (a concept page is
+`/<public-slug>/concepts/<uuid>`). The public slug is the URL key; it need not
+equal the editor slug, so tests read it from the API
+(`public_slug` in `GET /registry/knowledgebases`) and never derive it. The old
+`/kb/<editor-slug>[/node/<uuid>]` links must land on the new editor URL;
+`back-navigation.feature` asserts it.
+
+`published-site.feature` owns the cross-service published-site journey. It runs in
+the parallel `chromium` lane: each scenario creates its own knowledgebase, so it
+does not need the registry reset. A team member with full access (the schema has
+no subset axis) edits in one browser context and a teammate in another. The
+publisher presses **Publish** and confirms; the barrier, projection, snapshot
+build, and activation all run for real. Readers are separate browser pages on the
+published site. An anonymous reader or visitor uses a fresh context with no auth
+storage. The signed-in reader is a new tab in the editor's own context, so the
+reader finds the same account token the editor stored and **Open in editor**
+appears only there. A visitor who is not signed in finds published sites in the
+directory on the start page `/`. Takedown calls the admin API, because the
+editor's Take down button is covered by its component contract. The scenarios
+do not use the removed anonymous fixtures or graph-snapshot routes.
 
 Demand seed titles and codes are separate fields. Resolve the node by its title
 `Data Governance`; `DG S0` is its code, not a prefix in the title. Reference-link

@@ -17,7 +17,7 @@ Feature: Knowledgebase workspace authorization
     And "alice@example.com" belongs to the team "Curators"
     And the team "Curators" has been assigned to the knowledgebase "Music"
     When "alice@example.com" signs in and opens their only knowledgebase
-    Then the canonical knowledgebase URL should be "/kb/music"
+    Then the canonical knowledgebase URL should be "/music/editor"
     And the legacy display-name and schema screen should not be available
     And the Y.js provider should connect to room "kb-music"
 

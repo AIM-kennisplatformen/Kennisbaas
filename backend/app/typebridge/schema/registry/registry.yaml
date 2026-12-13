@@ -42,6 +42,45 @@ attributes:
   # password_reset | invite
   purpose: {value: string}
   consumed_at_epoch: {value: integer}
+  # ── Published site (plans/published-site-spec.md) ──
+  # DNS-safe hostname label, reserved forever once assigned.
+  public_slug: {value: string}
+  # True once the knowledgebase is deleted: the label stays reserved but no
+  # longer resolves to a name or content.
+  is_retired: {value: boolean}
+  # Bumped by every takedown/deletion so an obsolete attempt cannot activate.
+  publication_generation: {value: integer}
+  # Bumped when published metadata (name, subset catalog) changes.
+  metadata_version: {value: integer}
+  active_snapshot_id: {value: string}
+  last_published_at_epoch: {value: integer}
+  last_published_by_user_id: {value: string}
+  last_published_by_name: {value: string}
+  attempt_id: {value: string}
+  # reserved | capturing | building | succeeded | failed | cancelled
+  attempt_status: {value: string}
+  attempt_error_code: {value: string}
+  attempt_user_id: {value: string}
+  attempt_user_name: {value: string}
+  attempt_started_at_epoch: {value: integer}
+  attempt_expires_at_epoch: {value: integer}
+  attempt_generation: {value: integer}
+  attempt_metadata_version: {value: integer}
+  attempt_snapshot_id: {value: string}
+  snapshot_id: {value: string}
+  # staging | ready | retired
+  snapshot_status: {value: string}
+  # Canonical JSON manifest of a published snapshot.
+  snapshot_manifest: {value: string}
+  content_digest: {value: string}
+  created_at_epoch: {value: integer}
+  record_id: {value: string}
+  # concept | relationship
+  record_kind: {value: string}
+  record_uuid: {value: string}
+  # Canonical JSON of one published concept or relationship.
+  record_payload: {value: string}
+  record_order: {value: integer}
 
 entities:
   user:
@@ -74,6 +113,46 @@ entities:
       purpose: {card: 1}
       expires_at_epoch: {card: 1}
       consumed_at_epoch: {card: {min: 0, max: 1}}
+  public_address:
+    owns:
+      public_slug: {key: true}
+      kb_id: {unique: true, card: 1}
+      is_retired: {card: 1}
+  publication_state:
+    owns:
+      kb_id: {key: true}
+      publication_generation: {card: 1}
+      metadata_version: {card: 1}
+      active_snapshot_id: {card: {min: 0, max: 1}}
+      last_published_at_epoch: {card: {min: 0, max: 1}}
+      last_published_by_user_id: {card: {min: 0, max: 1}}
+      last_published_by_name: {card: {min: 0, max: 1}}
+      attempt_id: {card: {min: 0, max: 1}}
+      attempt_status: {card: {min: 0, max: 1}}
+      attempt_error_code: {card: {min: 0, max: 1}}
+      attempt_user_id: {card: {min: 0, max: 1}}
+      attempt_user_name: {card: {min: 0, max: 1}}
+      attempt_started_at_epoch: {card: {min: 0, max: 1}}
+      attempt_expires_at_epoch: {card: {min: 0, max: 1}}
+      attempt_generation: {card: {min: 0, max: 1}}
+      attempt_metadata_version: {card: {min: 0, max: 1}}
+      attempt_snapshot_id: {card: {min: 0, max: 1}}
+  published_snapshot:
+    owns:
+      snapshot_id: {key: true}
+      kb_id: {card: 1}
+      snapshot_status: {card: 1}
+      snapshot_manifest: {card: {min: 0, max: 1}}
+      content_digest: {card: {min: 0, max: 1}}
+      created_at_epoch: {card: 1}
+  published_record:
+    owns:
+      record_id: {key: true}
+      snapshot_id: {card: 1}
+      record_kind: {card: 1}
+      record_uuid: {card: 1}
+      record_payload: {card: 1}
+      record_order: {card: 1}
 
 relations:
   membership:

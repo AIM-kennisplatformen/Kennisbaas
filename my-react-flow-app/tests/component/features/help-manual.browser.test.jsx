@@ -23,7 +23,7 @@ function LocationProbe() {
 
 // The real FloatingButtonBar is what App.jsx mounts; rendering it proves the
 // manual is reachable from the editor without App.jsx knowing about it.
-function EditorChrome({ entries = ['/kb/music'], children = null }) {
+function EditorChrome({ entries = ['/music/editor'], children = null }) {
   return (
     <MemoryRouter initialEntries={entries}>
       <LocationProbe />
@@ -234,7 +234,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
 
   Scenario('A help address opens the manual on Releases', ({ Given, Then, And }) => {
     Given('the editor is opened at an address asking for the Releases help tab', () => (
-      renderChrome({ entries: ['/kb/music?help=releases'] })
+      renderChrome({ entries: ['/music/editor?help=releases'] })
     ));
     Then('the manual is open on the "Releases" tab', () => expectManualOn('Releases'));
     And('the address no longer asks for help', async () => {

@@ -32,7 +32,8 @@ def real_backend_state(
     from fastapi import FastAPI
 
     from app.config import get_settings
-    from app.routers import admin, auth, graph_v2, knowledgebases, public, schema, teams
+    from app.routers import admin, auth, graph_v2, knowledgebases, published_site, schema, teams
+    from app.routers import publication as publication_routes
     from app.services import (
         credential_tokens,
         example_data,
@@ -41,6 +42,7 @@ def real_backend_state(
         stream_maintenance,
         team_membership,
         user_registry,
+        publication,
     )
     from app.services.team_registry import TeamRegistryService
     from app.services.typedb import TypeDBConfig, TypeDBService
@@ -66,29 +68,33 @@ def real_backend_state(
     memberships = team_membership.TeamMembershipService()
     kbs = knowledgebase.KnowledgebaseService()
     subsets = graph_subset.GraphSubsetService()
+    pubs = publication.PublicationService()
     legacy_registry = TeamRegistryService(tmp_path / "team_schemas.json")
 
-    for service in (users, memberships, kbs, subsets):
+    for service in (users, memberships, kbs, subsets, pubs):
         monkeypatch.setattr(service, "_db_name", lambda: settings.registry_database_name)
     for module in (
         auth, teams, knowledgebases, deps, auth_utils, user_registry,
-        team_membership, knowledgebase, graph_subset, example_data, stream_maintenance,
+        team_membership, knowledgebase, graph_subset, example_data, stream_maintenance, publication,
     ):
         monkeypatch.setattr(module, "get_settings", lambda: settings)
     for module in (
-        auth, knowledgebases, graph_v2, public, user_registry,
-        team_membership, knowledgebase, graph_subset,
+        auth, knowledgebases, graph_v2, user_registry,
+        team_membership, knowledgebase, graph_subset, publication,
     ):
         monkeypatch.setattr(module, "typedb_service", typedb)
-    for module in (auth, admin, teams, deps, credential_tokens, example_data):
+    for module in (auth, admin, teams, deps, credential_tokens, example_data, publication):
         monkeypatch.setattr(module, "user_registry_service", users)
     for module in (auth, teams, example_data):
         monkeypatch.setattr(module, "team_membership_service", memberships)
-    for module in (auth, teams, knowledgebases, schema, graph_v2, public, example_data):
+    for module in (auth, teams, knowledgebases, schema, graph_v2, example_data, publication):
         monkeypatch.setattr(module, "knowledgebase_service", kbs)
-    for module in (knowledgebases, schema, public, graph_subset, example_data):
+    for module in (knowledgebases, schema, graph_subset, example_data, publication):
         monkeypatch.setattr(module, "graph_subset_service", subsets)
     monkeypatch.setattr(knowledgebases, "team_registry_service", legacy_registry)
+    monkeypatch.setattr(publication, "publication_service", pubs)
+    monkeypatch.setattr(publication_routes, "publication_service", pubs)
+    monkeypatch.setattr(publication_routes, "knowledgebase_service", kbs)
 
     # Only external transports are replaced. Auth, registry, catalog and graph
     # operations retain their production implementations and real storage.
@@ -123,12 +129,16 @@ def real_backend_state(
     app.include_router(knowledgebases.router, prefix="/registry/knowledgebases")
     app.include_router(schema.router)
     app.include_router(graph_v2.router)
-    app.include_router(public.router)
+    app.include_router(published_site.legacy_router)
+    app.include_router(published_site.router)
+    app.include_router(publication_routes.router, prefix="/registry/knowledgebases")
+    app.include_router(publication_routes.internal_router)
 
     try:
         users.ensure_registry()
         for service in (memberships, kbs, subsets):
             service.ensure_registry()
+        pubs.ensure_registry()
         bootstrap_admin = users.bootstrap_first_admin()
         assert bootstrap_admin is not None
         member = users.create_user("member@example.com", "member-password", "Member")
@@ -139,7 +149,7 @@ def real_backend_state(
         kbs.assign_team(music.kb_id, team_a.team_id)
         yield SimpleNamespace(
             app=app, settings=settings, typedb=typedb, users=users,
-            team_memberships=memberships, knowledgebases=kbs, graph_subsets=subsets,
+            team_memberships=memberships, knowledgebases=kbs, graph_subsets=subsets, publications=pubs,
             team_registry=legacy_registry, email=email,
             registry_database_name=settings.registry_database_name,
             admin_email=settings.bootstrap_admin_email,
@@ -150,6 +160,7 @@ def real_backend_state(
         )
     finally:
         try:
+            pubs.wait_for_background()
             typedb.drop_databases_with_prefix_except(prefix, set())
         finally:
             typedb.close()

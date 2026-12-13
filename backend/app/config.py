@@ -72,6 +72,19 @@ class Settings(BaseSettings):
     # to localhost for dev.
     frontend_base_url: str = "http://localhost:5173"
 
+    # ── Published site (plans/published-site-contracts.md) ───────
+    # Browser-visible API base URL (the frontend's VITE_BACKEND_URL); allowed in the published pages' CSP connect-src.
+    backend_public_url: str = "http://localhost:8000"
+    # Server-side URL of the frontend build's Vite manifest.
+    public_site_asset_manifest_url: str = "http://frontend:5173/.vite/manifest.json"
+    # manifest | vite-dev | none (HTML only, no interactive reader)
+    public_site_asset_mode: str = "manifest"
+    # all | pilot | off. `pilot` limits Publish to publishing_pilot_kb_ids.
+    publishing_mode: str = "all"
+    publishing_pilot_kb_ids: str = ""
+    # A reserved or capturing attempt that outlives this is abandoned.
+    publish_attempt_timeout_seconds: PositiveInt = 120
+
     # Guards the test-only registry reset endpoint (POST /auth/test-reset).
     # MUST remain false in production; only the E2E stack enables it.
     allow_test_reset: bool = False

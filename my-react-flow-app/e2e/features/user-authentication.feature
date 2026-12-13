@@ -51,10 +51,10 @@ Feature: Email and password authentication
     And "member@example.com" belongs to the team "Members"
     And the team "Members" has been assigned to the knowledgebase "Music"
     And the user has logged in with email "member@example.com" and password "Sup3rSecret!"
-    Then the canonical knowledgebase URL should be "/kb/music"
+    Then the canonical knowledgebase URL should be "/music/editor"
     When they open Account management from the account menu
     Then the Account management drawer should be visible
-    And the canonical management URL should be "/kb/music?panel=account"
+    And the canonical management URL should be "/music/editor?panel=account"
     When they change their password from "Sup3rSecret!" to "EvenStr0nger!" through the Account drawer
     Then the Account drawer should confirm the password change
     And login with email "member@example.com" and password "Sup3rSecret!" should be rejected

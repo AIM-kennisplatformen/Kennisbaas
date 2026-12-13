@@ -1,6 +1,6 @@
 # Kennisbaas frontend component diagram
 
-This zooms in on the browser-based Graph and wiki editor from the [container diagram](c4-containers.md). The static host and the DEMAND Knowledge Cloud are separate containers. The published knowledge base view is part of this React app, not the Knowledge Cloud.
+This zooms in on the browser-based Graph and wiki editor from the [container diagram](c4-containers.md). The static host is a separate container. The published-site reader is not part of this view. It is a separate entry, `published.html`, built by the same Vite project and served at `/<public-slug>` on the editor's origin. See the [published site components](c4-components-published-site.md). The editor holds the Publish control and the redirects for the old `/public/:slug` and `/kb/:slug` addresses. Open in editor needs no editor component: the reader calls the API itself with the stored session token.
 
 ```mermaid
 C4Component
@@ -10,7 +10,7 @@ C4Component
     Container(webHost, "Static web server", "Nginx or Vite", "Hosts the frontend bundle and the manual PDF")
 
     Container_Boundary(frontend, "Graph and wiki editor") {
-        Component(shell, "App shell and routes", "React, React Router", "Mounts the app store and routes to the editor, account screens, published views, and help")
+        Component(shell, "App shell and routes", "React, React Router", "Mounts the app store and routes the chooser or published-site directory at /, the editor at /slug/editor, account screens, the old /kb and /public redirects, and help")
         Component(session, "Account and workspace entry", "React screens and session utilities", "Handles sign-in, account and team management, and entry to a knowledge base")
         Component(room, "Workspace controller", "React context and hooks", "Waits for matching account, room, and schema readiness before enabling editing")
         Component(schema, "Schema catalog", "Jotai and HTTP", "Loads concept types, relation types, and fields for the active workspace")
@@ -25,18 +25,22 @@ C4Component
         Component(liveDoc, "Live workspace document", "In-memory Y.Doc", "Holds shared graph records, the wiki registry, and wiki content roots")
         Component(transport, "Collaboration client", "Hocuspocus provider and React hooks", "Owns room startup, WebSocket sync, presence, reconnects, and save receipts")
         Component(drawer, "To-do and Changes drawer", "React and browser storage", "Lists unfinished concepts and reads Changes with a browser-local unseen marker")
-        Component(publicView, "Published knowledge base view", "React Flow and HTTP", "Shows a public read-only graph and its wiki content without joining a room")
+        Component(publish, "Publish control", "React and HTTP", "Shows the public address and publication state, and starts a publish or takedown")
+        Component(legacyRedirect, "Old address redirects", "React and HTTP", "Sends /public/:slug to the published site and /kb/:slug to the editor at its public slug")
         Component(help, "Help and releases", "React and bundled content", "Serves the in-app manual, shortcuts, release notes, and PDF download")
     }
 
-    Container(api, "Backend API", "Python, FastAPI", "Serves account, workspace, schema, published graph, and Changes data")
+    Container(api, "Backend API", "Python, FastAPI", "Serves account, workspace, schema, publication, and Changes data")
     Container(hocuspocus, "Collaboration server", "Node.js, Hocuspocus, Yjs", "Syncs open rooms and acknowledges durably accepted edits")
 
     Rel(user, shell, "Opens and navigates the app", "Browser UI")
     Rel(webHost, shell, "Delivers application assets", "HTTPS")
     Rel(shell, session, "Opens sign-in, chooser, and management screens")
     Rel(shell, room, "Opens an authenticated workspace route")
-    Rel(shell, publicView, "Opens a published knowledge base without sign-in")
+    Rel(shell, legacyRedirect, "Opens an old /public or /kb address")
+    Rel(shell, publish, "Mounts the Publish control beside the account panel")
+    Rel(publish, api, "Reads publication status, reserves an attempt, and takes the site down", "HTTPS / JSON")
+    Rel(publish, transport, "Flushes pending updates and sends the publish-capture barrier")
     Rel(shell, help, "Opens the manual")
     Rel(session, api, "Signs in, manages accounts and teams, and obtains workspace credentials", "HTTPS / JSON")
     Rel(room, session, "Uses the active account and workspace credentials")
@@ -66,7 +70,7 @@ C4Component
     Rel(drawer, graphState, "Reads the unfinished concepts for To-do")
     Rel(drawer, transport, "Listens for Changes invalidations and reconnects")
     Rel(drawer, api, "Fetches authorized Changes pages, filters, and summaries", "HTTPS / JSON")
-    Rel(publicView, api, "Reads published graphs and wiki content", "HTTPS / JSON")
+    Rel(legacyRedirect, api, "Looks up the published URL or resolves the editor slug", "HTTPS / JSON")
     Rel(help, webHost, "Downloads the manual PDF", "HTTPS")
 ```
 

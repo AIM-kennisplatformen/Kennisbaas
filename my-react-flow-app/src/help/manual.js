@@ -49,7 +49,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-top-right',
             term: 'Top right',
-            body: 'The knowledge base and the team you are working in, your avatar, and the avatars of the others who are here.',
+            body: 'The knowledge base and the team you are working in, your avatar, and the avatars of the others who are here. To the left of them, the status of the public site with its **Publish** button; see **Publishing for readers**.',
           },
           {
             id: 'screen-bottom',
@@ -97,7 +97,7 @@ export const MANUAL_TABS = [
           {
             id: 'back-forward',
             term: 'Back and Forward',
-            body: 'Every concept you open has its own web address, so you can bookmark or share it. The browser’s Back and Forward move between the concepts you opened; they never undo an edit.',
+            body: 'Every concept you open has its own web address, `/<name>/editor/concepts/…`, so you can bookmark or share it. The browser’s Back and Forward move between the concepts you opened; they never undo an edit.',
           },
         ],
       },
@@ -608,6 +608,16 @@ export const MANUAL_TABS = [
             body: 'After signing in you choose a knowledge base, listed under the team you would enter it with. The last one you used in this browser opens directly.',
           },
           {
+            id: 'kb-addresses',
+            term: 'Web addresses',
+            body: 'A knowledge base’s editor is at `/<name>/editor`, where `<name>` is its public address; the published site is at `/<name>`. Addresses from an earlier version of the editor still open the right knowledge base. Opening an editor address in a new tab, including **Open in editor** on a published page, takes you straight in when you may open the knowledge base. If you belong to several teams that can, you are first asked which team to open it as, and then arrive at the same address. Without access you land on the start page.',
+          },
+          {
+            id: 'start-page-readers',
+            term: 'The start page when signed out',
+            body: 'People who are not signed in see the directory of published knowledge bases on the start page, each with its title and when it was last published, and a **Sign in** link. Following a site opens it as a page of its own.',
+          },
+          {
             id: 'switch-kb',
             term: 'Switching',
             body: 'Click the knowledge base or team name at the top right and choose a row. Another knowledge base opens once your latest edits are saved; until then you are asked to keep the tab open and try again. “Please wait a moment” covers the switch, and if it fails you can return to where you were.',
@@ -622,6 +632,43 @@ export const MANUAL_TABS = [
             term: 'Administrator access',
             body: 'Administrators can enter any knowledge base without being in a team for it. They see every domain.',
             roles: ['admin'],
+          },
+        ],
+      },
+      {
+        id: 'publishing',
+        title: 'Publishing for readers',
+        rows: [
+          {
+            id: 'publish-address',
+            term: 'The public address',
+            body: 'Every knowledge base has a fixed public address of its own, chosen from its name when it is created. Renaming the knowledge base never changes it. The published site is at `/<name>` on the same web address as the editor, and the editor is at `/<name>/editor`. Open **Under construction** or **Published**, next to **Publish** at the top right, to read, copy or open the address. Until the first publish, the address shows an **Under construction** page with only the name of the knowledge base.',
+          },
+          {
+            id: 'publish-who',
+            term: 'Who can publish',
+            body: 'Anyone with access to the whole knowledge base, administrator or not. If your team works in only some domains, **Publish** stays greyed out and the tooltip and the details say why. It also stays greyed out while publishing is not switched on for this knowledge base yet, while someone else is publishing, or while the connection to the shared editor is not ready.',
+          },
+          {
+            id: 'publish-do',
+            term: 'Publish',
+            body: 'Press **Publish**. The first time, and again after a take down, you are asked to confirm that the whole knowledge base becomes publicly readable. Updating a site that is already public needs one click. Readers get a copy of the knowledge base as it is when the server picks it up: your own changes that were not sent yet, and everything your team has already shared. Changes made afterwards, and a teammate’s changes that have not reached the server, wait for the next publish. If your changes cannot be confirmed, nothing is published and you are told; the previous version stays online. Only one publish runs at a time. If someone else is publishing you see their name and can try again when they are done.',
+          },
+          {
+            id: 'publish-status',
+            term: 'Status',
+            body: 'The details show who last published and when, and whether there are **Unpublished changes** or the site is **Up to date**. Changes made while publishing still count as unpublished. When the editor cannot compare the two, it says so instead of showing **Up to date**. The status refreshes when you come back to the tab and a few seconds after you edit.',
+          },
+          {
+            id: 'publish-takedown',
+            term: 'Take down',
+            body: 'Only administrators see **Take down** in the details. After a confirmation the address shows **Under construction** again and any publish in progress is cancelled. There is no restore and no old version to open: to bring the site back, someone with access to the whole knowledge base publishes again. Copies that readers or search engines already have cannot be recalled.',
+            roles: ['admin'],
+          },
+          {
+            id: 'publish-readers',
+            term: 'What readers see',
+            body: 'Readers need no account. They see the published version only, never your later edits. They can search every concept, its properties and its wiki text, and open a concept at a link of its own, `/<name>/concepts/…`, that keeps working after a rename. **Open in editor** appears only for readers who are signed in here and may open the knowledge base. The start page lists every published site for people who are not signed in.',
           },
         ],
       },
@@ -649,7 +696,7 @@ export const MANUAL_TABS = [
           {
             id: 'role-admin',
             term: 'Administrators',
-            body: 'Everything, in every team, plus: enter any knowledge base, add existing users to teams, create, rename and delete knowledge bases, assign teams and their domains, and manage users and administrator rights.',
+            body: 'Everything, in every team, plus: enter any knowledge base, add existing users to teams, create, rename and delete knowledge bases, assign teams and their domains, take published sites down, and manage users and administrator rights.',
           },
           {
             id: 'role-none',
@@ -741,7 +788,7 @@ export const MANUAL_TABS = [
           {
             id: 'kb-rename',
             term: 'Rename',
-            body: '**Rename** changes the name; the web address stays the same.',
+            body: '**Rename** changes the name; the public address and the web address of the editor stay the same.',
           },
           {
             id: 'kb-delete',
@@ -756,7 +803,7 @@ export const MANUAL_TABS = [
           {
             id: 'kb-publish',
             term: 'Publishing',
-            body: 'Publishing a knowledge base for readers without an account is not in the app yet.',
+            body: 'Publishing is done in the editor, not here: see **Publishing for readers**. Deleting a knowledge base takes its site offline, and its public address is never given to another knowledge base.',
           },
         ],
       },

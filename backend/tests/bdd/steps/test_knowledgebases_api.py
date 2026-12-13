@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from pytest_bdd import parsers, scenarios, then
 
 from app.services.graph_service import GraphService
+from app.services.publication import derive_public_slug_base
 from app.services.registry_queries import relations_with_players
 from app.services.schema_provisioning import apply_schema
 from app.typebridge.generated import registry_models as R
@@ -57,7 +58,8 @@ def _create(
     assert record["schema_name"] == schema_name
     stored = state.knowledgebases.get_kb(record["kb_id"])
     assert stored is not None
-    assert stored.to_public_dict() == record
+    assert {**stored.to_public_dict(), "public_slug": state.publications.public_slug_for_kb(record["kb_id"])} == record
+    assert record["public_slug"].startswith(derive_public_slug_base(name))
     assert state.typedb.database_exists(state.typedb.config.database_name(record["slug"]))
     listed = client.get("/registry/knowledgebases", headers=headers)
     assert listed.status_code == 200, listed.text
@@ -211,7 +213,8 @@ def knowledgebase_contract(
         assert response.status_code == 200, response.text
         renamed = {**record, "name": "Music Library"}
         assert response.json() == renamed
-        assert state.knowledgebases.get_kb(record["kb_id"]).to_public_dict() == renamed
+        assert {**state.knowledgebases.get_kb(record["kb_id"]).to_public_dict(), "public_slug": record["public_slug"]} == renamed
+        assert state.publications.public_slug_for_kb(record["kb_id"]) == record["public_slug"]
         listing = client.get("/registry/knowledgebases", headers=admin)
         assert listing.status_code == 200, listing.text
         assert renamed in listing.json()

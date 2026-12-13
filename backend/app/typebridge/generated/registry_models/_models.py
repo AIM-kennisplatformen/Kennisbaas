@@ -70,6 +70,106 @@ class KnowledgebaseRef(_Reference):
             "kb_id": kb_id,
         })
 
+class PublicAddress(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"public_address\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, is_retired: IsRetired, kb_id: KbId, public_slug: PublicSlug) -> None:
+        _initialize(self, {
+            "is_retired": is_retired,
+            "kb_id": kb_id,
+            "public_slug": public_slug,
+        })
+
+class PublicAddressRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"public_address\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, public_slug: PublicSlug) -> None:
+        _initialize_reference(self, iid, {
+            "public_slug": public_slug,
+        })
+
+class PublicationState(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"publication_state\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, active_snapshot_id: ActiveSnapshotId | None = None, attempt_error_code: AttemptErrorCode | None = None, attempt_expires_at_epoch: AttemptExpiresAtEpoch | None = None, attempt_generation: AttemptGeneration | None = None, attempt_id: AttemptId | None = None, attempt_metadata_version: AttemptMetadataVersion | None = None, attempt_snapshot_id: AttemptSnapshotId | None = None, attempt_started_at_epoch: AttemptStartedAtEpoch | None = None, attempt_status: AttemptStatus | None = None, attempt_user_id: AttemptUserId | None = None, attempt_user_name: AttemptUserName | None = None, kb_id: KbId, last_published_at_epoch: LastPublishedAtEpoch | None = None, last_published_by_name: LastPublishedByName | None = None, last_published_by_user_id: LastPublishedByUserId | None = None, metadata_version: MetadataVersion, publication_generation: PublicationGeneration) -> None:
+        _initialize(self, {
+            "active_snapshot_id": active_snapshot_id,
+            "attempt_error_code": attempt_error_code,
+            "attempt_expires_at_epoch": attempt_expires_at_epoch,
+            "attempt_generation": attempt_generation,
+            "attempt_id": attempt_id,
+            "attempt_metadata_version": attempt_metadata_version,
+            "attempt_snapshot_id": attempt_snapshot_id,
+            "attempt_started_at_epoch": attempt_started_at_epoch,
+            "attempt_status": attempt_status,
+            "attempt_user_id": attempt_user_id,
+            "attempt_user_name": attempt_user_name,
+            "kb_id": kb_id,
+            "last_published_at_epoch": last_published_at_epoch,
+            "last_published_by_name": last_published_by_name,
+            "last_published_by_user_id": last_published_by_user_id,
+            "metadata_version": metadata_version,
+            "publication_generation": publication_generation,
+        })
+
+class PublicationStateRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"publication_state\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, kb_id: KbId) -> None:
+        _initialize_reference(self, iid, {
+            "kb_id": kb_id,
+        })
+
+class PublishedRecord(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"published_record\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, record_id: RecordId, record_kind: RecordKind, record_order: RecordOrder, record_payload: RecordPayload, record_uuid: RecordUuid, snapshot_id: SnapshotId) -> None:
+        _initialize(self, {
+            "record_id": record_id,
+            "record_kind": record_kind,
+            "record_order": record_order,
+            "record_payload": record_payload,
+            "record_uuid": record_uuid,
+            "snapshot_id": snapshot_id,
+        })
+
+class PublishedRecordRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"published_record\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, record_id: RecordId) -> None:
+        _initialize_reference(self, iid, {
+            "record_id": record_id,
+        })
+
+class PublishedSnapshot(_Entity):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"published_snapshot\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, *, content_digest: ContentDigest | None = None, created_at_epoch: CreatedAtEpoch, kb_id: KbId, snapshot_id: SnapshotId, snapshot_manifest: SnapshotManifest | None = None, snapshot_status: SnapshotStatus) -> None:
+        _initialize(self, {
+            "content_digest": content_digest,
+            "created_at_epoch": created_at_epoch,
+            "kb_id": kb_id,
+            "snapshot_id": snapshot_id,
+            "snapshot_manifest": snapshot_manifest,
+            "snapshot_status": snapshot_status,
+        })
+
+class PublishedSnapshotRef(_Reference):
+    __type_id__ = "{\"kind\":\"entity\",\"label\":\"published_snapshot\"}"
+    __model_form__ = "reference"
+    __slots__ = ()
+    def __init__(self, iid: str, *, snapshot_id: SnapshotId) -> None:
+        _initialize_reference(self, iid, {
+            "snapshot_id": snapshot_id,
+        })
+
 class Team(_Entity):
     __type_id__ = "{\"kind\":\"entity\",\"label\":\"team\"}"
     __model_form__ = "complete"
@@ -215,6 +315,13 @@ class TeamSubsetAssignmentRef(_Reference):
             "team_subset_assignment_id": team_subset_assignment_id,
         })
 
+class ActiveSnapshotId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"active_snapshot_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
 class AssignmentId(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"assignment_id\"}"
     __model_form__ = "complete"
@@ -222,8 +329,92 @@ class AssignmentId(_Attribute):
     def __init__(self, value: str) -> None:
         _initialize_attribute(self, value, "string")
 
+class AttemptErrorCode(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_error_code\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AttemptExpiresAtEpoch(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_expires_at_epoch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class AttemptGeneration(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_generation\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class AttemptId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AttemptMetadataVersion(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_metadata_version\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class AttemptSnapshotId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_snapshot_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AttemptStartedAtEpoch(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_started_at_epoch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class AttemptStatus(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_status\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AttemptUserId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_user_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class AttemptUserName(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"attempt_user_name\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
 class ConsumedAtEpoch(_LongAttribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"consumed_at_epoch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class ContentDigest(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"content_digest\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class CreatedAtEpoch(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"created_at_epoch\"}"
     __model_form__ = "complete"
     __slots__ = ()
     def __init__(self, value: int) -> None:
@@ -292,8 +483,36 @@ class IsPublished(_Attribute):
     def __init__(self, value: bool) -> None:
         _initialize_attribute(self, value, "boolean")
 
+class IsRetired(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"is_retired\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: bool) -> None:
+        _initialize_attribute(self, value, "boolean")
+
 class KbId(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"kb_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class LastPublishedAtEpoch(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"last_published_at_epoch\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class LastPublishedByName(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"last_published_by_name\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class LastPublishedByUserId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"last_published_by_user_id\"}"
     __model_form__ = "complete"
     __slots__ = ()
     def __init__(self, value: str) -> None:
@@ -305,6 +524,13 @@ class MembershipId(_Attribute):
     __slots__ = ()
     def __init__(self, value: str) -> None:
         _initialize_attribute(self, value, "string")
+
+class MetadataVersion(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"metadata_version\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
 
 class Name(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"name\"}"
@@ -320,8 +546,57 @@ class PasswordHash(_Attribute):
     def __init__(self, value: str) -> None:
         _initialize_attribute(self, value, "string")
 
+class PublicSlug(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"public_slug\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class PublicationGeneration(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"publication_generation\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
 class Purpose(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"purpose\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class RecordId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"record_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class RecordKind(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"record_kind\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class RecordOrder(_LongAttribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"record_order\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: int) -> None:
+        _initialize_attribute(self, value, "long")
+
+class RecordPayload(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"record_payload\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class RecordUuid(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"record_uuid\"}"
     __model_form__ = "complete"
     __slots__ = ()
     def __init__(self, value: str) -> None:
@@ -336,6 +611,27 @@ class SchemaName(_Attribute):
 
 class Slug(_Attribute):
     __type_id__ = "{\"kind\":\"attribute\",\"label\":\"slug\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class SnapshotId(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class SnapshotManifest(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"snapshot_manifest\"}"
+    __model_form__ = "complete"
+    __slots__ = ()
+    def __init__(self, value: str) -> None:
+        _initialize_attribute(self, value, "string")
+
+class SnapshotStatus(_Attribute):
+    __type_id__ = "{\"kind\":\"attribute\",\"label\":\"snapshot_status\"}"
     __model_form__ = "complete"
     __slots__ = ()
     def __init__(self, value: str) -> None:
@@ -399,9 +695,35 @@ class UserId(_Attribute):
 
 # Projection-owned dependency-first SCC link phase.
 # link-component
+_install_model(ActiveSnapshotId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"active_snapshot_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"active_snapshot_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"ActiveSnapshotId\"}"))
+# link-component
 _install_model(AssignmentId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"assignment_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"assignment_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AssignmentId\"}"))
 # link-component
+_install_model(AttemptErrorCode, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_error_code\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_error_code\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptErrorCode\"}"))
+# link-component
+_install_model(AttemptExpiresAtEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_expires_at_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_expires_at_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptExpiresAtEpoch\"}"))
+# link-component
+_install_model(AttemptGeneration, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_generation\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_generation\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptGeneration\"}"))
+# link-component
+_install_model(AttemptId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptId\"}"))
+# link-component
+_install_model(AttemptMetadataVersion, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_metadata_version\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_metadata_version\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptMetadataVersion\"}"))
+# link-component
+_install_model(AttemptSnapshotId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_snapshot_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_snapshot_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptSnapshotId\"}"))
+# link-component
+_install_model(AttemptStartedAtEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_started_at_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_started_at_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptStartedAtEpoch\"}"))
+# link-component
+_install_model(AttemptStatus, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_status\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_status\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptStatus\"}"))
+# link-component
+_install_model(AttemptUserId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptUserId\"}"))
+# link-component
+_install_model(AttemptUserName, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_name\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_name\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"AttemptUserName\"}"))
+# link-component
 _install_model(ConsumedAtEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"consumed_at_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"consumed_at_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"ConsumedAtEpoch\"}"))
+# link-component
+_install_model(ContentDigest, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"content_digest\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"content_digest\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"ContentDigest\"}"))
+# link-component
+_install_model(CreatedAtEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"created_at_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"created_at_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"CreatedAtEpoch\"}"))
 # link-component
 _install_model(Digest, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"digest\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"digest\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Digest\"}"))
 # link-component
@@ -421,19 +743,57 @@ _install_model(IsOwner, None, _load_mapping("{\"complete_read\":{\"fields\":[],\
 # link-component
 _install_model(IsPublished, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"boolean\"},\"id\":{\"kind\":\"attribute\",\"label\":\"is_published\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"is_published\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"IsPublished\"}"))
 # link-component
+_install_model(IsRetired, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"boolean\"},\"id\":{\"kind\":\"attribute\",\"label\":\"is_retired\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"is_retired\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"IsRetired\"}"))
+# link-component
 _install_model(KbId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"KbId\"}"))
 # link-component
+_install_model(LastPublishedAtEpoch, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_at_epoch\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"last_published_at_epoch\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"LastPublishedAtEpoch\"}"))
+# link-component
+_install_model(LastPublishedByName, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_name\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_name\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"LastPublishedByName\"}"))
+# link-component
+_install_model(LastPublishedByUserId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_user_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_user_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"LastPublishedByUserId\"}"))
+# link-component
 _install_model(MembershipId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"membership_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"membership_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"MembershipId\"}"))
+# link-component
+_install_model(MetadataVersion, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"metadata_version\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"metadata_version\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"MetadataVersion\"}"))
 # link-component
 _install_model(Name, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"name\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"name\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Name\"}"))
 # link-component
 _install_model(PasswordHash, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"password_hash\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"password_hash\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"PasswordHash\"}"))
 # link-component
+_install_model(PublicSlug, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"public_slug\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"public_slug\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"PublicSlug\"}"))
+# link-component
+_install_model(PublicAddress, PublicAddressRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"is_retired\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"public_slug\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"is_retired\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"public_slug\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"public_address\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"id\":{\"attribute\":\"is_retired\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"is_retired\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"unique\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}}},\"value\":{\"kind\":\"presence\"}},{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"kb_id\",\"unique\":true},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"id\":{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"public_slug\",\"unique\":true}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"public_address\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"public_slug\",\"owner\":{\"kind\":\"entity\",\"label\":\"public_address\"}}],\"target_name\":\"PublicAddressRef\"},\"target_name\":\"PublicAddress\"}"))
+# link-component
+_install_model(PublicationGeneration, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"publication_generation\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"publication_generation\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"PublicationGeneration\"}"))
+# link-component
+_install_model(PublicationState, PublicationStateRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"active_snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_error_code\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_expires_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_generation\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_metadata_version\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_started_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_status\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_name\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_name\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_user_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"metadata_version\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"publication_generation\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"active_snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_error_code\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_expires_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_generation\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_metadata_version\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_started_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_status\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"attempt_user_name\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_name\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"last_published_by_user_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"metadata_version\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"publication_generation\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"publication_state\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"active_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"active_snapshot_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_error_code\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_error_code\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_expires_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_expires_at_epoch\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_generation\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_metadata_version\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_snapshot_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_started_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_started_at_epoch\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_status\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_user_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"attempt_user_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"attempt_user_name\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"kb_id\",\"unique\":true},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"last_published_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"last_published_at_epoch\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"last_published_by_name\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"last_published_by_name\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"last_published_by_user_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"last_published_by_user_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"metadata_version\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"metadata_version\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"id\":{\"attribute\":\"publication_generation\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"publication_generation\",\"unique\":false}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"publication_state\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"publication_state\"}}],\"target_name\":\"PublicationStateRef\"},\"target_name\":\"PublicationState\"}"))
+# link-component
 _install_model(Purpose, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"purpose\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"purpose\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Purpose\"}"))
+# link-component
+_install_model(RecordId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"record_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"record_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"RecordId\"}"))
+# link-component
+_install_model(RecordKind, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"record_kind\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"record_kind\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"RecordKind\"}"))
+# link-component
+_install_model(RecordOrder, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"long\"},\"id\":{\"kind\":\"attribute\",\"label\":\"record_order\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"record_order\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"RecordOrder\"}"))
+# link-component
+_install_model(RecordPayload, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"record_payload\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"record_payload\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"RecordPayload\"}"))
+# link-component
+_install_model(RecordUuid, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"record_uuid\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"record_uuid\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"RecordUuid\"}"))
 # link-component
 _install_model(SchemaName, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"schema_name\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"schema_name\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"SchemaName\"}"))
 # link-component
 _install_model(Slug, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"slug\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"slug\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Slug\"}"))
+# link-component
+_install_model(SnapshotId, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"SnapshotId\"}"))
+# link-component
+_install_model(PublishedRecord, PublishedRecordRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_kind\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_order\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_payload\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_uuid\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_kind\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_order\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_payload\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"record_uuid\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"published_record\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"record_id\",\"unique\":true},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"record_kind\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"record_kind\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"record_order\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"record_order\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"record_payload\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"record_payload\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"record_uuid\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"record_uuid\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"id\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"snapshot_id\",\"unique\":false}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"published_record\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"record_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_record\"}}],\"target_name\":\"PublishedRecordRef\"},\"target_name\":\"PublishedRecord\"}"))
+# link-component
+_install_model(SnapshotManifest, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_manifest\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"snapshot_manifest\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"SnapshotManifest\"}"))
+# link-component
+_install_model(SnapshotStatus, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_status\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"snapshot_status\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"SnapshotStatus\"}"))
+# link-component
+_install_model(PublishedSnapshot, PublishedSnapshotRef, _load_mapping("{\"complete_read\":{\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"content_digest\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"created_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_manifest\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_status\"}}}}],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"content_digest\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"created_at_epoch\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"kb_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_id\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"token\":{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_manifest\"}}}},{\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"token\":{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"value\":{\"kind\":\"model\",\"value\":{\"form\":\"complete\",\"id\":{\"kind\":\"attribute\",\"label\":\"snapshot_status\"}}}}],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":null},\"id\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"},\"query_tokens\":{\"fields\":[{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"content_digest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"content_digest\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"created_at_epoch\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"created_at_epoch\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"kb_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"kb_id\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"key\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"presence\"}}],\"declaring_id\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":true,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"snapshot_id\",\"unique\":true},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"}}}],\"declaring_id\":{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"snapshot_manifest\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"0\"},\"container\":\"scalar\",\"required\":false},\"target_name\":\"snapshot_manifest\",\"unique\":false},{\"annotations\":[{\"id\":{\"kind\":{\"kind\":\"card\"},\"subject\":{\"kind\":\"owns\",\"value\":{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}}},\"value\":{\"kind\":\"cardinality\",\"value\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"}}}],\"declaring_id\":{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"id\":{\"attribute\":\"snapshot_status\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"key\":false,\"multiplicity\":{\"cardinality\":{\"kind\":\"cardinality\",\"max\":\"1\",\"min\":\"1\"},\"container\":\"scalar\",\"required\":true},\"target_name\":\"snapshot_status\",\"unique\":false}],\"roles\":[],\"type_id\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}},\"reference_read\":{\"construction_policy\":\"key_fallback\",\"key_fields\":[{\"attribute\":\"snapshot_id\",\"owner\":{\"kind\":\"entity\",\"label\":\"published_snapshot\"}}],\"target_name\":\"PublishedSnapshotRef\"},\"target_name\":\"PublishedSnapshot\"}"))
 # link-component
 _install_model(Status, None, _load_mapping("{\"complete_read\":{\"fields\":[],\"nominal_upcasts\":[],\"role_upcasts\":[],\"roles\":[]},\"create\":{\"enabled\":true,\"fields\":[],\"roles\":[]},\"declaration\":{\"annotations\":[],\"direct_fields\":[],\"direct_plays\":[],\"direct_roles\":[],\"direct_sub\":null,\"is_abstract\":false,\"is_constructible\":true,\"parent\":null,\"value_annotations\":[],\"value_type\":\"string\"},\"id\":{\"kind\":\"attribute\",\"label\":\"status\"},\"query_tokens\":{\"fields\":[],\"roles\":[],\"type_id\":{\"kind\":\"attribute\",\"label\":\"status\"}},\"reference_read\":{\"construction_policy\":\"iid_only\",\"key_fields\":[],\"target_name\":null},\"target_name\":\"Status\"}"))
 # link-component
@@ -470,6 +830,10 @@ _install_runtime_projection(
         (CredentialToken, CredentialTokenRef),
         (GraphSubsetValue, GraphSubsetValueRef),
         (Knowledgebase, KnowledgebaseRef),
+        (PublicAddress, PublicAddressRef),
+        (PublicationState, PublicationStateRef),
+        (PublishedRecord, PublishedRecordRef),
+        (PublishedSnapshot, PublishedSnapshotRef),
         (Team, TeamRef),
         (User, UserRef),
         (Invitation, InvitationRef),
@@ -477,8 +841,21 @@ _install_runtime_projection(
         (Membership, MembershipRef),
         (TeamKnowledgebaseAssignment, TeamKnowledgebaseAssignmentRef),
         (TeamSubsetAssignment, TeamSubsetAssignmentRef),
+        (ActiveSnapshotId, None),
         (AssignmentId, None),
+        (AttemptErrorCode, None),
+        (AttemptExpiresAtEpoch, None),
+        (AttemptGeneration, None),
+        (AttemptId, None),
+        (AttemptMetadataVersion, None),
+        (AttemptSnapshotId, None),
+        (AttemptStartedAtEpoch, None),
+        (AttemptStatus, None),
+        (AttemptUserId, None),
+        (AttemptUserName, None),
         (ConsumedAtEpoch, None),
+        (ContentDigest, None),
+        (CreatedAtEpoch, None),
         (Digest, None),
         (Email, None),
         (ExpiresAtEpoch, None),
@@ -488,13 +865,28 @@ _install_runtime_projection(
         (IsAdmin, None),
         (IsOwner, None),
         (IsPublished, None),
+        (IsRetired, None),
         (KbId, None),
+        (LastPublishedAtEpoch, None),
+        (LastPublishedByName, None),
+        (LastPublishedByUserId, None),
         (MembershipId, None),
+        (MetadataVersion, None),
         (Name, None),
         (PasswordHash, None),
+        (PublicSlug, None),
+        (PublicationGeneration, None),
         (Purpose, None),
+        (RecordId, None),
+        (RecordKind, None),
+        (RecordOrder, None),
+        (RecordPayload, None),
+        (RecordUuid, None),
         (SchemaName, None),
         (Slug, None),
+        (SnapshotId, None),
+        (SnapshotManifest, None),
+        (SnapshotStatus, None),
         (Status, None),
         (SubjectEmail, None),
         (SubsetLabel, None),

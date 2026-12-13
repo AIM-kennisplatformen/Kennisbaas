@@ -1,5 +1,7 @@
 # 034: Search-First Neighbourhood Reading
 
+> **Superseded.** This story describes the DEMAND Knowledge Cloud at `/cloud.html`, which is retired and answers `404`. The [published site](../plans/published-site-spec.md) replaces it. It keeps the search-first idea: search covers titles, descriptions, fields, and full wiki text across the whole site, and a result opens its concept with its direct relationships, with stored direction visible, at a shareable `/concepts/<uuid>` address. The depth 1 or 2 choice is not part of it. The text below is the prototype's history.
+
 ## User Story
 
 **As a** knowledge platform user who knows roughly what I am looking for,

@@ -9,7 +9,7 @@ import { getYjsEntityByLabel, waitForYjsEntityByLabel } from '../support/yjs-hel
  * Step definitions for story 031 — Back-Navigation via Client-Side Routing.
  *
  * The CCN (currently central node) lives in the URL as
- * `/kb/:slug/node/:conceptUuid`; clearing it navigates to `/kb/:slug`.
+ * `/:publicSlug/editor/concepts/:conceptUuid`; clearing it navigates to `/:publicSlug/editor`.
  * These steps drive node focus, browser Back/Forward, deep links, and assert
  * both the URL and the resulting CCN.
  */
@@ -25,16 +25,8 @@ const CREATED_KNOWLEDGEBASE_ALLOWANCE_MS = 20_000;
 const renamedNodes = new WeakMap<object, { id: string; label: string }>();
 const switcherEntries = new WeakMap<object, WorkspaceEntry[]>();
 
-function knowledgebaseRootPath(kbSlug: string): string {
-  return `/kb/${encodeURIComponent(kbSlug)}`;
-}
-
-function nodePath(kbSlug: string, conceptUuid: string): string {
-  return `/kb/${encodeURIComponent(kbSlug)}/node/${encodeURIComponent(conceptUuid)}`;
-}
-
 function routeConceptUuid(pathname: string): string | null {
-  const match = /\/node\/([^/]+)$/.exec(pathname);
+  const match = /\/concepts\/([^/]+)$/.exec(pathname);
   return match ? decodeURIComponent(match[1]) : null;
 }
 
@@ -94,8 +86,8 @@ When('I focus the node titled {string}', async ({ graphPage, page }, title: stri
   await graphPage.clickNodeByLabel(title);
   await expect(graphPage.detailPanel).toBeVisible();
   await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(uuid);
-  await expect.poll(() => new URL(page.url()).pathname, POLL)
-    .toBe(nodePath(graphPage.kbSlug, uuid));
+  const expectedPath = await graphPage.editorPath(uuid);
+  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(expectedPath);
   await graphPage.waitForViewportStable();
 });
 
@@ -140,14 +132,29 @@ When('I choose to switch knowledgebase', async ({ page }) => {
 
 When('I open the deep link for node {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await page.goto(new URL(nodePath(graphPage.kbSlug, uuid), page.url()).toString());
+  await page.goto(new URL(await graphPage.editorPath(uuid), page.url()).toString());
   await graphPage.waitForGraphLoaded();
   await waitForRouteApplied(graphPage);
 });
 
 When('I open a deep link for a non-existent node', async ({ graphPage, page }) => {
-  const path = nodePath(graphPage.kbSlug, randomUUID());
+  const path = await graphPage.editorPath(randomUUID());
   await page.goto(new URL(path, page.url()).toString());
+  await graphPage.waitForGraphLoaded();
+});
+
+// The old editor links keep working: they resolve the editor slug and land on the new editor URL.
+When('I open the legacy editor link for node {string}', async ({ graphPage, page }, title: string) => {
+  const uuid = await uuidForLabel(page, title);
+  const legacyPath = `/kb/${encodeURIComponent(graphPage.kbSlug)}/node/${encodeURIComponent(uuid)}`;
+  await page.goto(new URL(legacyPath, page.url()).toString());
+  await graphPage.waitForGraphLoaded();
+  await waitForRouteApplied(graphPage);
+});
+
+When('I open the legacy editor link for the knowledgebase', async ({ graphPage, page }) => {
+  const legacyPath = `/kb/${encodeURIComponent(graphPage.kbSlug)}`;
+  await page.goto(new URL(legacyPath, page.url()).toString());
   await graphPage.waitForGraphLoaded();
 });
 
@@ -173,25 +180,26 @@ When('I rename node {string} to {string}', async ({ graphPage, page, scenarioKey
 
 Then('the URL should reference the node titled {string}', async ({ graphPage, page }, title: string) => {
   const uuid = await uuidForLabel(page, title);
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(nodePath(graphPage.kbSlug, uuid));
+  const expectedPath = await graphPage.editorPath(uuid);
+  await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(expectedPath);
 });
 
 Then(
   'the URL should match the canonical route {string} for node {string}',
   async ({ graphPage, page }, routeTemplate: string, title: string) => {
-    expect(routeTemplate).toBe('/kb/:slug/node/:conceptUuid');
+    expect(routeTemplate).toBe('/:publicSlug/editor/concepts/:conceptUuid');
     const uuid = await uuidForLabel(page, title);
-    await expect.poll(() => new URL(page.url()).pathname, POLL)
-      .toBe(nodePath(graphPage.kbSlug, uuid));
+    const expectedPath = await graphPage.editorPath(uuid);
+    await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(expectedPath);
   },
 );
 
 Then(
   'the URL should match the canonical knowledgebase root route {string}',
   async ({ graphPage, page }, routeTemplate: string) => {
-    expect(routeTemplate).toBe('/kb/:slug');
-    await expect.poll(() => new URL(page.url()).pathname, POLL)
-      .toBe(knowledgebaseRootPath(graphPage.kbSlug));
+    expect(routeTemplate).toBe('/:publicSlug/editor');
+    const expectedPath = await graphPage.editorPath();
+    await expect.poll(() => new URL(page.url()).pathname, POLL).toBe(expectedPath);
   },
 );
 
@@ -202,8 +210,8 @@ Then('node {string} is the current central node', async ({ graphPage, page }, ti
 
 Then('no node is the current central node', async ({ graphPage }) => {
   await expect.poll(() => graphPage.isDetailPanelVisible(), POLL).toBe(false);
-  await expect.poll(() => new URL(graphPage.page.url()).pathname, POLL)
-    .toBe(knowledgebaseRootPath(graphPage.kbSlug));
+  const expectedPath = await graphPage.editorPath();
+  await expect.poll(() => new URL(graphPage.page.url()).pathname, POLL).toBe(expectedPath);
 });
 
 Then('no application error is shown', async ({ graphPage, page }) => {

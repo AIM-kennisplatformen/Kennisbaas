@@ -28,7 +28,12 @@ RUN test -n "$VITE_BACKEND_URL" \
 
 FROM nginx:stable-alpine AS production
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The official image renders /etc/nginx/templates/*.template into
+# /etc/nginx/conf.d at startup. Only PUBLISHED_SITE_UPSTREAM is substituted, so
+# Nginx variables such as $uri and $request_uri stay intact.
+ENV PUBLISHED_SITE_UPSTREAM=http://backend:8000 \
+    NGINX_ENVSUBST_FILTER=^PUBLISHED_SITE_UPSTREAM$
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 5173

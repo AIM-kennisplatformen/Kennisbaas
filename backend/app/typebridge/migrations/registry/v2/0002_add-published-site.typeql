@@ -1,0 +1,374 @@
+define
+entity public_address;
+
+define
+entity publication_state;
+
+define
+entity published_record;
+
+define
+entity published_snapshot;
+
+define
+attribute active_snapshot_id;
+
+define
+attribute attempt_error_code;
+
+define
+attribute attempt_expires_at_epoch;
+
+define
+attribute attempt_generation;
+
+define
+attribute attempt_id;
+
+define
+attribute attempt_metadata_version;
+
+define
+attribute attempt_snapshot_id;
+
+define
+attribute attempt_started_at_epoch;
+
+define
+attribute attempt_status;
+
+define
+attribute attempt_user_id;
+
+define
+attribute attempt_user_name;
+
+define
+attribute content_digest;
+
+define
+attribute created_at_epoch;
+
+define
+attribute is_retired;
+
+define
+attribute last_published_at_epoch;
+
+define
+attribute last_published_by_name;
+
+define
+attribute last_published_by_user_id;
+
+define
+attribute metadata_version;
+
+define
+attribute public_slug;
+
+define
+attribute publication_generation;
+
+define
+attribute record_id;
+
+define
+attribute record_kind;
+
+define
+attribute record_order;
+
+define
+attribute record_payload;
+
+define
+attribute record_uuid;
+
+define
+attribute snapshot_id;
+
+define
+attribute snapshot_manifest;
+
+define
+attribute snapshot_status;
+
+define
+active_snapshot_id value string;
+
+define
+attempt_error_code value string;
+
+define
+attempt_expires_at_epoch value integer;
+
+define
+attempt_generation value integer;
+
+define
+attempt_id value string;
+
+define
+attempt_metadata_version value integer;
+
+define
+attempt_snapshot_id value string;
+
+define
+attempt_started_at_epoch value integer;
+
+define
+attempt_status value string;
+
+define
+attempt_user_id value string;
+
+define
+attempt_user_name value string;
+
+define
+content_digest value string;
+
+define
+created_at_epoch value integer;
+
+define
+is_retired value boolean;
+
+define
+last_published_at_epoch value integer;
+
+define
+last_published_by_name value string;
+
+define
+last_published_by_user_id value string;
+
+define
+metadata_version value integer;
+
+define
+public_slug value string;
+
+define
+publication_generation value integer;
+
+define
+record_id value string;
+
+define
+record_kind value string;
+
+define
+record_order value integer;
+
+define
+record_payload value string;
+
+define
+record_uuid value string;
+
+define
+snapshot_id value string;
+
+define
+snapshot_manifest value string;
+
+define
+snapshot_status value string;
+
+define
+public_address owns is_retired;
+
+define
+public_address owns kb_id;
+
+define
+public_address owns public_slug;
+
+define
+publication_state owns active_snapshot_id;
+
+define
+publication_state owns attempt_error_code;
+
+define
+publication_state owns attempt_expires_at_epoch;
+
+define
+publication_state owns attempt_generation;
+
+define
+publication_state owns attempt_id;
+
+define
+publication_state owns attempt_metadata_version;
+
+define
+publication_state owns attempt_snapshot_id;
+
+define
+publication_state owns attempt_started_at_epoch;
+
+define
+publication_state owns attempt_status;
+
+define
+publication_state owns attempt_user_id;
+
+define
+publication_state owns attempt_user_name;
+
+define
+publication_state owns kb_id;
+
+define
+publication_state owns last_published_at_epoch;
+
+define
+publication_state owns last_published_by_name;
+
+define
+publication_state owns last_published_by_user_id;
+
+define
+publication_state owns metadata_version;
+
+define
+publication_state owns publication_generation;
+
+define
+published_record owns record_id;
+
+define
+published_record owns record_kind;
+
+define
+published_record owns record_order;
+
+define
+published_record owns record_payload;
+
+define
+published_record owns record_uuid;
+
+define
+published_record owns snapshot_id;
+
+define
+published_snapshot owns content_digest;
+
+define
+published_snapshot owns created_at_epoch;
+
+define
+published_snapshot owns kb_id;
+
+define
+published_snapshot owns snapshot_id;
+
+define
+published_snapshot owns snapshot_manifest;
+
+define
+published_snapshot owns snapshot_status;
+
+define
+public_address owns is_retired @card(1..1);
+
+define
+public_address owns kb_id @unique;
+
+define
+public_address owns kb_id @card(1..1);
+
+define
+public_address owns public_slug @key;
+
+define
+publication_state owns active_snapshot_id @card(0..1);
+
+define
+publication_state owns attempt_error_code @card(0..1);
+
+define
+publication_state owns attempt_expires_at_epoch @card(0..1);
+
+define
+publication_state owns attempt_generation @card(0..1);
+
+define
+publication_state owns attempt_id @card(0..1);
+
+define
+publication_state owns attempt_metadata_version @card(0..1);
+
+define
+publication_state owns attempt_snapshot_id @card(0..1);
+
+define
+publication_state owns attempt_started_at_epoch @card(0..1);
+
+define
+publication_state owns attempt_status @card(0..1);
+
+define
+publication_state owns attempt_user_id @card(0..1);
+
+define
+publication_state owns attempt_user_name @card(0..1);
+
+define
+publication_state owns kb_id @key;
+
+define
+publication_state owns last_published_at_epoch @card(0..1);
+
+define
+publication_state owns last_published_by_name @card(0..1);
+
+define
+publication_state owns last_published_by_user_id @card(0..1);
+
+define
+publication_state owns metadata_version @card(1..1);
+
+define
+publication_state owns publication_generation @card(1..1);
+
+define
+published_record owns record_id @key;
+
+define
+published_record owns record_kind @card(1..1);
+
+define
+published_record owns record_order @card(1..1);
+
+define
+published_record owns record_payload @card(1..1);
+
+define
+published_record owns record_uuid @card(1..1);
+
+define
+published_record owns snapshot_id @card(1..1);
+
+define
+published_snapshot owns content_digest @card(0..1);
+
+define
+published_snapshot owns created_at_epoch @card(1..1);
+
+define
+published_snapshot owns kb_id @card(1..1);
+
+define
+published_snapshot owns snapshot_id @key;
+
+define
+published_snapshot owns snapshot_manifest @card(0..1);
+
+define
+published_snapshot owns snapshot_status @card(1..1);

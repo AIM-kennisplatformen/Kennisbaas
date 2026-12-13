@@ -11,6 +11,7 @@ import {
   flushKnowledgebaseDocument,
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
+import { editorPath, readPublicSlug } from '../support/published-site';
 
 /** API-driven knowledgebase, assignment, entry, and migration steps. */
 
@@ -537,7 +538,7 @@ When(
       adminContext: true,
     };
     await workspaceFactory.installEntry(page, entry);
-    await page.goto(`/kb/${knowledgebase.slug}`);
+    await page.goto(editorPath(await readPublicSlug(knowledgebase.kbId, admin.token)));
   },
 );
 
@@ -698,7 +699,7 @@ Then('the teams management drawer should not be visible', async ({ page }) => {
 });
 
 Then('the URL should contain the teams panel state', async ({ page }) => {
-  await expect(page).toHaveURL(/\/kb\/music\?panel=teams$/);
+  await expect(page).toHaveURL(/\/music\/editor\?panel=teams$/);
 });
 
 When('they close the management drawer', async ({ page }) => {

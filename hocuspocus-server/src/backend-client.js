@@ -9,6 +9,14 @@ function sanitizeResponseBody(body) {
     .slice(0, MAX_ERROR_BODY_LENGTH);
 }
 
+// Contract errors carry `detail.errorCode`; anything else stays unclassified.
+function parseBackendErrorCode(body) {
+  try {
+    const code = JSON.parse(body)?.detail?.errorCode;
+    return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : null;
+  } catch { return null; }
+}
+
 function normalizeGraph(payload) {
   if (!Array.isArray(payload?.concepts) || !Array.isArray(payload?.arrows)) {
     throw new Error('Structured graph response must contain concepts and arrows arrays');
@@ -54,9 +62,13 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
     }
 
     if (!response.ok) {
-      const responseBody = sanitizeResponseBody(await response.text().catch(() => ''));
+      const rawBody = await response.text().catch(() => '');
+      const responseBody = sanitizeResponseBody(rawBody);
       const suffix = responseBody ? `: ${responseBody}` : '';
       const error = new Error(`Backend request failed (${method} ${path}): HTTP ${response.status}${suffix}`);
+      error.status = response.status;
+      const backendErrorCode = parseBackendErrorCode(rawBody);
+      if (backendErrorCode) error.backendErrorCode = backendErrorCode;
       if (response.status === 409) {
         try {
           if (JSON.parse(responseBody)?.detail?.errorCode === 'ACTIVITY_BACKEND_INCOMPATIBLE') {
@@ -94,6 +106,15 @@ export function createBackendClient({ backendUrl, serviceToken, fetchImpl = fetc
         method: 'POST',
         body: batch,
       });
+    },
+
+    async capturePublication(kbSlug, attemptId, body) {
+      const payload = await request(
+        `/internal/knowledgebases/${encodeURIComponent(kbSlug)}/publication/attempts/${encodeURIComponent(attemptId)}/capture`,
+        { method: 'POST', body },
+      );
+      if (payload?.status !== 'captured') throw new Error('Backend capture response must report status "captured"');
+      return payload;
     },
 
     fetchConceptTemplates(kbSlug) {

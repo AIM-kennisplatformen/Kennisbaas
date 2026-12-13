@@ -5,7 +5,8 @@
 # - typedb: Graph database for persistent storage
 # - backend: FastAPI + TypeDB model layer
 # - hocuspocus: Y.js WebSocket server for real-time collaboration
-# - frontend: Production React Flow + Lexical static bundle (Nginx)
+# - frontend: Production React Flow + Lexical static bundle (Nginx); also the
+#   single origin that routes published sites (/<public-slug>) to the backend
 #
 # ─────────────────────────────────────────────────────────────────────────────
 # DEPLOYMENT vs LOCAL configuration
@@ -100,6 +101,17 @@ services:
       SMTP_USE_TLS: "true"
       EMAIL_FROM: "${EMAIL_FROM:-Kennisbaas <no-reply@kennisbaas.local>}"
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-https://kennisbaas.demopreview.nl}
+      # Published site: https://<frontend host>/<public-slug>, served by this
+      # backend behind the frontend (Nginx), which forwards those paths here.
+      # BACKEND_PUBLIC_URL is the browser-visible API base (the frontend's
+      # VITE_BACKEND_URL); it only feeds the published pages' CSP. The reader
+      # bundle comes from the frontend origin; the backend reads its Vite
+      # manifest over the Compose network.
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}}
+      PUBLIC_SITE_ASSET_MANIFEST_URL: ${PUBLIC_SITE_ASSET_MANIFEST_URL:-http://frontend:5173/.vite/manifest.json}
+      PUBLIC_SITE_ASSET_MODE: ${PUBLIC_SITE_ASSET_MODE:-manifest}
+      PUBLISHING_MODE: ${PUBLISHING_MODE:-all}
+      PUBLISHING_PILOT_KB_IDS: ${PUBLISHING_PILOT_KB_IDS:-}
     depends_on:
       typedb:
         condition: service_healthy
@@ -197,6 +209,11 @@ services:
         VITE_HOCUSPOCUS_STATUS_URL: ${VITE_HOCUSPOCUS_STATUS_URL:-https://collab-status.kennisbaas.demopreview.nl}
         VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
         VITE_BACKEND_URL: ${VITE_BACKEND_URL:-https://api.kennisbaas.demopreview.nl}
+    environment:
+      # Nginx forwards published-site paths (/<public-slug>/..., /robots.txt,
+      # /sitemap.xml) to this upstream under /published. The Vite dev server in
+      # the local override uses PUBLISHED_SITE_PROXY_TARGET instead.
+      PUBLISHED_SITE_UPSTREAM: ${PUBLISHED_SITE_UPSTREAM:-http://backend:8000}
     ports:
       - "${HOST_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_HOST_PORT:-${PORT_PREFIX:-}5173}:5173"
     restart: "unless-stopped"

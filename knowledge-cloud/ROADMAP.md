@@ -1,3 +1,5 @@
+> **Dit prototype is stopgezet.** De Knowledge Cloud (`/cloud.html`, gebouwd uit `cloud.template.html`) bestaat niet meer; `/cloud.html` geeft `404`. De gepubliceerde site vervangt hem: elke kennisbank krijgt een eigen adres met een momentopname die iemand met volledige toegang publiceert. Zie [de specificatie](../plans/published-site-spec.md) en [ARCHITECTURE.md](../ARCHITECTURE.md#published-site-components). De tekst hieronder is historie en beschrijft het prototype zoals het was; bestanden die hij noemt (`build.py`, `cloud.template.html`, `e2e.mjs`) zijn verwijderd.
+
 # Knowledge Cloud — afvinkplan
 
 Verkenningsview voor de DEMAND-kennisgraaf, naast de graph+wiki-editor van Robert.

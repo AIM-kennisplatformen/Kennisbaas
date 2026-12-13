@@ -233,7 +233,7 @@ async function openFixture(body, options) {
   }], relationships: [], edges: [] });
   fixture.initial = enqueue(body, options);
   installHandlers();
-  screen = await render(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}>
+  screen = await render(<MemoryRouter initialEntries={['/music/editor']}><Provider store={fixture.store}>
     <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: 'reader-generation' }}><SharedDrawer /></YjsContext.Provider>
   </Provider></MemoryRouter>);
   await expect.poll(() => fixture.store.get(schemaReadinessAtom).ready).toBe(true);
@@ -347,7 +347,7 @@ async function openLiveFixture() {
   };
   fixture.store.set(initializeEntitiesAtom, { entities: [{ concept_uuid: targetIds[1], type_name: 'musician',
     label: 'Nina Simone', has_wiki: false, birth_year: 1933, birth_place: 'Tryon', position_x: 100, position_y: 100 }], relationships: [], edges: [] });
-  await screen.rerender(<MemoryRouter initialEntries={['/kb/music']}><Provider store={fixture.store}>
+  await screen.rerender(<MemoryRouter initialEntries={['/music/editor']}><Provider store={fixture.store}>
     <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: 'reader-generation' }}><SharedDrawer /></YjsContext.Provider>
   </Provider></MemoryRouter>);
 }

@@ -371,7 +371,7 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed, { searchBox
   });
   if (searchBox) {
     screen = await render(
-      <MemoryRouter initialEntries={[`/kb/music?team_id=${TEAM_ID}`]}>
+      <MemoryRouter initialEntries={[`/music/editor?team_id=${TEAM_ID}`]}>
         <GraphWorkspace searchBox initialEntities={entities} initialEdges={[]} initialOpenId={null} schemaContext={schemaContext} />
       </MemoryRouter>,
     );
@@ -382,7 +382,7 @@ async function openWorkspace(includeUnfinished, feed = retainedFeed, { searchBox
   store.set(initializeEntitiesAtom, { entities, relationships: [], edges: [] });
   onSelectNode = vi.fn();
   screen = await render(
-    <MemoryRouter initialEntries={[`/kb/music?team_id=${TEAM_ID}`]}>
+    <MemoryRouter initialEntries={[`/music/editor?team_id=${TEAM_ID}`]}>
       <Provider store={store}><YjsContext.Provider value={{ provider: fixtureProvider, roomGeneration: 'lifecycle-component-generation' }}><SharedDrawer onSelectNode={onSelectNode} /></YjsContext.Provider></Provider>
     </MemoryRouter>,
   );
@@ -419,7 +419,7 @@ function currentContent() {
   };
 }
 function navigationSurface() {
-  return <MemoryRouter initialEntries={['/kb/music']}><GraphWorkspace {...navigationFixture.props} /></MemoryRouter>;
+  return <MemoryRouter initialEntries={['/music/editor']}><GraphWorkspace {...navigationFixture.props} /></MemoryRouter>;
 }
 async function openNavigation(kind = 'concept', { blocked = false, bulk = false, unavailable = null, history = null, selectedId = NINA_ID } = {}) {
   const feed = history ?? (bulk ? selectedMovementFeed('movement') : kind === 'wiki' ? wikiFeed()

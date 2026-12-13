@@ -86,8 +86,8 @@ function Label({ x, y, children, size = 5, color = C.inkSoft, anchor = 'middle',
 }
 
 const DRAWINGS = {
-  // The editor at a glance: panel left, map behind, identity top right,
-  // status bottom left, grouped action bar and protruding help book bottom right.
+  // The editor at a glance: panel left, map behind, publish control and identity
+  // top right, status bottom left, grouped action bar and protruding help book bottom right.
   screen: () => (
     <>
       <rect x={4} y={4} width={124} height={56} rx={3} fill="#fff" stroke={C.rule} />
@@ -96,6 +96,10 @@ const DRAWINGS = {
       <rect x={12} y={16} width={24} height={2.5} rx={1} fill={C.ink} opacity={0.75} />
       {[22, 26, 30, 34].map((y) => <rect key={y} x={12} y={y} width={y === 34 ? 18 : 28} height={1.4} rx={0.7} fill={C.muted} />)}
       <Label x={27} y={49} size={4.4}>panel</Label>
+      <rect x={48} y={8} width={34} height={9} rx={2} fill="#fff" stroke={C.slate} strokeWidth={0.75} />
+      <circle cx={53} cy={12.5} r={2} fill="none" stroke={C.inkSoft} strokeWidth={0.5} />
+      <rect x={57} y={9.5} width={23} height={6} rx={1.5} fill={C.typeA} />
+      <Label x={68.5} y={13.9} size={4.4} color="#fff" weight={600}>Publish</Label>
       <rect x={86} y={8} width={38} height={9} rx={2} fill="#fff" stroke={C.slate} strokeWidth={0.75} />
       <rect x={89} y={11} width={16} height={1.6} rx={0.8} fill={C.inkSoft} />
       <circle cx={116} cy={12.5} r={3.5} fill="#14b8a6" />

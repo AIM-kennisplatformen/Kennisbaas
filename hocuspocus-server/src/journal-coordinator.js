@@ -41,6 +41,7 @@ export function createJournalCoordinator({
   const accepting = new Map();
   const recovering = new Set();
   const releasedBackupOwners = new Set();
+  const holds = new Map();
   let backupOwnership = null;
   let backupGeneration = 0;
   const waiters = new Set();
@@ -98,8 +99,13 @@ export function createJournalCoordinator({
     if (timers.has(key)) { clearTimeout(timers.get(key)); timers.delete(key); }
     const pump = (async () => {
       while (!closing) {
+        if (holds.get(key)?.limitSequence === null) break;
         const next = await call('next', { kb_id: kbId, data_epoch: epoch });
         if (!next) break;
+        // A publication hold may arrive while the read was in flight. The
+        // check is synchronous with the decision to project this batch.
+        const hold = holds.get(key);
+        if (hold && (hold.limitSequence === null || next.batch.sequence > hold.limitSequence)) break;
         const started = performance.now();
         const queueMs = Date.now() - Date.parse(next.accepted_at);
         const response = await backendClient.applyDelta(next.slug, next.batch);
@@ -136,6 +142,15 @@ export function createJournalCoordinator({
       }
     }).finally(() => { pumps.delete(key); });
     pumps.set(key, settlement);
+  }
+  function resumeProjection(kbId, epoch) {
+    const running = pumps.get(streamKey(kbId, epoch));
+    // A pump that already decided to stop must settle before a new one starts.
+    if (running) void running.then(() => kick(kbId, epoch));
+    else kick(kbId, epoch);
+  }
+  function cancelHolds(predicate) {
+    for (const hold of [...holds.values()]) if (predicate(hold)) hold.end(true);
   }
   const startup = call('leases').then(async (leases) => {
     for (const lease of leases) maintenance.set(lease.ownership_id, { slug: lease.slug, kbId: lease.kb_id });
@@ -221,6 +236,33 @@ export function createJournalCoordinator({
     ownership.drained = true;
     return { ownership_id: ownership.id };
   }
+  function holdProjection(kbId, epoch) {
+    if (closing || backupOwnership || [...maintenance.values()].some((lease) => lease.kbId === kbId)) {
+      throw backupError('PUBLISH_BLOCKED');
+    }
+    const key = streamKey(kbId, epoch);
+    if (holds.has(key)) throw backupError('PUBLISH_BLOCKED');
+    const cancellation = Promise.withResolvers();
+    const hold = {
+      kbId, epoch, limitSequence: null, ended: false, cancelled: cancellation.promise,
+      limit(sequence) {
+        if (hold.ended) return;
+        if (!Number.isSafeInteger(sequence) || sequence < 0) throw backupError('INVALID_REQUEST');
+        hold.limitSequence = sequence;
+        resumeProjection(kbId, epoch);
+      },
+      release() { hold.end(false); },
+      end(cancelled) {
+        if (hold.ended) return;
+        hold.ended = true;
+        if (holds.get(key) === hold) holds.delete(key);
+        if (cancelled) cancellation.resolve();
+        if (!closing) resumeProjection(kbId, epoch);
+      },
+    };
+    holds.set(key, hold);
+    return hold;
+  }
   function assertWritable(slug, kbId) {
     if (closing) throw new Error('Journal is closing');
     assertBackupWritable();
@@ -291,6 +333,7 @@ export function createJournalCoordinator({
     },
     status,
     waitForApplied,
+    holdProjection,
     assertBackupWritable,
     acquireBackup(ownershipId, { timeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS } = {}) {
       try {
@@ -306,6 +349,8 @@ export function createJournalCoordinator({
         const ownership = { id: ownershipId, settling: false, drained: false, cancelled: false, promise: null };
         backupOwnership = ownership;
         backupGeneration += 1;
+        // A capture hold would stall the drain below; its owner is told to retry.
+        cancelHolds(() => true);
         ownership.promise = drainBackup(ownership, Date.now() + timeoutMs);
         return ownership.promise;
       } catch (error) { return Promise.reject(error); }
@@ -347,6 +392,7 @@ export function createJournalCoordinator({
       }
       const reservation = previous ?? { slug, kbId };
       maintenance.set(ownershipId, reservation);
+      cancelHolds((hold) => hold.kbId === kbId);
       try {
         await startup;
         await call('acquire', { slug, kb_id: kbId, ownership_id: ownershipId });
@@ -375,6 +421,7 @@ export function createJournalCoordinator({
     close() {
       if (closePromise) return closePromise;
       closing = true;
+      cancelHolds(() => true);
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
       projectionListeners.clear();

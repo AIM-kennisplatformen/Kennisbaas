@@ -1,6 +1,7 @@
 import { expect, type ElementHandle, type JSHandle, type Page } from '@playwright/test';
 import { Given, When, Then } from '../fixtures/test';
 import type { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
+import { editorPath, readPublicSlug } from '../support/published-site';
 
 interface ManagementScenarioState {
   entry: WorkspaceEntry;
@@ -83,7 +84,7 @@ async function openWorkspace(
     );
   await workspaceFactory.installEntry(page, entry);
   stateByPage.set(page, { entry });
-  await page.goto(`/kb/${encodeURIComponent(entry.knowledgebase.slug)}`);
+  await page.goto(editorPath(await readPublicSlug(entry.kbId, entry.userToken)));
   await expect(page.getByTestId('identity-panel')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.react-flow')).toBeVisible({ timeout: 15_000 });
 }
@@ -215,6 +216,7 @@ When('they select their team in the management drawer', async ({ page }) => {
 Then('the canonical management URL should select that team in the Teams panel', async ({ page }) => {
   const { entry } = scenarioState(page);
   if (!entry.team) throw new Error('The member workspace has no team.');
+  const expectedPath = editorPath(await readPublicSlug(entry.kbId, entry.userToken));
   await expect.poll(() => {
     const url = new URL(page.url());
     return {
@@ -225,7 +227,7 @@ Then('the canonical management URL should select that team in the Teams panel', 
       user: url.searchParams.get('user'),
     };
   }).toEqual({
-    pathname: `/kb/${entry.knowledgebase.slug}`,
+    pathname: expectedPath,
     panel: 'teams',
     team: entry.team.teamId,
     knowledgebase: null,
@@ -265,11 +267,12 @@ When('they move to the next management tab with the keyboard', async ({ page }) 
 
 Then('the canonical management URL should select only the Account panel', async ({ page }) => {
   const { entry } = scenarioState(page);
+  const expectedPath = editorPath(await readPublicSlug(entry.kbId, entry.userToken));
   await expect.poll(() => {
     const url = new URL(page.url());
     return { pathname: url.pathname, query: url.searchParams.toString() };
   }).toEqual({
-    pathname: `/kb/${entry.knowledgebase.slug}`,
+    pathname: expectedPath,
     query: 'panel=account',
   });
 });

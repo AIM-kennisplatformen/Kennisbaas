@@ -90,3 +90,31 @@ export async function enterKnowledgebase({
 
   return { kbSlug };
 }
+
+/**
+ * How to enter a knowledgebase this tab has no entry for (a shared link, Open
+ * in editor), from the caller's access map (`listMyKnowledgebaseAccess`):
+ *
+ * - exactly one team can open it → `{ kind: 'enter', teamId, teamName, kbName }`;
+ * - no team can, but the administrator group lists it → the same with
+ *   `adminContext: true` and no team;
+ * - several teams can → `{ kind: 'choose' }`: the person decides;
+ * - nobody lists it → `{ kind: 'none' }`.
+ */
+export function chooseEntryFor(groups, kbSlug) {
+  const teamPairs = [];
+  let adminKb = null;
+  for (const group of groups || []) {
+    const kb = (group.knowledgebases || []).find((candidate) => candidate.slug === kbSlug);
+    if (!kb) continue;
+    if (group.admin_context === true) adminKb = kb;
+    else teamPairs.push({ group, kb });
+  }
+  if (teamPairs.length > 1) return { kind: 'choose' };
+  if (teamPairs.length === 1) {
+    const { group, kb } = teamPairs[0];
+    return { kind: 'enter', teamId: group.team_id, teamName: group.team_name || '', adminContext: false, kbName: kb.name };
+  }
+  if (adminKb) return { kind: 'enter', teamId: undefined, teamName: '', adminContext: true, kbName: adminKb.name };
+  return { kind: 'none' };
+}

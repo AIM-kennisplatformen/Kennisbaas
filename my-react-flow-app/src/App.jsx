@@ -39,9 +39,12 @@ import { GraphContextMenu } from './components/GraphContextMenu';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
-import { PublicGraphView } from './public/PublicGraphView';
+import { PublishControl } from './components/PublishControl';
 import { HelpPage } from './help/HelpPage';
-import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
+import { EditorRedirect, LegacyEditorRedirect, LegacyPublicRedirect } from './pages/LegacyPublicRedirect';
+import { PublishedSitesDirectory } from './pages/PublishedSitesDirectory';
+import { resolveKnowledgebase } from './utils/publicationApi';
+import { editorPath } from './utils/editorRoutes';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, applyNodesSelection, restoreNodePositions } from './utils/flowNodeChanges';
 import { isConceptOpeningClick, isPlainNodeClick } from './utils/conceptClick';
@@ -66,7 +69,7 @@ import { AcceptInvitationScreen } from './components/AcceptInvitationScreen';
 import { LoginPage } from './pages/LoginPage';
 import { runUserMutation } from './collaboration/collaborationSession';
 import { KnowledgebaseTeamChooser } from './components/KnowledgebaseTeamChooser';
-import { enterKnowledgebase } from './utils/kbEntry';
+import { chooseEntryFor, enterKnowledgebase } from './utils/kbEntry';
 import { getCollaboratorColor } from './utils/collaboratorColors';
 import { getDisplayTeamSlug } from './utils/teamSlug';
 import {
@@ -83,6 +86,7 @@ import {
   acceptTeamInvitation,
   declineTeamInvitation,
   inspectTeamInvitation,
+  listMyKnowledgebaseAccess,
   loginWithEmailPassword,
   requestPasswordReset,
   resetPassword,
@@ -274,7 +278,7 @@ function calculateViewportForSelection(selectedNode, allNodes, allEdges, current
   return { x: newViewportX, y: newViewportY, zoom: newZoom };
 }
 
-function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout }) {
+function FlowContent({ teamSlug, editorSlug, publicSlug, entryContext, onEnterKnowledgebase, onLogout }) {
   const [nodes, setNodes] = useState([]);
   const [draggingNodeId, setDraggingNodeId] = useState(null);
   const dragTargetsRef = useRef(null);
@@ -335,10 +339,12 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   } = useSchemaDiscovery();
 
   // Story 031: client-side routing for the currently central node (CCN).
-  // The raw route slug (NOT the display teamSlug prop, which may strip a UUID
-  // suffix) and the node param are the source of truth for back/forward nav.
+  // `editorSlug` (the room, API and session key) and `publicSlug` (the URL key)
+  // come from the room that resolved the URL; the concept param is the source
+  // of truth for back/forward navigation. The display teamSlug prop may strip a
+  // UUID suffix, so it is never used as a key.
   const navigate = useNavigate();
-  const { slug: routeTeamSlug, conceptUuid: routeConceptUuid } = useParams();
+  const { conceptUuid: routeConceptUuid } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   // The current `?…` is read through a ref: the open-concept navigations keep it
   // (filter, help, panel...) but must not re-run on every search change.
@@ -379,6 +385,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     users: connectedUsers = [],
     awareness,
     insertGraphFragment,
+    capturePublication,
   } = useYjs();
 
   // Type Selector Menu state
@@ -1645,13 +1652,13 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     // route mistakes it for Back, re-focuses that node and clears arrow selection.
     prevCcnIdRef.current = null;
     hasAppliedInitialRouteRef.current = true;
-    if (routeTeamSlug) navigate(conceptLocation(routeTeamSlug, null, routeSearchRef.current));
+    if (publicSlug) navigate(conceptLocation(publicSlug, null, routeSearchRef.current));
     setSelectedNode(null);
     setSelectedArrow(null);
     if (clearNodeSelection) {
       setNodes((curr) => applyNodeSelection(curr));
     }
-  }, [routeTeamSlug, navigate, setNodes]);
+  }, [publicSlug, navigate, setNodes]);
 
   // Expose clearCcn to earlier callbacks (onNodeDoubleClick) via a ref to dodge
   // the temporal-dead-zone on this `const` declared after them.
@@ -1764,7 +1771,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     ydoc,
     schema,
     graphSubset,
-    kbSlug: routeTeamSlug,
+    kbSlug: editorSlug,
     canMutate: canMutateGraph,
     minZoom: dynamicMinZoom,
     nodes,
@@ -1995,7 +2002,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // History provides identities only. Resolve again against today's visible
   // projection and React Flow's current indexed records, never historical labels.
   const handleChangeSelect = useCallback(({ kbId, accountId, objectKind, objectId }) => {
-    const entry = getCurrentEntry(routeTeamSlug);
+    const entry = getCurrentEntry(editorSlug);
     if (entry?.kbId !== kbId || entry.accountId !== accountId || getStoredUserSession()?.userId !== accountId
       || entryContext?.kbId !== kbId || entryContext.accountId !== accountId) return false;
     if (pendingSelectionTimerRef.current) {
@@ -2013,7 +2020,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       if (!navigationTargets.conceptIds.has(objectId) || !openWhenPresent(objectId, 'change')) return false;
     } else return false;
     return true;
-  }, [clearCcn, entryContext, fitView, getEdge, getNode, navigationOwner, navigationTargets, openWhenPresent, routeTeamSlug]);
+  }, [clearCcn, entryContext, fitView, getEdge, getNode, navigationOwner, navigationTargets, openWhenPresent, editorSlug]);
 
   const openFocusedTarget = useCallback((node) => {
     setFieldToHighlight(null);
@@ -2050,7 +2057,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   // prevents a mount-time render from clobbering a deep link. Clearing is
   // handled imperatively by the gesture handlers (see below). AC-1.
   useEffect(() => {
-    if (!routeTeamSlug) return;
+    if (!publicSlug) return;
     const ccnId = selectedNode?.id != null ? String(selectedNode.id) : null;
     if (ccnId === prevCcnIdRef.current) return; // no real CCN transition
     prevCcnIdRef.current = ccnId;
@@ -2062,15 +2069,15 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     if (!ccnId) return;
     const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
     if (ccnId === routeId) return; // URL already matches the CCN
-    navigate(conceptLocation(routeTeamSlug, ccnId, routeSearchRef.current));
-  }, [selectedNode?.id, routeConceptUuid, routeTeamSlug, navigate]);
+    navigate(conceptLocation(publicSlug, ccnId, routeSearchRef.current));
+  }, [selectedNode?.id, routeConceptUuid, publicSlug, navigate]);
 
   // Story 031 (URL→CCN): derive the CCN from the route for browser back/forward,
   // deep-link cold loads, and a graceful fallback when the linked node does not
   // exist. Acting only on a route transition (or the not-yet-applied initial
   // route) avoids fighting the CCN→URL effect above. AC-2, AC-3, AC-6, AC-7.
   useEffect(() => {
-    if (!routeTeamSlug) return;
+    if (!publicSlug) return;
     const routeId = routeConceptUuid != null ? String(routeConceptUuid) : null;
     // Bail when the route did not change and the initial route was already
     // applied (so frequent `nodes` updates do not re-focus).
@@ -2097,7 +2104,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         prevRouteIdRef.current = null;
         hasAppliedInitialRouteRef.current = true;
         setSelectedNode(null);
-        navigate(conceptLocation(routeTeamSlug, null, routeSearchRef.current), { replace: true });
+        navigate(conceptLocation(publicSlug, null, routeSearchRef.current), { replace: true });
       } else if (filterActive && subsetEntityIds.has(routeId) && !shownEntityIds.has(routeId)) {
         // A link names a concept the filter hides: hold it, and this effect runs again when its card arrives.
         holdConcepts([routeId]);
@@ -2112,10 +2119,10 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       setSelectedNode((prev) => (prev ? null : prev));
       setNodes((curr) => applyNodeSelection(curr));
     }
-  }, [routeConceptUuid, nodes, entities, isSynced, routeTeamSlug, navigate, focusNodeId, selectedNode?.id, filterActive, holdConcepts, subsetEntityIds, shownEntityIds]);
+  }, [routeConceptUuid, nodes, entities, isSynced, publicSlug, navigate, focusNodeId, selectedNode?.id, filterActive, holdConcepts, subsetEntityIds, shownEntityIds]);
 
   // Story 031 (AC-4): clicking empty canvas clears the CCN and imperatively
-  // navigates to `/kb/:slug`, making the clear action its own history entry.
+  // navigates to the knowledge base's editor root, making the clear action its own history entry.
   // Marquee selection lifecycle (#17 AC-4): flag the box drag so onNodesChange
   // treats the incremental per-node selection changes as a multi-select and
   // never collapses them to a single node or activates the CCN.
@@ -2405,7 +2412,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     <IdentityPanel
       kbName={currentEntry.kbName || teamSlug}
       teamName={currentEntry.teamName}
-      currentKbSlug={routeTeamSlug}
+      currentKbSlug={editorSlug}
       currentTeamId={currentEntry.teamId}
       username={identityUsername}
       currentUser={currentUser || { name: identityUsername }}
@@ -2418,8 +2425,29 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       onLogout={onLogout}
     />
   ), [currentEntry.kbName, currentEntry.teamName, currentEntry.teamId, teamSlug,
-    routeTeamSlug, identityUsername, currentUser, otherUsers, onEnterKnowledgebase,
+    editorSlug, identityUsername, currentUser, otherUsers, onEnterKnowledgebase,
     searchParams, setSearchParams, liveUserSession?.isAdmin, onLogout]);
+
+  // Edits anywhere in the shared document make the publication comparison stale.
+  const subscribeToDocumentChanges = useCallback((listener) => {
+    if (!ydoc) return undefined;
+    ydoc.on('update', listener);
+    return () => ydoc.off('update', listener);
+  }, [ydoc]);
+
+  // The publish control sits beside the identity panel, in the same top-right group.
+  const topRightControls = useMemo(() => (
+    <>
+      <PublishControl
+        key={currentEntry.kbId}
+        kbId={currentEntry.kbId}
+        capturePublication={capturePublication}
+        canCapture={isSynced}
+        subscribeToChanges={subscribeToDocumentChanges}
+      />
+      {identityPanel}
+    </>
+  ), [capturePublication, currentEntry.kbId, identityPanel, isSynced, subscribeToDocumentChanges]);
 
   return (
     <div style={{
@@ -2502,7 +2530,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           dispatch={dispatch}
           clipboard={canvasClipboard.toolbar}
           layoutTools={layoutTools}
-          identityPanel={identityPanel}
+          identityPanel={topRightControls}
           isAnimating={isAnimating || layoutTools.layoutRun.isAnimating}
           history={history}
           historyFeedback={historyFeedback}
@@ -2611,15 +2639,76 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
   );
 }
 
+/**
+ * The editor route `/:publicSlug/editor[/concepts/:conceptUuid]`. Rooms, API
+ * paths and session storage are keyed by the editor slug, so the URL's public
+ * slug is resolved to the knowledge base first and the room mounts only once
+ * that is known, so there is no second room join. An unknown, deleted or
+ * forbidden knowledge base goes back to the start page.
+ */
 function KnowledgebaseRoom() {
-  const { slug } = useParams();
+  const { publicSlug } = useParams();
+  const [attempt, setAttempt] = useState(0);
+  const [resolution, setResolution] = useState(null);
+  const current = resolution?.publicSlug === publicSlug && resolution.attempt === attempt ? resolution : null;
+
+  useEffect(() => {
+    if (!publicSlug) return undefined;
+    const controller = new AbortController();
+    resolveKnowledgebase({ publicSlug, signal: controller.signal }).then(
+      (kb) => {
+        if (controller.signal.aborted) return;
+        setResolution(kb?.slug
+          ? { publicSlug, attempt, status: 'resolved', editorSlug: kb.slug }
+          : { publicSlug, attempt, status: 'denied' });
+      },
+      (error) => {
+        if (controller.signal.aborted) return;
+        setResolution({
+          publicSlug,
+          attempt,
+          status: error?.status === 404 || error?.status === 403 ? 'denied' : 'unreachable',
+        });
+      },
+    );
+    return () => controller.abort();
+  }, [publicSlug, attempt]);
+
+  if (!publicSlug || current?.status === 'denied') {
+    return <Navigate to="/" replace state={{ accessError: true }} />;
+  }
+  if (current?.status === 'unreachable') {
+    return (
+      <CollaborationStartupScreen
+        startupState={StartupState.ERROR}
+        error={null}
+        onRetry={() => setAttempt((count) => count + 1)}
+      />
+    );
+  }
+  if (!current) {
+    return (
+      <CollaborationStartupScreen
+        startupState={StartupState.CHECKING}
+        error={null}
+        onRetry={() => {}}
+      />
+    );
+  }
+  return <EditorRoom key={current.editorSlug} slug={current.editorSlug} publicSlug={publicSlug} />;
+}
+
+function EditorRoom({ slug, publicSlug }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const store = useStore();
   const userSession = useUserSession();
   const initialAuthSession = getStoredAuthSession();
   const [renewedToken, setRenewedToken] = useState(null);
   const [renewalFailed, setRenewalFailed] = useState(false);
+  // The access map has no row for this knowledge base: nothing to choose, no way in.
+  const [accessDenied, setAccessDenied] = useState(false);
   const [activeEntry, setActiveEntry] = useState(() => getCurrentEntry(slug));
   const currentRenewedToken = renewedToken?.kbSlug === slug
     && renewedToken.accountId === userSession?.userId ? renewedToken.token : null;
@@ -2640,13 +2729,43 @@ function KnowledgebaseRoom() {
     }
     let cancelled = false;
     const controller = new AbortController();
-    const currentEntry = getCurrentEntry(slug);
+    const storedEntry = getCurrentEntry(slug);
+    // An entry left by another account in this tab says nothing about this one.
+    const currentEntry = storedEntry?.accountId === userSession?.userId ? storedEntry : null;
     setRenewalFailed(false);
+    setAccessDenied(false);
+    const isCurrentAccount = () => !cancelled && getStoredUserSession()?.userId === userSession?.userId;
 
     const renewEntry = async () => {
-      if (!currentEntry) {
-        setRenewalFailed(true);
-        return;
+      let target = currentEntry && {
+        kbName: currentEntry.kbName || slug,
+        teamId: currentEntry.teamId || undefined,
+        teamName: currentEntry.teamName || '',
+        adminContext: !currentEntry.teamId,
+      };
+
+      if (!target) {
+        // A link opened in a tab that never entered this knowledge base: enter
+        // it when the way in is unambiguous, otherwise let the person choose.
+        let groups;
+        try {
+          groups = await listMyKnowledgebaseAccess();
+        } catch {
+          if (isCurrentAccount()) setRenewalFailed(true);
+          return;
+        }
+        if (!isCurrentAccount()) return;
+        const choice = chooseEntryFor(groups, slug);
+        if (choice.kind === 'none') {
+          setAccessDenied(true);
+          setRenewalFailed(true);
+          return;
+        }
+        if (choice.kind === 'choose') {
+          setRenewalFailed(true);
+          return;
+        }
+        target = choice;
       }
 
       try {
@@ -2654,10 +2773,10 @@ function KnowledgebaseRoom() {
           store,
           signal: controller.signal,
           kbSlug: slug,
-          kbName: currentEntry.kbName || slug,
-          teamId: currentEntry.teamId || undefined,
-          teamName: currentEntry.teamName || '',
-          adminContext: !currentEntry.teamId,
+          kbName: target.kbName,
+          teamId: target.teamId,
+          teamName: target.teamName,
+          adminContext: target.adminContext,
         });
         if (!cancelled && getStoredUserSession()?.userId === userSession?.userId) {
           const nextEntry = getCurrentEntry(slug);
@@ -2691,9 +2810,11 @@ function KnowledgebaseRoom() {
   useEffect(() => () => {
     setActiveKnowledgebaseContext(null);
   }, [setActiveKnowledgebaseContext]);
-  const handleEnterKnowledgebase = useCallback((nextSlug) => {
+  const handleEnterKnowledgebase = useCallback(async (nextSlug) => {
     if (nextSlug !== slug) {
-      navigate(`/kb/${encodeURIComponent(nextSlug)}`);
+      const next = await resolveKnowledgebase({ slug: nextSlug });
+      if (!next?.public_slug) throw new Error('Could not open the knowledgebase.');
+      navigate(editorPath(next.public_slug));
       return;
     }
 
@@ -2736,7 +2857,15 @@ function KnowledgebaseRoom() {
   }
 
   if (renewalFailed || !authSession?.token || authSession.teamSlug !== slug) {
-    return <Navigate to="/" replace state={{ requestedKbSlug: slug }} />;
+    return (
+      <Navigate
+        to="/"
+        replace
+        state={accessDenied
+          ? { accessError: true }
+          : { requestedKbSlug: slug, returnTo: location.pathname }}
+      />
+    );
   }
 
 
@@ -2752,6 +2881,8 @@ function KnowledgebaseRoom() {
         <NodeMeasurementProvider>
           <FlowContent
             teamSlug={getDisplayTeamSlug(slug)}
+            editorSlug={slug}
+            publicSlug={publicSlug}
             entryContext={activeEntry}
             onEnterKnowledgebase={handleEnterKnowledgebase}
             onLogout={handleLogout}
@@ -2769,7 +2900,9 @@ function RootAuthPage() {
   const setActiveKnowledgebaseContext = useSetAtom(activeKnowledgebaseContextAtom);
   const setTransition = useSetAtom(knowledgebaseTransitionAtom);
   const existingSession = getStoredAuthSession();
-  const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1';
+  const requestedKbSlug = typeof location.state?.requestedKbSlug === 'string' ? location.state.requestedKbSlug : '';
+  const forceTeamEntry = location.state?.forceTeamEntry === true || searchParams.get('forceTeamEntry') === '1'
+    || location.state?.accessError === true || Boolean(requestedKbSlug);
 
   useEffect(() => {
     setActiveKnowledgebaseContext(null);
@@ -2787,7 +2920,12 @@ function RootAuthPage() {
   }, [navigate]);
 
   if (existingSession?.teamSlug && !forceTeamEntry) {
-    return <Navigate to={`/kb/${encodeURIComponent(existingSession.teamSlug)}`} replace />;
+    return (
+      <EditorRedirect
+        editorSlug={existingSession.teamSlug}
+        onFailed={() => navigate('/', { replace: true, state: { forceTeamEntry: true } })}
+      />
+    );
   }
 
   return (
@@ -2860,8 +2998,18 @@ function RootAuthPage() {
           The schema is only asked when creating a new knowledgebase. */}
       <KnowledgebaseTeamChooser
         canCreate={userSession?.isAdmin === true}
-        autoEnter={location.state?.accessError !== true && !searchParams.get('panel')}
-        onEntered={(kbSlug) => navigate(`/kb/${encodeURIComponent(kbSlug)}`)}
+        autoEnter={location.state?.accessError !== true && !requestedKbSlug && !searchParams.get('panel')}
+        requestedKbSlug={requestedKbSlug}
+        onEntered={async (kbSlug) => {
+          const kb = await resolveKnowledgebase({ slug: kbSlug });
+          if (!kb?.public_slug) throw new Error('Could not open the knowledgebase.');
+          const root = editorPath(kb.public_slug);
+          // A shared link: after choosing, go back to the page that was asked for.
+          const returnTo = location.state?.returnTo;
+          const backToLink = kbSlug === requestedKbSlug && typeof returnTo === 'string'
+            && (returnTo === root || returnTo.startsWith(`${root}/`));
+          navigate(backToLink ? returnTo : root);
+        }}
       />
     </div>
   );
@@ -3068,47 +3216,6 @@ function DeclineInvitationPage() {
  * null for expired tokens). The stale token is purged in an effect (not during
  * render) so the read stays side-effect free.
  */
-/**
- * The public site route (#109): no session, no collaboration, no mutation.
- *
- * Deliberately outside RequireUserSession — a visitor without an account must
- * reach a published knowledgebase without being sent to /login. The domain pick
- * lives in the query string so the view is shareable and survives a reload.
- */
-function PublicKnowledgebaseRoute() {
-  const { slug } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [loadedKnowledgebase, setLoadedKnowledgebase] = useState({ slug: null, name: '' });
-  const publicKnowledgebaseName = loadedKnowledgebase.slug === slug
-    ? loadedKnowledgebase.name
-    : '';
-  const chosenDomains = useMemo(
-    () => parseChosenDomains(searchParams),
-    [searchParams],
-  );
-  const handleChooseDomains = useCallback((domains) => {
-    setSearchParams(serializeChosenDomains(domains), { replace: false });
-  }, [setSearchParams]);
-  const handleKnowledgebaseName = useCallback((name) => {
-    setLoadedKnowledgebase({ slug, name });
-  }, [slug]);
-
-  useEffect(() => {
-    document.title = buildKnowledgebasePageTitle(publicKnowledgebaseName);
-    return () => { document.title = buildKnowledgebasePageTitle(); };
-  }, [publicKnowledgebaseName]);
-
-  return (
-    <PublicGraphView
-      slug={slug}
-      chosenDomains={chosenDomains}
-      knowledgebaseName={publicKnowledgebaseName}
-      onKnowledgebaseName={handleKnowledgebaseName}
-      onChooseDomains={handleChooseDomains}
-    />
-  );
-}
-
 function RequireUserSession({ children }) {
   const location = useLocation();
   const session = useUserSession();
@@ -3123,6 +3230,23 @@ function RequireUserSession({ children }) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
   return children;
+}
+
+/**
+ * The start page: the knowledge base chooser for a signed-in user, the
+ * directory of published sites for everyone else. Every other protected route
+ * still goes through RequireUserSession.
+ */
+function StartPage() {
+  const session = useUserSession();
+
+  useEffect(() => {
+    if (!session?.token) {
+      purgeExpiredUserToken();
+    }
+  }, [session?.token]);
+
+  return session?.token ? <RootRoute /> : <PublishedSitesDirectory />;
 }
 
 const STARTUP_ERROR_COPY = {
@@ -3269,6 +3393,7 @@ function YjsInitializer({
     readyForIdentity,
     confirmPendingChanges,
     requestProjectionStatus,
+    capturePublication,
   } = useYjsProvider({ teamSlug, token });
   // Mutation permission depends on editing/grace, not durable-save progress.
   const mutationEditingSession = useMemo(() => ({
@@ -3381,6 +3506,7 @@ function YjsInitializer({
     editBlockAt,
     confirmPendingChanges,
     requestProjectionStatus,
+    capturePublication,
     userMutationGuard,
     canUserMutate,
     graphUndo,
@@ -3432,16 +3558,9 @@ export default function App({ store }) {
         <Route path="/admin" element={<Navigate to="/?panel=users" replace />} />
         <Route path="/teams" element={<Navigate to="/?panel=teams" replace />} />
         <Route path="/knowledgebases" element={<Navigate to="/?panel=knowledgebases" replace />} />
+        <Route path="/" element={<StartPage />} />
         <Route
-          path="/"
-          element={(
-            <RequireUserSession>
-              <RootRoute />
-            </RequireUserSession>
-          )}
-        />
-        <Route
-          path="/kb/:slug"
+          path="/:publicSlug/editor"
           element={(
             <RequireUserSession>
               <KnowledgebaseRoom />
@@ -3451,15 +3570,32 @@ export default function App({ store }) {
         {/* Story 031: the currently central node (CCN) lives in the URL as a
             path param so the browser history drives back/forward navigation. */}
         <Route
-          path="/kb/:slug/node/:conceptUuid"
+          path="/:publicSlug/editor/concepts/:conceptUuid"
           element={(
             <RequireUserSession>
               <KnowledgebaseRoom />
             </RequireUserSession>
           )}
         />
-        {/* #109: the public site is reachable without a session. */}
-        <Route path="/public/:slug" element={<PublicKnowledgebaseRoute />} />
+        {/* Retired editor addresses resolve to the new ones. */}
+        <Route
+          path="/kb/:slug"
+          element={(
+            <RequireUserSession>
+              <LegacyEditorRedirect />
+            </RequireUserSession>
+          )}
+        />
+        <Route
+          path="/kb/:slug/node/:conceptUuid"
+          element={(
+            <RequireUserSession>
+              <LegacyEditorRedirect />
+            </RequireUserSession>
+          )}
+        />
+        {/* The retired public page only forwards to the published site's own address. */}
+        <Route path="/public/:slug" element={<LegacyPublicRedirect />} />
         <Route path="*" element={<Navigate to="/" replace state={{ forceTeamEntry: true }} />} />
       </Routes>
       <SessionExpiredDialog />

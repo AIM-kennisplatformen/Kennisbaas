@@ -3,8 +3,9 @@
 For a tour of the system, see the [architecture guide](ARCHITECTURE.md).
 
 Kennisbaas is a collaborative editor for knowledge graphs and the wiki pages
-attached to their concepts. The DEMAND Knowledge Cloud is a separate, read-only
-view built from the DEMAND seed data.
+attached to their concepts. Anyone with full access to a knowledge base can
+publish a read-only snapshot of it at its own address, such as
+`https://kennisbaas.demopreview.nl/<public-slug>`.
 
 ## Running the full stack with Docker Compose
 
@@ -31,7 +32,7 @@ have not reached TypeDB yet.
 - [Frontend](my-react-flow-app/README.md): React Flow graph, Lexical wiki editor, and browser test conventions.
 - [Backend](#backend): FastAPI endpoints, authentication, and TypeDB storage. See [MIGRATING.md](MIGRATING.md) before changing schemas.
 - [Hocuspocus](hocuspocus-server/README.md): live collaboration, durable saves, and room recovery.
-- [Knowledge Cloud](knowledge-cloud/README.md): build and smoke-test the read-only `/cloud.html` view.
+- [Published site](plans/published-site-spec.md): the public reader for each knowledge base. [How it works](ARCHITECTURE.md#published-site-components); [operator notes](#published-sites).
 
 Feature branches target `development`. `main` is the deployed branch. See
 [branches and review](AGENTS.md#branches-and-review) for the release workflow.
@@ -105,7 +106,7 @@ credential, so Compose fails before starting containers when configuration is
 incomplete. Two tracked templates cover the supported deployments:
 
 - `.env.example`: values for the main Dokploy deployment at
-  `*.kennisbaas.demopreview.nl`; copy its entries into Dokploy's Environment tab.
+  `kennisbaas.demopreview.nl`; copy its entries into Dokploy's Environment tab.
 - `.env.test-server.example`: standalone Caddy/test-server values; copy it to
   the ignored `.env.server` file beside the Compose files.
 
@@ -165,6 +166,42 @@ Set `PUBLIC_DOMAIN` to the deployment's shared domain suffix and derive the
 public URLs from it in the env file. `FRONTEND_HOST` supports deployments whose
 frontend has an extra label, such as `app.test.example.nl`.
 
+### Published sites
+
+The editor and every published site share one origin, `FRONTEND_BASE_URL` (production: `https://kennisbaas.demopreview.nl`). A knowledge base's published site is `<FRONTEND_BASE_URL>/<public-slug>`, and its editor is `<FRONTEND_BASE_URL>/<public-slug>/editor`. On that origin `/` is the knowledge base chooser when you are signed in and a directory of published sites when you are not. The frontend web server is the only router. Nginx in production, and the Vite dev server locally, serves the editor and static files and forwards published paths to the backend with a `/published` prefix: `/<public-slug>/concepts/<uuid>` becomes `/published/<public-slug>/concepts/<uuid>`. The backend renders HTML and JSON from the stored snapshot. Deploying does not publish anything. People with full access press **Publish** in the editor.
+
+Because the published pages share the editor's origin, the backend sends a strict `Content-Security-Policy` on every published-site response. Its `connect-src` allows `'self'` and the origin of `BACKEND_PUBLIC_URL`.
+
+| Variable | Meaning | Compose default |
+| --- | --- | --- |
+| `FRONTEND_BASE_URL` | Browser origin of the editor and of every published site. Public URL = this value + `/` + public slug. | `https://kennisbaas.demopreview.nl` (`http://localhost:${FRONTEND_HOST_PORT}` locally) |
+| `BACKEND_PUBLIC_URL` | Browser-visible API base URL; the same value as the frontend's `VITE_BACKEND_URL`. Published pages use it for the API call behind Open in editor and for the CSP. | the `VITE_BACKEND_URL` value |
+| `PUBLIC_SITE_ASSET_MANIFEST_URL` | URL the backend uses to read the frontend build's Vite manifest. | `http://frontend:5173/.vite/manifest.json` |
+| `PUBLIC_SITE_ASSET_MODE` | `manifest` (production build), `vite-dev` (Vite dev server), or `none` (server-rendered HTML only). Assets are always same-origin paths. | `manifest` (`vite-dev` with the local override) |
+| `PUBLISHING_MODE` | `all`, `pilot`, or `off`. In `pilot`, only the knowledge bases in `PUBLISHING_PILOT_KB_IDS` can publish. | `all`; `docker-compose.server.yml` defaults to `pilot` |
+| `PUBLISHING_PILOT_KB_IDS` | Comma-separated `kb_id` values allowed to publish in `pilot` mode. | empty |
+| `PUBLISHED_SITE_UPSTREAM` | Frontend Nginx only: backend URL that receives the published paths. | `http://backend:8000` |
+
+The backend's own defaults in [`config.py`](backend/app/config.py) are for local development (`localhost`). `.env.example` sets the demo values, and `PUBLISHING_MODE=pilot` there. Switch to `all` after the pilot passes. A deployment that does not use `kennisbaas.demopreview.nl` must set `FRONTEND_BASE_URL`, `BACKEND_PUBLIC_URL` and `VITE_BACKEND_URL` consistently. The backend's `ALLOWED_ORIGINS` must include `FRONTEND_BASE_URL`, because the published pages call the editor API from the editor's origin.
+
+**DNS, certificate and proxy.** Nothing new is needed: no extra DNS record and no wildcard certificate. Caddy keeps the one host block for the frontend and forwards everything on it to the frontend container; Nginx decides which paths go on to the backend. Do not add a route for `/published` to the public proxy; it is an internal prefix.
+
+```caddy
+kennisbaas.demopreview.nl {
+    reverse_proxy 127.0.0.1:5173
+}
+```
+
+**Reserved names.** A public slug can never equal a name the editor uses, such as `login`, `admin`, `assets`, `api` or `editor`. The backend skips those when it assigns slugs, and Nginx sends them to the editor. See `RESERVED_PUBLIC_LABELS` in [`publication.py`](backend/app/services/publication.py).
+
+**Search engines.** `/robots.txt` and `/sitemap.xml` on the origin come from the backend. The sitemap is an index that points at each published site's own `/<public-slug>/sitemap.xml`. `robots.txt` disallows the editor paths.
+
+**Registry migration.** The release includes the additive registry migration `registry/0002_add-published-site`. The backend applies the registry chain at startup, then gives every existing knowledge base a permanent public address. That creates no snapshot, so no existing knowledge base becomes public, including any that the old reader served. Back up first and follow [MIGRATING.md](MIGRATING.md#upgrade-existing-databases-explicitly). The migration does not touch graph databases. Deploy the matching editor, backend, collaboration, and frontend images together.
+
+**Locally,** the Vite dev server proxies published paths to the backend (`PUBLISHED_SITE_PROXY_TARGET`, `http://backend:8000` in Compose). With `PORT_PREFIX=2` a published site is `http://localhost:25173/<public-slug>` and its editor `http://localhost:25173/<public-slug>/editor`. The E2E production overlay uses Nginx and the `manifest` asset mode instead.
+
+**Old links.** `/kb/<editor-slug>` and `/kb/<editor-slug>/node/<uuid>` redirect to `/<public-slug>/editor` and `/<public-slug>/editor/concepts/<uuid>`. `/public/<editor-slug>` redirects to the published site. The retired `/cloud.html` answers `404`.
+
 ### Production frontend image
 
 The base Compose file builds the Dockerfile's `production` target. It runs
@@ -172,6 +209,9 @@ The base Compose file builds the Dockerfile's `production` target. It runs
 and refreshes fall back to `index.html`; missing `/assets/*` files return 404.
 HTML uses `Cache-Control: no-cache`; fingerprinted assets use a one-year
 immutable cache. Keep the reverse proxy's frontend upstream on port 5173.
+The same Nginx routes published-site paths (`/<public-slug>`,
+`/<public-slug>/concepts/*`, `/<public-slug>/api/*`, `/robots.txt`,
+`/sitemap.xml`) to `PUBLISHED_SITE_UPSTREAM`; see [Published sites](#published-sites).
 
 Compose passes `VITE_BACKEND_URL`, `VITE_HOCUSPOCUS_URL`,
 `VITE_HOCUSPOCUS_STATUS_URL`, and `VITE_OFFLINE_EDIT_GRACE_MS` as **build args**.

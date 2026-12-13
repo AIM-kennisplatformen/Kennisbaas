@@ -254,6 +254,7 @@ def test_backend_startup_holds_gate_only_during_initialization(
         main.team_membership_service,
         main.knowledgebase_service,
         main.graph_subset_service,
+        main.publication_service,
     ):
         monkeypatch.setattr(service, "ensure_registry", lambda: None)
     monkeypatch.setattr(main.user_registry_service, "bootstrap_first_admin", lambda: None)

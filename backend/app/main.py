@@ -1,6 +1,7 @@
 import logging
 from contextlib import asynccontextmanager
 
+from starlette.types import ASGIApp, Receive, Scope, Send
 from fastapi import FastAPI, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,12 +12,16 @@ from app.config import get_settings
 from app.backup.write_fence import WriteFenceMiddleware, application_lifespan_gate
 from app.backup.http_server import backup_listener
 
-from app.routers import graph_v2, public
+from app.routers import graph_v2
+from app.routers.published_site import legacy_router
+from app.routers.published_site import router as published_site_router
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
 from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
+from app.routers.publication import internal_router as publication_internal_router
+from app.routers.publication import router as publication_router
 from app.services.changes import ChangesRetentionWorker
 from app.services.knowledgebase import knowledgebase_service
 from app.services.example_data import ensure_example_data
@@ -25,6 +30,7 @@ from app.services.schema_provisioning import SchemaProvisioningError
 from app.services.team_membership import team_membership_service
 from app.services.typedb import typedb_service
 from app.services.user_registry import user_registry_service
+from app.services.publication import publication_service
 
 
 logger = logging.getLogger(__name__)
@@ -49,6 +55,8 @@ def _bootstrap_registry() -> None:
         # Knowledgebases (#44) also live in the shared registry database.
         knowledgebase_service.ensure_registry()
         graph_subset_service.ensure_registry()
+        # Every knowledgebase gets its permanent public address; publishes nothing.
+        publication_service.ensure_registry()
         created = user_registry_service.bootstrap_first_admin()
         if created is not None:
             logger.info("Bootstrapped first admin account: %s", created.email)
@@ -137,12 +145,38 @@ app.include_router(
     prefix="/registry/knowledgebases",
     tags=["knowledgebases"],
 )
+app.include_router(publication_router, prefix="/registry/knowledgebases", tags=["publication"])
+app.include_router(publication_internal_router, tags=["publication"])
 app.include_router(schema_router)
 app.include_router(graph_v2.router, tags=["graph-v2"])
-app.include_router(public.router, tags=["public-site"])
+app.include_router(legacy_router, tags=["legacy-public"])
+app.include_router(published_site_router)
+
+
+class _PublishedReadsBypassFence:
+    """Keep published-site reads outside the backup write fence.
+
+    The published routes and the anonymous directory only read the registry and
+    published snapshots, so they stay available while a backup holds the fence.
+    Other requests (and every non-read method) still go through the fence.
+    """
+
+    def __init__(self, fenced: ASGIApp, unfenced: ASGIApp) -> None:
+        self.fenced = fenced
+        self.unfenced = unfenced
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] in {"GET", "HEAD", "OPTIONS"}:
+            path = scope["path"]
+            if path == "/published-sites" or path.startswith("/published/"):
+                await self.unfenced(scope, receive, send)
+                return
+        await self.fenced(scope, receive, send)
 
 
 # Wrap the error handler too, so unexpected 500 responses retain CORS headers.
+# CORS applies to the published routes as well: the signed-out directory
+# (`GET /published-sites`) is fetched cross-origin from the editor origin.
 app = CORSMiddleware(
     app,
     allow_origins=allow_origins,
@@ -152,4 +186,4 @@ app = CORSMiddleware(
 )
 
 # Keep the fence outside CORS too, including preflight short-circuit responses.
-app = WriteFenceMiddleware(app)
+app = _PublishedReadsBypassFence(WriteFenceMiddleware(app), app)

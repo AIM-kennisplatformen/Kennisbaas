@@ -42,9 +42,9 @@ situations, all of them makers or those who manage them:
   password before they exist as a user.
 
 The reader never uses the account and workspace surfaces: they need no
-account. Those surfaces reach the reader only indirectly, because an admin
-decides there which knowledgebases are published for them (see Public site
-under Operating Context).
+account. Those surfaces reach the reader only indirectly, because people with
+full access to a knowledgebase decide there when it is published (see
+Published site under Operating Context).
 
 ## Product Purpose
 
@@ -56,10 +56,10 @@ changes surface as todo items against the wiki rather than silently rewriting
 it.
 
 The PRD adds a second purpose: a knowledgebase has to be *read* well, by
-people who did not build it, or it is only a cost. The exploration view for
-readers (PRD interaction goal 8, core view 7) is read-only, starts from a
-search box and a narrowed view rather than the whole graph, and runs beside
-the editor, not inside it.
+people who did not build it, or it is only a cost. The published site is that
+reader surface. It is read-only, starts from a search box and a grouped view
+rather than the whole graph, and runs on its own address, apart from the
+editor.
 
 Current stage (confirmed): moving from proof of concept to a real product —
 actual teams use it on the demo and test-server deployments. Success now means
@@ -89,24 +89,55 @@ same single-source-of-truth model.
   `ManagementDrawer`/`ManagementLayer`, plus `AccountPanel`.
 - **Editor surface:** single main view combining the React Flow graph canvas,
   the Lexical wiki panel, detail/properties panel, todo drawer, and presence.
-- **Reader surface (prototype):** the Knowledge Cloud exploration view,
-  developed on `feature/knowledge-cloud-prototype` from
-  `knowledge-cloud/cloud.template.html`, built by `knowledge-cloud/build.py`
-  into `my-react-flow-app/public/cloud.html` and served at `/cloud.html`.
-  It has its own rules and roadmap in `knowledge-cloud/ROADMAP.md`.
-- **Public site (#109):** `/public/:slug` renders `src/public/PublicGraphView.jsx`
-  with a `DomainChooser` for readers without an account. It reads only through
-  the `/public` API routes (`backend/app/routers/public.py`), which serve only
-  knowledgebases an admin published, answer 404 for unpublished ones so they
-  cannot be discovered, apply the reader's domain pick server-side, and never
-  write or open a collaboration session. An admin publishes or withdraws a
-  whole knowledgebase with `PUT /knowledgebases/{kb_id}/publication`
-  (`is_published`). The Knowledge bases management panel has **no control for
-  this yet**, so today publishing is API-only.
+- **Published site:** every knowledgebase has a public address,
+  `https://kennisbaas.demopreview.nl/<public-slug>`, assigned from its name
+  when it is created. Its editor is `/<public-slug>/editor`, on the same site.
+  The root page is the knowledgebase chooser for a signed-in user and a
+  directory of published sites for everyone else. Renaming the knowledgebase does not change it, and a
+  deleted knowledgebase's address is never reused. Until someone publishes,
+  the address shows the knowledgebase name and **Under construction**, with
+  no content and no search engine indexing. Nothing is published
+  automatically, including knowledgebases that were public in the old reader.
+  - **Publish:** anyone with full access publishes from the editor: an admin,
+    or a team member whose subset grants cover the whole knowledgebase. A
+    member who can open only some subsets cannot. The backend enforces this.
+    The first publish, and the first one after a takedown, asks for
+    confirmation that the whole knowledgebase becomes publicly readable.
+    Updating a published site takes one click.
+  - **Snapshot:** a publish captures a point in time, not a live view. It
+    includes the publisher's pending editor changes and everything already
+    shared in the room, and nothing made after that point. If the publisher's
+    changes cannot be confirmed, nothing is published and the previous version
+    stays online. One publish runs at a time per knowledgebase.
+  - **Takedown:** only admins take a site down. It goes back to
+    **Under construction**, cancels any publish in progress, and keeps no old
+    version. Publishing again brings the site back.
+  - **Reading:** readers need no account. Concepts are grouped by subset when
+    the schema has subsets and by concept type otherwise. A concept shows in
+    every subset it belongs to and counts once in the totals. Small graphs
+    show every concept at once; large ones start with an overview and page
+    each group. Search covers titles, descriptions, fields, and the full wiki
+    text of the whole site, whatever subset is open. Every concept has a
+    shareable `/<public-slug>/concepts/<uuid>` link that survives renames.
+    Published concept pages carry readable HTML for search engines and are
+    listed in the sitemap; the root `/sitemap.xml` indexes every published site and
+    `/robots.txt` keeps the editor paths out of search engines. A concept
+    that a later publish removes answers `404`.
+  - **Open in editor:** shown only to a visitor who is signed in to the
+    editor and has access to the knowledgebase. The page asks the API
+    directly with the visitor's own session; the link opens the same
+    concept in the editor, and nothing is shown to anyone else.
+  - **Old addresses:** `/public/:slug` redirects to the published site of
+    that knowledgebase, and `/kb/:slug` and `/kb/:slug/node/:uuid` redirect
+    to its editor. `/cloud.html` and the DEMAND
+    Knowledge Cloud prototype are retired and answer `404`.
+  - **Rollout:** `PUBLISHING_MODE` limits who can publish during a pilot; see
+    the README's deployment section. The specification is
+    [plans/published-site-spec.md](plans/published-site-spec.md).
 - **Real usage scene:** long-lived knowledgebases edited over weeks by several
   people at once; sessions are desktop, mouse + keyboard, often with the graph
   and wiki side by side.
-- **Deployments:** hosted demo (`*.kennisbaas.demopreview.nl`, Dokploy,
+- **Deployments:** hosted demo (`kennisbaas.demopreview.nl`, Dokploy,
   deploying from `main`), standalone test servers behind Caddy, and local
   Docker Compose for dev/E2E. Email (invites, password resets) goes through
   SMTP2GO on servers and MailPit locally.
@@ -139,9 +170,9 @@ same single-source-of-truth model.
   recovery, account panel, and the users / teams / knowledgebases management
   screens. The graph editor canvas and the wiki panel styling are **fixed** and
   out of scope. The reader-facing views are also outside this scope: the
-  public site at `/public/:slug` and the Knowledge Cloud prototype, which has
-  its own visual rules in `knowledge-cloud/ROADMAP.md`. Controls that manage
-  publication from the Knowledge bases panel *are* in scope.
+  published site, which has its own rules in
+  [plans/published-site-spec.md](plans/published-site-spec.md). Controls that
+  manage publication from the editor *are* in scope.
 - **Fonts are fixed:** self-hosted Overpass (`--font-sans`) for UI, Source
   Serif 4 (`--font-serif`) for user-entered content, in
   `my-react-flow-app/public/fonts`, declared in `src/index.css`. Shantell Sans
@@ -175,9 +206,9 @@ arrow/edge, unfinished node, broken link.
   invitation; open sign-up is not settled.
 - Role-based permissions beyond the binary admin flag (PRD marks them V3).
 - Dutch/English localisation timing (PRD NFR 7 wants both eventually).
-- Who may publish. Publishing is admin-only today; issue #85 has not settled
-  whether anyone else should be able to (`backend/app/routers/knowledgebases.py`,
-  `set_knowledgebase_publication`).
+- Who may publish beyond full access. Publishing needs full access to the
+  whole knowledgebase and takedown needs an admin. Whether to widen or narrow
+  either rule has not been decided.
 
 ## Brand Commitments
 

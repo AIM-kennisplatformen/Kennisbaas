@@ -5,6 +5,7 @@ import { GraphPage } from './graph-page';
 import { logError, logInfo, logWarn, redactCredentials, shouldForwardBrowserConsole } from '../support/logging';
 import type { FlushKnowledgebaseResponse, JsonApiResponse, StructuredGraphPayload } from '../support/api-helpers';
 import { TestWorkspaceFactory, WorkspaceEntry } from '../support/test-workspace';
+import { editorPath, readPublicSlug } from '../support/published-site';
 
 export interface CreateUserSessionOptions {
   kbKey?: string;
@@ -300,7 +301,7 @@ export const test = base.extend<{
           await page.getByTestId('login-password-input').fill(entry.account.password);
           await page.getByTestId('login-submit-button').click();
 
-          const expectedPath = `/kb/${encodeURIComponent(entry.knowledgebase.slug)}`;
+          const expectedPath = editorPath(await readPublicSlug(entry.kbId, entry.userToken));
           const optionTestId = `kb-team-option-${entry.team?.teamId ?? '__admin__'}-${entry.knowledgebase.slug}`;
           await page.waitForFunction(
             ({ path, testId }) => (

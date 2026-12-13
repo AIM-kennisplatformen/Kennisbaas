@@ -103,7 +103,7 @@ When('{string} opens the concept {string}', async ({ userSessions }, alias: stri
   await graphPage.clickNodeByLabel(title);
   await expect(graphPage.detailPanel).toBeVisible();
   await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(conceptId);
-  await expect.poll(() => new URL(page.url()).pathname, POLL).toContain(`/node/${conceptId}`);
+  await expect.poll(() => new URL(page.url()).pathname, POLL).toContain(`/editor/concepts/${conceptId}`);
   await graphPage.waitForViewportStable();
 });
 
@@ -186,7 +186,7 @@ Then('{string} has the concept {string} open', async ({ userSessions }, alias: s
   const conceptId = await graphPage.resolveNodeUuidByTitle(title);
   await expect.poll(() => graphPage.getCcnNodeId(), POLL).toBe(conceptId);
   await expect.poll(() => new URL(page.url()).pathname, POLL)
-    .toBe(`/kb/${encodeURIComponent(graphPage.kbSlug)}/node/${encodeURIComponent(conceptId)}`);
+    .toBe(await graphPage.editorPath(conceptId));
 });
 
 Then('{string} sees no filter row', async ({ userSessions }, alias: string) => {

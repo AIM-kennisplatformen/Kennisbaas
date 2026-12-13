@@ -1,6 +1,6 @@
 # Kennisbaas TypeDB schema
 
-Kennisbaas uses one shared registry database and a separate graph database for each knowledge base. This map describes the **application schema at the repository’s migration heads** (registry `0001`, graph `0004`), not the state of a particular deployment.
+Kennisbaas uses one shared registry database and a separate graph database for each knowledge base. This map describes the **application schema at the repository’s migration heads** (registry `0002`, graph `0004`), not the state of a particular deployment.
 
 ```mermaid
 flowchart LR
@@ -28,12 +28,16 @@ The backend derives the graph database name from `slug` (normally the normalized
 ```mermaid
 flowchart LR
     accTitle: Registry entity types, relation types, and role players
-    accDescr: Membership and invitation connect a user and a team. A team subset assignment has three named roles. Credential token has no declared relations.
+    accDescr: Membership and invitation connect a user and a team. A team subset assignment has three named roles. Credential token and the four published-site types have no declared relations.
     user["user<br/>@key user_id"]
     team["team<br/>@key team_id"]
     kb["knowledgebase<br/>@key kb_id"]
     subset["graph_subset_value<br/>@key subset_value_id"]
     token["credential_token<br/>@key digest"]
+    address["public_address<br/>@key public_slug"]
+    pubstate["publication_state<br/>@key kb_id"]
+    snapshot["published_snapshot<br/>@key snapshot_id"]
+    record["published_record<br/>@key record_id"]
 
     membership{{"membership<br/>@key membership_id"}}
     invitation{{"invitation<br/>@key invitation_id"}}
@@ -55,23 +59,29 @@ flowchart LR
 
     classDef entity fill:#e8f2fa,stroke:#345676,color:#142b44
     classDef relation fill:#fbefd8,stroke:#866226,color:#432f10
-    class user,team,kb,subset,token entity
+    class user,team,kb,subset,token,address,pubstate,snapshot,record entity
     class membership,invitation,access,catalog,grant relation
 ```
 
 Read `team_subset_assignment` as **one relation with three roles**, not three pairwise links. The `invitation:invitee` role can be empty; `target_email` and `invited_by_user_id` are attributes, not additional roles. `credential_token` is deliberately unconnected: `subject_email` is not a relation to `user`.
 
+The four published-site entities are unconnected too. They point at each other by value: `public_address.kb_id` and `publication_state.kb_id` name the knowledge base, `publication_state.active_snapshot_id` and `attempt_snapshot_id` name a `published_snapshot`, and `published_record.snapshot_id` names the snapshot a record belongs to. The backend keeps those values consistent; TypeDB does not enforce them. `kb_id` is the same attribute type that `knowledgebase` keys on.
+
 | Type | Exactly one | Zero or one |
 | --- | --- | --- |
 | `user` | `email` (`@unique`), `name`, `password_hash`, `is_admin` (boolean) | — |
 | `team` | `name` | — |
-| `knowledgebase` | `name`, `slug` (`@unique`), `schema_name` | `is_published` (boolean) |
+| `knowledgebase` | `name`, `slug` (`@unique`), `schema_name` | `is_published` (boolean; kept in the schema, never read or written since the published site replaced it) |
 | `graph_subset_value` | `field_name`, `subset_label` | — |
 | `credential_token` | `subject_email`, `purpose`, `expires_at_epoch` (integer) | `consumed_at_epoch` (integer) |
 | `membership` | `is_owner` (boolean) | — |
 | `invitation` | `target_email`, `status`, `invited_by_user_id`, `expires_at_epoch` (integer) | — |
+| `public_address` | `kb_id` (`@unique`), `is_retired` (boolean) | — |
+| `publication_state` | `publication_generation`, `metadata_version` (both integer) | `active_snapshot_id`, `last_published_by_user_id`, `last_published_by_name`, `attempt_id`, `attempt_status`, `attempt_error_code`, `attempt_user_id`, `attempt_user_name`, `attempt_snapshot_id`; integers: `last_published_at_epoch`, `attempt_started_at_epoch`, `attempt_expires_at_epoch`, `attempt_generation`, `attempt_metadata_version` |
+| `published_snapshot` | `kb_id`, `snapshot_status` (`staging`, `ready`, or `retired`), `created_at_epoch` (integer) | `snapshot_manifest` (canonical JSON), `content_digest` |
+| `published_record` | `snapshot_id`, `record_kind` (`concept` or `relationship`), `record_uuid`, `record_payload` (canonical JSON), `record_order` (integer) | — |
 
-`team_knowledgebase_assignment` and `team_subset_assignment` own only their keys; `knowledgebase_subset_value` owns no attributes.
+`team_knowledgebase_assignment` and `team_subset_assignment` own only their keys; `knowledgebase_subset_value` owns no attributes. `public_address` rows are never deleted: deleting a knowledge base sets `is_retired`, which keeps the slug reserved. A `publication_state` row exists for each live knowledge base. `attempt_status` moves through `reserved`, `capturing`, and `building` to `succeeded`, `failed`, or `cancelled`.
 
 ## Knowledge base: concepts and arrows
 

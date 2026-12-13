@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
@@ -19,10 +19,12 @@ from app.config import get_settings
 from app.services.knowledgebase import (
     KnowledgebaseError,
     KnowledgebaseNotFoundError,
+    KnowledgebaseRecord,
     TeamNotFoundError,
     knowledgebase_service,
 )
 from app.services.graph_subset import GraphSubsetError, graph_subset_service
+from app.services.publication import publication_service
 from app.services.team_registry import team_registry_service
 from app.services.typedb import typedb_service
 from app.services.stream_maintenance import StreamMaintenanceError
@@ -44,7 +46,7 @@ class KnowledgebaseResponse(BaseModel):
     name: str
     slug: str
     schema_name: str
-    is_published: bool = False
+    public_slug: str | None = None
 
 
 class CreateKnowledgebaseRequest(BaseModel):
@@ -54,10 +56,6 @@ class CreateKnowledgebaseRequest(BaseModel):
 
 class RenameKnowledgebaseRequest(BaseModel):
     name: str
-
-
-class PublicationRequest(BaseModel):
-    is_published: bool
 
 
 class AssignedTeamResponse(BaseModel):
@@ -94,6 +92,14 @@ class TeamSubsetContextResponse(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────
 
 
+def _response(record: KnowledgebaseRecord, public_slugs: dict[str, str]) -> KnowledgebaseResponse:
+    return KnowledgebaseResponse(**record.to_public_dict(), public_slug=public_slugs.get(record.kb_id))
+
+
+async def _public_slugs() -> dict[str, str]:
+    return await run_in_threadpool(publication_service.public_slugs_by_kb)
+
+
 @router.get("", response_model=list[KnowledgebaseResponse])
 async def list_knowledgebases(
     current_user: UserRecord = Depends(get_current_user),
@@ -110,7 +116,42 @@ async def list_knowledgebases(
         records = await run_in_threadpool(
             knowledgebase_service.kbs_for_user, current_user.user_id
         )
-    return [KnowledgebaseResponse(**r.to_public_dict()) for r in records]
+    public_slugs = await _public_slugs()
+    return [_response(r, public_slugs) for r in records]
+
+
+@router.get("/resolve", response_model=KnowledgebaseResponse)
+async def resolve_knowledgebase(
+    public_slug: str | None = Query(default=None, min_length=1, max_length=128),
+    slug: str | None = Query(default=None, min_length=1, max_length=128),
+    current_user: UserRecord = Depends(get_current_user),
+) -> KnowledgebaseResponse:
+    """The live knowledgebase behind a public slug or an editor slug (exactly one is given)."""
+
+    if (public_slug is None) == (slug is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Give exactly one of 'public_slug' or 'slug'.",
+        )
+    if public_slug is not None:
+        kb_id = await run_in_threadpool(publication_service.kb_id_for_public_slug, public_slug)
+        record = await run_in_threadpool(knowledgebase_service.get_kb, kb_id) if kb_id is not None else None
+    else:
+        record = await run_in_threadpool(knowledgebase_service.get_kb_by_slug, slug)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"errorCode": "NOT_FOUND", "message": "Knowledgebase was not found."},
+        )
+    if not current_user.is_admin and not await run_in_threadpool(
+        knowledgebase_service.user_can_access_kb, current_user.user_id, record.kb_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"errorCode": "KB_ACCESS_DENIED", "message": "You do not have access to this knowledgebase."},
+            headers={"X-Auth-Error-Code": "KB_ACCESS_DENIED"},
+        )
+    return _response(record, await _public_slugs())
 
 
 @router.get("/my-access", response_model=list[TeamAccessGroupResponse])
@@ -129,16 +170,22 @@ async def my_access(
     groups = await run_in_threadpool(
         knowledgebase_service.access_map_for_user, current_user.user_id
     )
-    response = [TeamAccessGroupResponse(**g.to_public_dict()) for g in groups]
+    public_slugs = await _public_slugs()
+    response = [
+        TeamAccessGroupResponse(
+            team_id=group.team_id,
+            team_name=group.team_name,
+            knowledgebases=[_response(record, public_slugs) for record in group.knowledgebases],
+        )
+        for group in groups
+    ]
     if current_user.is_admin:
         all_kbs = await run_in_threadpool(knowledgebase_service.list_kbs)
         response.append(
             TeamAccessGroupResponse(
                 team_id="__admin__",
                 team_name="Administrator access",
-                knowledgebases=[
-                    KnowledgebaseResponse(**record.to_public_dict()) for record in all_kbs
-                ],
+                knowledgebases=[_response(record, public_slugs) for record in all_kbs],
                 admin_context=True,
             )
         )
@@ -160,7 +207,7 @@ async def create_knowledgebase(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    return KnowledgebaseResponse(**record.to_public_dict())
+    return _response(record, await _public_slugs())
 
 
 @router.patch("/{kb_id}", response_model=KnowledgebaseResponse)
@@ -181,28 +228,7 @@ async def rename_knowledgebase(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    return KnowledgebaseResponse(**record.to_public_dict())
-
-
-@router.put("/{kb_id}/publication", response_model=KnowledgebaseResponse)
-async def set_knowledgebase_publication(
-    kb_id: str,
-    body: PublicationRequest,
-    _admin: UserRecord = Depends(require_admin),
-) -> KnowledgebaseResponse:
-    """Publish or withdraw a whole knowledgebase for the public site (#109).
-
-    Admin-only: publishing puts the knowledgebase on the open internet, and #85
-    has not yet settled whether anyone else should be able to.
-    """
-
-    try:
-        record = await run_in_threadpool(
-            knowledgebase_service.set_publication, kb_id, body.is_published
-        )
-    except KnowledgebaseNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    return KnowledgebaseResponse(**record.to_public_dict())
+    return _response(record, await _public_slugs())
 
 
 @router.delete("/{kb_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -18,7 +18,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     And "alice@example.com" belongs to the team "Curators"
     And the team "Curators" has been assigned to the knowledgebase "Music"
     When "Alice" signs in as "alice@example.com" and opens knowledgebase "Music" as team "Curators" through the UI
-    Then "Alice" should be at knowledgebase URL "/kb/music"
+    Then "Alice" should be at knowledgebase URL "/music/editor"
     And "Alice" should be connected to Y.js room "kb-music"
 
   @isolation @critical @multi-user
@@ -84,7 +84,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     And "Alice" is signed in as "alice@example.com" and viewing knowledgebase "Music" as team "Curators"
     When "Alice" opens the grouped knowledgebase and team switcher through the UI
     And "Alice" chooses knowledgebase "Cuisine" under team "Chefs" through the UI
-    Then "Alice" should be at knowledgebase URL "/kb/cuisine"
+    Then "Alice" should be at knowledgebase URL "/cuisine/editor"
     And "Alice" should see knowledgebase label "Cuisine"
     And "Alice" should see team label "Chefs" separately from the knowledgebase label
     And "Alice" should be connected to Y.js room "kb-cuisine"
@@ -96,7 +96,7 @@ Feature: Knowledgebase routing, sharing, and isolation
     And "alice@example.com" belongs to the team "Analysts"
     And the team "Analysts" has been assigned to the knowledgebase "Market Research 2026"
     When "Alice" signs in as "alice@example.com" and opens knowledgebase "Market Research 2026" as team "Analysts" through the UI
-    Then "Alice" should be at knowledgebase URL "/kb/market-research-2026"
+    Then "Alice" should be at knowledgebase URL "/market-research-2026/editor"
     And "Alice" should be connected to Y.js room "kb-market-research-2026"
 
   @regression @crud

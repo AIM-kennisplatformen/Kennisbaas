@@ -1,3 +1,5 @@
+import { editorPath } from '../utils/editorRoutes';
+
 /** The URL carries the filter text in the `filter` search param. */
 const FILTER_PARAM = 'filter';
 
@@ -24,14 +26,13 @@ export function withFilter(searchParams, text) {
 }
 
 /**
- * Path of a knowledge base, or of one open concept in it, with the search kept.
- * @param {string} slug
+ * Editor path of a knowledge base, or of one open concept in it, with the
+ * search kept.
+ * @param {string} publicSlug
  * @param {string | null | undefined} conceptId
  * @param {string} search '' or '?…'
  * @returns {string}
  */
-export function conceptLocation(slug, conceptId, search) {
-  const base = `/kb/${encodeURIComponent(slug)}`;
-  const path = conceptId == null ? base : `${base}/node/${encodeURIComponent(conceptId)}`;
-  return path + (search ?? '');
+export function conceptLocation(publicSlug, conceptId, search) {
+  return editorPath(publicSlug, conceptId ?? undefined) + (search ?? '');
 }

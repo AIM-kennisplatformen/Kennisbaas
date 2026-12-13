@@ -48,6 +48,8 @@ def lifecycle(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(service, '_record', lambda value: KnowledgebaseRecord(value.kb_id.value, record.name, record.slug, record.schema_name))
     monkeypatch.setattr(module, 'stream_maintenance', lambda *_args: connection())
     monkeypatch.setattr(module, 'apply_schema', lambda _workspace, name: databases.add(name))
+    import app.services.publication as publication
+    monkeypatch.setattr(publication.publication_service, 'retire_for_deleted_kb', lambda _kb_id: None)
 
     monkeypatch.setattr(module, 'typedb_service', SimpleNamespace(
         config=SimpleNamespace(database_name=lambda slug: f'{slug}_kb', host='unused', port=0),

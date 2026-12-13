@@ -1,5 +1,7 @@
 # 033: Cross-Domain Relations at a Glance
 
+> **Superseded.** This story describes the DEMAND Knowledge Cloud at `/cloud.html`, which is retired and answers `404`. The [published site](../plans/published-site-spec.md) replaces it. In the published site, browsing a subset shows its connections to closed subsets as grouped counts, and focusing a concept shows its direct relationships across all subsets. The connected-domains strip, the domain filter, and the collapsed-domain badges are not part of it. The text below is the prototype's history.
+
 ## User Story
 
 **As a** domain representative exploring the DEMAND knowledge cloud,

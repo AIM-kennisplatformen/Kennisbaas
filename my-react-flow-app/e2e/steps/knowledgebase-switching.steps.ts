@@ -5,6 +5,7 @@ import {
   flushKnowledgebaseDocument,
   resolveHocuspocusServiceToken,
 } from '../support/api-helpers';
+import { editorPath } from '../support/published-site';
 
 type ProjectionTeam = 'A' | 'B';
 
@@ -367,7 +368,15 @@ When(
     const option = group.getByRole('button');
     await expect(option).toHaveCount(1, { timeout: 15_000 });
     await option.click();
-    await expect(page).toHaveURL(/\/kb\/world-cuisine$/);
+    const userToken = await page.evaluate(() => window.localStorage.getItem('kg.auth.userToken'));
+    const knowledgebasesResponse = await request.get(`${BACKEND_URL}/registry/knowledgebases`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    expect(knowledgebasesResponse.ok()).toBe(true);
+    const knowledgebases = (await knowledgebasesResponse.json()) as Array<{ slug: string; public_slug: string }>;
+    const worldCuisine = knowledgebases.find((candidate) => candidate.slug === 'world-cuisine');
+    expect(worldCuisine?.public_slug, 'World Cuisine must have a public slug').toBeTruthy();
+    await expect(page).toHaveURL((url) => url.pathname === editorPath(worldCuisine!.public_slug));
   },
 );
 

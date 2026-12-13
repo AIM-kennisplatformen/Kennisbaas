@@ -36,12 +36,12 @@ describe('withFilter', () => {
 
 describe('conceptLocation', () => {
   it.each([
-    ['music', null, '', '/kb/music'],
-    ['music', null, '?filter=type%3Aband', '/kb/music?filter=type%3Aband'],
-    ['music', 'abc-1', '', '/kb/music/node/abc-1'],
-    ['music', 'abc-1', '?filter=x&help=1', '/kb/music/node/abc-1?filter=x&help=1'],
-    ['my kb/x', 'a b/c', '?filter=x', '/kb/my%20kb%2Fx/node/a%20b%2Fc?filter=x'],
-    ['music', undefined, '?a=1', '/kb/music?a=1'],
+    ['music', null, '', '/music/editor'],
+    ['music', null, '?filter=type%3Aband', '/music/editor?filter=type%3Aband'],
+    ['music', 'abc-1', '', '/music/editor/concepts/abc-1'],
+    ['music', 'abc-1', '?filter=x&help=1', '/music/editor/concepts/abc-1?filter=x&help=1'],
+    ['my kb/x', 'a b/c', '?filter=x', '/my%20kb%2Fx/editor/concepts/a%20b%2Fc?filter=x'],
+    ['music', undefined, '?a=1', '/music/editor?a=1'],
   ])('%s %s %s', (slug, id, search, expected) => {
     expect(conceptLocation(slug, id, search)).toBe(expected);
   });

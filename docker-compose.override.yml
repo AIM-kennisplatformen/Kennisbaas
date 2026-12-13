@@ -95,6 +95,12 @@ services:
       SMTP_USE_TLS: "false"
       EMAIL_FROM: "Kennisbaas <no-reply@kennisbaas.local>"
       FRONTEND_BASE_URL: http://localhost:${FRONTEND_HOST_PORT:-${PORT_PREFIX:-}5173}
+      # Published site on loopback: http://localhost:<frontend host port>/
+      # <public-slug>, proxied by the Vite dev server. The reader comes from
+      # the same dev server. The API base is the frontend's VITE_BACKEND_URL.
+      BACKEND_PUBLIC_URL: http://localhost:${BACKEND_HOST_PORT:-${PORT_PREFIX:-}8000}
+      PUBLIC_SITE_ASSET_MODE: vite-dev
+      PUBLISHING_MODE: ${PUBLISHING_MODE:-all}
     restart: "no"
     depends_on:
       mailpit:
@@ -125,6 +131,9 @@ services:
       VITE_OFFLINE_EDIT_GRACE_MS: ${VITE_OFFLINE_EDIT_GRACE_MS:-120000}
       E2E_STACK_FINGERPRINT: ${E2E_STACK_FINGERPRINT:-development}
       E2E_DOCKER_RUN_ID: ${E2E_DOCKER_RUN_ID:-manual}
+      # The Vite dev server forwards published-site paths (/<public-slug>/...,
+      # /robots.txt, /sitemap.xml) to the backend under /published.
+      PUBLISHED_SITE_PROXY_TARGET: http://backend:8000
       # Vite's file watcher misses host edits over some Docker bind mounts
       # (macOS/Windows). Polling makes HMR pick them up reliably.
       CHOKIDAR_USEPOLLING: "true"

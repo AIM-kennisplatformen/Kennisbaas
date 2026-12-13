@@ -1,5 +1,7 @@
 # 036: Multi-Select with Selection Summary
 
+> **Superseded.** This story describes the DEMAND Knowledge Cloud at `/cloud.html`, which is retired and answers `404`. The [published site](../plans/published-site-spec.md) replaces it, and the published site has no multi-select, selection summary, or group move. The text below is the prototype's history.
+
 ## User Story
 
 **As a** domain representative preparing a cross-domain conversation,

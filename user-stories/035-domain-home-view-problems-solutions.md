@@ -1,5 +1,7 @@
 # 035: Domain Home View — Problems ↔ Solutions
 
+> **Superseded.** This story describes the DEMAND Knowledge Cloud at `/cloud.html`, which is retired and answers `404`. The [published site](../plans/published-site-spec.md) replaces it. It groups by subset when the schema has subsets and by concept type otherwise, for every schema. The Problems ↔ Solutions layout and Browse mode are DEMAND-only and are not part of it. The text below is the prototype's history.
+
 ## User Story
 
 **As a** member of one DEMAND domain,

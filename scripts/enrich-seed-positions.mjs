@@ -448,7 +448,9 @@ async function layoutSeedInBrowser({ schema, entityCount }) {
       }),
     });
 
-    await page.goto(`${FRONTEND_URL}/kb/${encodeURIComponent(workspace.knowledgebase.slug)}`);
+    const publicSlug = workspace.knowledgebase.public_slug;
+    if (!publicSlug) throw new Error('The created knowledgebase response has no public_slug.');
+    await page.goto(`${FRONTEND_URL}/${encodeURIComponent(publicSlug)}/editor`);
     await page.waitForFunction((expectedCount) => {
       const startup = window.yjsStartup;
       const provider = window.yjsProvider;

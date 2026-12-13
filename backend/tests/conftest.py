@@ -16,7 +16,6 @@ from app.routers import (
     auth as auth_router,
     graph_v2,
     knowledgebases,
-    public,
     schema,
     teams,
 )
@@ -330,33 +329,9 @@ class FakeKnowledgebaseService:
             clean_name,
             record.slug,
             record.schema_name,
-            record.is_published,
         )
         self.knowledgebases[kb_id] = renamed
         return renamed
-
-    def set_publication(self, kb_id: str, is_published: bool) -> KnowledgebaseRecord:
-        record = self.knowledgebases.get(kb_id)
-        if record is None:
-            raise KnowledgebaseNotFoundError(f"Knowledgebase '{kb_id}' was not found.")
-        updated = KnowledgebaseRecord(
-            record.kb_id,
-            record.name,
-            record.slug,
-            record.schema_name,
-            bool(is_published),
-        )
-        self.knowledgebases[kb_id] = updated
-        return updated
-
-    def get_published_kb_by_slug(self, slug: str) -> KnowledgebaseRecord | None:
-        record = self.get_kb_by_slug(slug)
-        if record is None or not record.is_published:
-            return None
-        return record
-
-    def list_published_kbs(self) -> list[KnowledgebaseRecord]:
-        return [kb for kb in self.knowledgebases.values() if kb.is_published]
 
     def delete_kb(self, kb_id: str) -> None:
         record = self.knowledgebases.get(kb_id)
@@ -709,6 +684,20 @@ class FakeGraphSubsetService:
         return self._context()
 
 
+class FakePublicationService:
+    """Public addresses for the fake registry: every knowledgebase is addressed by its slug."""
+
+    def __init__(self, knowledgebases: FakeKnowledgebaseService) -> None:
+        self.knowledgebases = knowledgebases
+
+    def public_slugs_by_kb(self) -> dict[str, str]:
+        return {record.kb_id: record.slug for record in self.knowledgebases.list_kbs()}
+
+    def kb_id_for_public_slug(self, public_slug: str) -> str | None:
+        record = self.knowledgebases.get_kb_by_slug(public_slug)
+        return record.kb_id if record is not None else None
+
+
 class FakeDatabase:
     def __init__(self, database: str) -> None:
         self.database = database
@@ -787,14 +776,11 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     monkeypatch.setattr(graph_v2, "GraphService", graph_service)
     monkeypatch.setattr(knowledgebases, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(knowledgebases, "typedb_service", fake_typedb)
+    monkeypatch.setattr(knowledgebases, "publication_service", FakePublicationService(fake_knowledgebases))
     monkeypatch.setattr(knowledgebases, "team_registry_service", fake_team_registry)
     monkeypatch.setattr(knowledgebases, "graph_subset_service", fake_graph_subsets)
     monkeypatch.setattr(schema, "knowledgebase_service", fake_knowledgebases)
     monkeypatch.setattr(schema, "graph_subset_service", fake_graph_subsets)
-    monkeypatch.setattr(public, "knowledgebase_service", fake_knowledgebases)
-    monkeypatch.setattr(public, "typedb_service", fake_typedb)
-    monkeypatch.setattr(public, "GraphService", lambda _db, _schema: fake_graph)
-    monkeypatch.setattr(public, "graph_subset_service", fake_graph_subsets)
 
     app = FastAPI()
     app.include_router(auth_router.router, prefix="/auth", tags=["auth"])
@@ -807,7 +793,6 @@ def create_test_app(monkeypatch: pytest.MonkeyPatch) -> BackendState:
     )
     app.include_router(schema.router)
     app.include_router(graph_v2.router, tags=["graph-v2"])
-    app.include_router(public.router, tags=["public-site"])
     return BackendState(
         app=app,
         settings=settings,

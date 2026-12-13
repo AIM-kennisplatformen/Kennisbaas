@@ -1,0 +1,97 @@
+# Rendered by the official nginx image's /etc/nginx/templates envsubst step.
+# Only ${PUBLISHED_SITE_UPSTREAM} is substituted (NGINX_ENVSUBST_FILTER in the
+# Dockerfile); every other $variable below is an Nginx variable.
+#
+# One origin serves the editor SPA and the published sites. Routing follows
+# plans/published-site-contracts.md ("Address model"); Nginx picks the first
+# matching rule in this order:
+#   1. exact /                           SPA
+#   2. /<seg>/editor and /<seg>/editor/* SPA
+#   3. reserved top-level names + suffix  SPA / static
+#   4. /assets/, /fonts/, /.vite/         static
+#   5. /<slug>[/...] (lowercase label)    backend, prefixed with /published
+#   6. /robots.txt, /sitemap.xml          backend
+#   7. everything else                    static file or SPA fallback
+# Files with an extension at the root (/Kennisbaas-logo.png, /vite.svg, ...)
+# never match the slug pattern, so they fall through to rule 7.
+
+# Trust a proxy-supplied scheme (Caddy terminates TLS); otherwise use ours.
+map $http_x_forwarded_proto $published_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen 5173;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Docker's embedded DNS. With a variable upstream Nginx resolves the
+    # backend per request, so it starts even while the backend is not up.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    # The old DEMAND-only page is retired: no redirect and no SPA fallback.
+    location = /cloud.html {
+        return 404;
+    }
+
+    # Rule 1: the chooser / directory page. Revalidate HTML so a redeploy
+    # never pins an obsolete asset manifest.
+    location = / {
+        try_files /index.html =404;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Rule 4: Vite fingerprints emitted assets. Missing assets must remain
+    # 404s rather than returning the SPA document with an incorrect MIME type.
+    # Published pages load them from the same origin.
+    location ^~ /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location ^~ /fonts/ {
+        try_files $uri =404;
+    }
+
+    # The backend reads the build manifest to render published pages; a
+    # redeploy must never be served from a stale copy.
+    location = /.vite/manifest.json {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Rule 2: the editor of a knowledge base, any depth below it.
+    location ~ ^/[^/]+/editor(/.*)?$ {
+        try_files /index.html =404;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Rule 3: reserved top-level names (RESERVED_PUBLIC_LABELS in
+    # backend/app/services/publication.py) with any suffix. Keep in sync.
+    location ~ ^/(api|collab|collab-status|www|assets|static|fonts|admin|mail|status|kennisbaas|app|editor|public|published|help|docs|login|logout|forgot-password|reset-password|accept-invite|accept-invitation|decline-invitation|teams|knowledgebases|kb|src|node-modules|sitemap|robots)(/.*)?$ {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Rules 5 and 6: published sites (/<slug>, /<slug>/...) plus the root
+    # /robots.txt and /sitemap.xml go to the backend under /published. The
+    # backend sets its own Cache-Control, so nothing is cached here. The
+    # variable in proxy_pass keeps the query string in $request_uri.
+    location ~ ^(/robots\.txt|/sitemap\.xml|/[a-z0-9][a-z0-9-]*(/.*)?)$ {
+        proxy_pass ${PUBLISHED_SITE_UPSTREAM}/published$request_uri;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $published_forwarded_proto;
+    }
+
+    # Rule 7: existing files are served normally; direct SPA routes use
+    # index.html.
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+    }
+}

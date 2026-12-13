@@ -6,8 +6,21 @@
 # It undoes the override's development settings and builds the base file's
 # `production` target (Nginx), which is what ships. The VITE_* build args point
 # the bundle at this stack's own containers, following PORT_PREFIX like the
-# override's dev-server URLs do.
+# override's dev-server URLs do. Nginx also routes published sites: it forwards
+# /<public-slug>/..., /robots.txt and /sitemap.xml to PUBLISHED_SITE_UPSTREAM
+# (the base file's http://backend:8000) under /published, so
+# http://localhost:<frontend host port>/<public-slug> works here as in
+# production. The backend keeps the override's FRONTEND_BASE_URL and
+# BACKEND_PUBLIC_URL.
 services:
+  backend:
+    environment:
+      # The production frontend image serves the built reader bundle and its
+      # Vite manifest at same-origin /assets paths; the override's dev-server
+      # mode would point at a server that is not running.
+      PUBLIC_SITE_ASSET_MODE: manifest
+      PUBLIC_SITE_ASSET_MANIFEST_URL: http://frontend:5173/.vite/manifest.json
+
   frontend:
     build:
       target: production

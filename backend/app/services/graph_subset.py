@@ -125,6 +125,7 @@ class GraphSubsetService:
                 existing = self._catalog_entities(db, kb)
                 existing_by_key = {item.subset_label.value.casefold(): item for item in existing}
                 desired_keys = {value.casefold() for value in clean_values}
+                changed = False
 
                 for item in existing:
                     if item.subset_label.value.casefold() in desired_keys:
@@ -139,6 +140,7 @@ class GraphSubsetService:
                     ):
                         R.KnowledgebaseSubsetValue.manager(db).delete(relation)
                     R.GraphSubsetValue.manager(db).delete(item)
+                    changed = True
 
                 for value in clean_values:
                     if value.casefold() in existing_by_key:
@@ -152,6 +154,11 @@ class GraphSubsetService:
                     R.KnowledgebaseSubsetValue.manager(db).put(
                         R.KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
                     )
+                    changed = True
+        if changed:
+            from app.services.publication import publication_service
+
+            publication_service.bump_metadata_version(kb_id)
         return self.list_values(kb_id)
 
     def team_context(self, kb_id: str, team_id: str | None) -> TeamSubsetContext:
@@ -260,6 +267,9 @@ class GraphSubsetService:
                             R.KnowledgebaseSubsetValue(knowledgebase=kb, subset_value=entity)
                         )
                         subset_values.append(entity)
+                    from app.services.publication import publication_service
+
+                    publication_service.bump_metadata_version(kb_id)
 
                 if not assign_existing_teams:
                     return

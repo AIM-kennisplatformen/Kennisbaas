@@ -140,7 +140,7 @@ async function mount() {
   fixture.provider = transport();
   fixture.generation = `unseen-generation-${fixture.documents.length}`;
   installHandlers();
-  screen = await render(<MemoryRouter initialEntries={[`/kb/${fixture.slug}`]}><Provider store={fixture.store}>
+  screen = await render(<MemoryRouter initialEntries={[`/${fixture.slug}/editor`]}><Provider store={fixture.store}>
     <YjsContext.Provider value={{ provider: fixture.provider, roomGeneration: fixture.generation, ydoc: fixture.ydoc }}><SharedDrawer /></YjsContext.Provider>
   </Provider></MemoryRouter>);
   await expect.poll(() => fixture.store.get(schemaReadinessAtom).ready).toBe(true);

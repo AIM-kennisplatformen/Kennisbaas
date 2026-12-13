@@ -2,6 +2,7 @@ import { Page, Locator, expect } from '@playwright/test';
 import type { WorkspaceEntry } from '../support/test-workspace';
 import { redactCredentials, redactDiagnosticUrl } from '../support/logging';
 import { getViewport } from '../support/react-flow-helpers';
+import { editorPath, readPublicSlug } from '../support/published-site';
 
 /**
  * Page Object for the React Flow knowledge graph.
@@ -50,10 +51,18 @@ export class GraphPage {
    * Navigate to the app and wait for the graph to load.
    */
   async goto(): Promise<void> {
-    if (!this.kbSlug) {
+    await this.page.goto(await this.editorPath());
+  }
+
+  /**
+   * The editor path of this workspace's knowledgebase, `/<public-slug>/editor`, or
+   * `/<public-slug>/editor/concepts/<uuid>` for a concept. The public slug comes from the API.
+   */
+  async editorPath(conceptUuid?: string): Promise<string> {
+    if (!this.kbId) {
       throw new Error('GraphPage has no provisioned knowledgebase workspace. Call setWorkspace() first.');
     }
-    await this.page.goto(`/kb/${encodeURIComponent(this.kbSlug)}`);
+    return editorPath(await readPublicSlug(this.kbId, this.userToken), conceptUuid);
   }
 
   setWorkspace(entry: WorkspaceEntry): void {

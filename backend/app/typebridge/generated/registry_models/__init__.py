@@ -53,6 +53,14 @@ from ._models import GraphSubsetValue as GraphSubsetValue
 from ._models import GraphSubsetValueRef as GraphSubsetValueRef
 from ._models import Knowledgebase as Knowledgebase
 from ._models import KnowledgebaseRef as KnowledgebaseRef
+from ._models import PublicAddress as PublicAddress
+from ._models import PublicAddressRef as PublicAddressRef
+from ._models import PublicationState as PublicationState
+from ._models import PublicationStateRef as PublicationStateRef
+from ._models import PublishedRecord as PublishedRecord
+from ._models import PublishedRecordRef as PublishedRecordRef
+from ._models import PublishedSnapshot as PublishedSnapshot
+from ._models import PublishedSnapshotRef as PublishedSnapshotRef
 from ._models import Team as Team
 from ._models import TeamRef as TeamRef
 from ._models import User as User
@@ -67,8 +75,21 @@ from ._models import TeamKnowledgebaseAssignment as TeamKnowledgebaseAssignment
 from ._models import TeamKnowledgebaseAssignmentRef as TeamKnowledgebaseAssignmentRef
 from ._models import TeamSubsetAssignment as TeamSubsetAssignment
 from ._models import TeamSubsetAssignmentRef as TeamSubsetAssignmentRef
+from ._models import ActiveSnapshotId as ActiveSnapshotId
 from ._models import AssignmentId as AssignmentId
+from ._models import AttemptErrorCode as AttemptErrorCode
+from ._models import AttemptExpiresAtEpoch as AttemptExpiresAtEpoch
+from ._models import AttemptGeneration as AttemptGeneration
+from ._models import AttemptId as AttemptId
+from ._models import AttemptMetadataVersion as AttemptMetadataVersion
+from ._models import AttemptSnapshotId as AttemptSnapshotId
+from ._models import AttemptStartedAtEpoch as AttemptStartedAtEpoch
+from ._models import AttemptStatus as AttemptStatus
+from ._models import AttemptUserId as AttemptUserId
+from ._models import AttemptUserName as AttemptUserName
 from ._models import ConsumedAtEpoch as ConsumedAtEpoch
+from ._models import ContentDigest as ContentDigest
+from ._models import CreatedAtEpoch as CreatedAtEpoch
 from ._models import Digest as Digest
 from ._models import Email as Email
 from ._models import ExpiresAtEpoch as ExpiresAtEpoch
@@ -78,13 +99,28 @@ from ._models import InvitedByUserId as InvitedByUserId
 from ._models import IsAdmin as IsAdmin
 from ._models import IsOwner as IsOwner
 from ._models import IsPublished as IsPublished
+from ._models import IsRetired as IsRetired
 from ._models import KbId as KbId
+from ._models import LastPublishedAtEpoch as LastPublishedAtEpoch
+from ._models import LastPublishedByName as LastPublishedByName
+from ._models import LastPublishedByUserId as LastPublishedByUserId
 from ._models import MembershipId as MembershipId
+from ._models import MetadataVersion as MetadataVersion
 from ._models import Name as Name
 from ._models import PasswordHash as PasswordHash
+from ._models import PublicSlug as PublicSlug
+from ._models import PublicationGeneration as PublicationGeneration
 from ._models import Purpose as Purpose
+from ._models import RecordId as RecordId
+from ._models import RecordKind as RecordKind
+from ._models import RecordOrder as RecordOrder
+from ._models import RecordPayload as RecordPayload
+from ._models import RecordUuid as RecordUuid
 from ._models import SchemaName as SchemaName
 from ._models import Slug as Slug
+from ._models import SnapshotId as SnapshotId
+from ._models import SnapshotManifest as SnapshotManifest
+from ._models import SnapshotStatus as SnapshotStatus
 from ._models import Status as Status
 from ._models import SubjectEmail as SubjectEmail
 from ._models import SubsetLabel as SubsetLabel
@@ -95,13 +131,26 @@ from ._models import TeamSubsetAssignmentId as TeamSubsetAssignmentId
 from ._models import UserId as UserId
 
 __all__ = (
+    "ActiveSnapshotId",
     "Aggregate",
     "AssignmentId",
+    "AttemptErrorCode",
+    "AttemptExpiresAtEpoch",
+    "AttemptGeneration",
+    "AttemptId",
+    "AttemptMetadataVersion",
+    "AttemptSnapshotId",
+    "AttemptStartedAtEpoch",
+    "AttemptStatus",
+    "AttemptUserId",
+    "AttemptUserName",
     "BoundField",
     "BoundRole",
     "BoundVar",
     "Collected",
     "ConsumedAtEpoch",
+    "ContentDigest",
+    "CreatedAtEpoch",
     "CredentialToken",
     "CredentialTokenRef",
     "CrudEvent",
@@ -125,15 +174,20 @@ __all__ = (
     "IsAdmin",
     "IsOwner",
     "IsPublished",
+    "IsRetired",
     "KbId",
     "Knowledgebase",
     "KnowledgebaseRef",
     "KnowledgebaseSubsetValue",
     "KnowledgebaseSubsetValueRef",
+    "LastPublishedAtEpoch",
+    "LastPublishedByName",
+    "LastPublishedByUserId",
     "MIGRATION_HISTORY_RESOURCE",
     "Membership",
     "MembershipId",
     "MembershipRef",
+    "MetadataVersion",
     "MigrationCatalog",
     "Name",
     "PLAYING_FACTS",
@@ -145,6 +199,16 @@ __all__ = (
     "ProjectedModelFilter",
     "ProjectedModelManager",
     "ProjectedModelNotFoundError",
+    "PublicAddress",
+    "PublicAddressRef",
+    "PublicSlug",
+    "PublicationGeneration",
+    "PublicationState",
+    "PublicationStateRef",
+    "PublishedRecord",
+    "PublishedRecordRef",
+    "PublishedSnapshot",
+    "PublishedSnapshotRef",
     "Purpose",
     "Query",
     "QueryCancellation",
@@ -152,6 +216,11 @@ __all__ = (
     "QueryOrder",
     "QuerySession",
     "RUNTIME_PROJECTION_JSON",
+    "RecordId",
+    "RecordKind",
+    "RecordOrder",
+    "RecordPayload",
+    "RecordUuid",
     "RemoteGroupedQuery",
     "RemoteQuery",
     "RemoteQueryLimits",
@@ -160,6 +229,9 @@ __all__ = (
     "SEMANTIC_SCHEMA_FINGERPRINT_JSON",
     "SchemaName",
     "Slug",
+    "SnapshotId",
+    "SnapshotManifest",
+    "SnapshotStatus",
     "Status",
     "SubjectEmail",
     "SubsetLabel",

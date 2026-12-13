@@ -808,3 +808,58 @@ test('restoring a wiki registry entry during acceptance cannot confirm only the 
   });
   expect(captures.at(-1).persistenceState).toBe('accepted');
 });
+
+const ATTEMPT_ID = '2b7c2f2e-3f0b-4c25-9b52-5d1c0f6f2a11';
+const captureResult = (request, overrides = {}) => ({
+  type: 'publish-capture-result', request_id: request.request_id, room_generation: request.room_generation,
+  attempt_id: request.attempt_id, status: 'ok', ...overrides,
+});
+
+test('capturePublication flushes pending updates, sends the barrier frame and resolves on its result', async () => {
+  const { captures, first } = await readyProbe();
+  first.autoAccept = false;
+  writeWiki(captures.at(-1).ydoc, 'Edited just before publishing');
+  let pending;
+  await act(async () => { pending = captures.at(-1).capturePublication(ATTEMPT_ID); });
+  const request = first.requests.at(-1);
+  expect(request).toMatchObject({ type: 'publish-capture', room_generation: 'shared-generation', attempt_id: ATTEMPT_ID, flushed: true });
+
+  await act(async () => first.options.onStateless({ payload: JSON.stringify(captureResult(request)) }));
+  expect(await pending).toEqual({ status: 'ok' });
+});
+
+test('capturePublication reports the server error code and ignores results for another request or attempt', async () => {
+  const { captures, first } = await readyProbe();
+  first.autoAccept = false;
+  let pending;
+  await act(async () => { pending = captures.at(-1).capturePublication(ATTEMPT_ID); });
+  const request = first.requests.at(-1);
+  let settled = false;
+  void pending.then(() => { settled = true; });
+  await act(async () => {
+    first.options.onStateless({ payload: JSON.stringify(captureResult(request, { request_id: 'other' })) });
+    first.options.onStateless({ payload: JSON.stringify(captureResult(request, { attempt_id: '00000000-0000-4000-8000-000000000000' })) });
+    first.options.onStateless({ payload: JSON.stringify(captureResult(request, { room_generation: 'obsolete-generation' })) });
+  });
+  expect(settled).toBe(false);
+
+  await act(async () => first.options.onStateless({ payload: JSON.stringify(captureResult(request, { status: 'error', errorCode: 'CHECKPOINT_MISMATCH' })) }));
+  expect(await pending).toEqual({ status: 'error', errorCode: 'CHECKPOINT_MISMATCH' });
+});
+
+test('capturePublication fails closed when the connection is lost while the barrier is pending', async () => {
+  const { captures, first } = await readyProbe();
+  first.autoAccept = false;
+  let pending;
+  await act(async () => { pending = captures.at(-1).capturePublication(ATTEMPT_ID); });
+  await act(async () => first.options.onClose({ event: { reason: 'Connection Timeout' } }));
+  expect(await pending).toEqual({ status: 'error', errorCode: 'COLLABORATION_UNAVAILABLE' });
+  expect(first.requests.filter((request) => request.type === 'publish-capture')).toHaveLength(1);
+  expect(await captures.at(-1).capturePublication(ATTEMPT_ID)).toEqual({ status: 'error', errorCode: 'COLLABORATION_UNAVAILABLE' });
+});
+
+test('capturePublication rejects a missing attempt id without contacting the server', async () => {
+  const { captures, first } = await readyProbe();
+  expect(await captures.at(-1).capturePublication('')).toEqual({ status: 'error', errorCode: 'INVALID_REQUEST' });
+  expect(first.requests.filter((request) => request.type === 'publish-capture')).toEqual([]);
+});

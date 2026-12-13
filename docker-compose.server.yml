@@ -16,6 +16,8 @@ services:
       SMTP_PASSWORD: "${SMTP_PASSWORD:?Set the SMTP2GO password}"
       EMAIL_FROM: "${EMAIL_FROM:?Set an SMTP2GO-verified EMAIL_FROM value}"
       FRONTEND_BASE_URL: "${FRONTEND_BASE_URL:?Set the public frontend URL}"
+      PUBLISHING_MODE: "${PUBLISHING_MODE:-pilot}"
+      PUBLISHING_PILOT_KB_IDS: "${PUBLISHING_PILOT_KB_IDS:-}"
 
   hocuspocus:
     environment:

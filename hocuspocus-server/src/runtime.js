@@ -21,6 +21,10 @@ const GRAPH_COMMAND_FRAME_BYTES = 64 * 1024 * 1024;
 const COMMAND_FIELDS = new Set(['type', 'request_id', 'room_generation', 'command_id', 'command_kind', 'target_ids', 'update', 'label_input_id']);
 const GRAPH_COMMAND_KINDS = new Set(['move', 'layout', 'set-field', 'create', 'delete']);
 const COMMAND_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PUBLISH_CAPTURE_FIELDS = new Set(['type', 'request_id', 'room_generation', 'attempt_id']);
+const DEFAULT_PUBLICATION_HOLD_TIMEOUT_MS = 30_000;
+const PUBLISH_ERROR_CODES = new Set(['INVALID_REQUEST', 'AUTHENTICATION_FAILED', 'ROOM_GENERATION_CHANGED',
+  'PUBLISH_BLOCKED', 'TIMEOUT', 'CAPTURE_FAILED', 'READ_ONLY', 'CAPACITY_EXCEEDED', 'GRAPH_LOAD_FAILED']);
 const LABEL_INPUT_FIELDS = new Set(['type', 'operation', 'request_id', 'room_generation', 'label_input_id', 'object_kind', 'object_id', 'property', 'command_id', 'update']);
 
 function graphCommandDescriptor(request) {
@@ -65,6 +69,23 @@ function labelInputDescriptor(request) {
     object_id: request.object_id, property: request.property,
     ...(hasCommand ? { command_id: request.command_id } : {}),
   });
+}
+
+function publishCaptureDescriptor(request) {
+  if (Object.keys(request).some((field) => !PUBLISH_CAPTURE_FIELDS.has(field))
+    || typeof request.attempt_id !== 'string' || !COMMAND_UUID.test(request.attempt_id)) {
+    throw acceptanceError('INVALID_REQUEST');
+  }
+  return Object.freeze({ attempt_id: request.attempt_id.toLowerCase() });
+}
+
+// Only contract codes leave the process. Backup and maintenance both mean the
+// journal is not available for a publication barrier.
+function publishErrorCode(error) {
+  const code = error?.code;
+  if (code === 'MAINTENANCE_IN_PROGRESS' || code === 'MAINTENANCE_OWNERSHIP_RELEASED') return 'PUBLISH_BLOCKED';
+  if (typeof code === 'string' && (PUBLISH_ERROR_CODES.has(code) || /^[A-Z][A-Z0-9_]{0,63}$/.test(code) && error.fromBackend === true)) return code;
+  return 'PERSISTENCE_FAILED';
 }
 
 function decodeCommandUpdate(encoded) {
@@ -129,6 +150,7 @@ export function createRuntime({
   pendingAuthenticationTtlMs,
   storeSettleTimeoutMs = ROOM_STORE_SETTLE_TIMEOUT_MS,
   evictionDrainTimeoutMs,
+  publicationHoldTimeoutMs = DEFAULT_PUBLICATION_HOLD_TIMEOUT_MS,
 } = {}) {
   if (!backendClient) {
     throw new Error('backendClient is required');
@@ -186,6 +208,56 @@ export function createRuntime({
     return sync;
   }
 
+  // Must be called in the same synchronous turn as frame validation: the hold
+  // and the acceptance capture are what order later frames after this barrier.
+  function capturePublication({ documentName, document, assertCurrent, descriptor, context }) {
+    const checkpoint = document.__journalCheckpoint;
+    if (document.__graphLoadFailed || !checkpoint) throw acceptanceError('GRAPH_LOAD_FAILED');
+    const { kb_id: kbId, data_epoch: epoch } = checkpoint;
+    const hold = journal.holdProjection(kbId, epoch);
+    let acceptance;
+    try {
+      acceptance = acceptRevision({ documentName, document, assertCurrent });
+    } catch (error) {
+      hold.release();
+      throw error;
+    }
+    const deadline = Date.now() + publicationHoldTimeoutMs;
+    const expired = Promise.withResolvers();
+    let finished = false;
+    const timer = setTimeout(() => expired.reject(acceptanceError('TIMEOUT')), publicationHoldTimeoutMs);
+    const barrier = (async () => {
+      const receipt = await acceptance;
+      if (receipt.kb_id !== kbId || receipt.data_epoch !== epoch) throw acceptanceError('ROOM_GENERATION_CHANGED');
+      const sequence = receipt.accepted_sequence;
+      hold.limit(sequence);
+      await Promise.race([
+        journal.waitForApplied(kbId, epoch, sequence, { timeoutMs: Math.max(1, deadline - Date.now()) }),
+        hold.cancelled.then(() => { throw acceptanceError('PUBLISH_BLOCKED'); }),
+      ]);
+      if (finished) throw acceptanceError('TIMEOUT');
+      assertCurrent();
+      try {
+        await backendClient.capturePublication(getKnowledgebaseSlug(documentName), descriptor.attempt_id, {
+          user_id: context.auth.user_id,
+          checkpoint: { kb_id: kbId, data_epoch: epoch, applied_sequence: sequence },
+        });
+      } catch (error) {
+        throw Object.assign(new Error('Publication capture failed'), {
+          code: error?.backendErrorCode ?? 'CAPTURE_FAILED', fromBackend: Boolean(error?.backendErrorCode),
+        });
+      }
+      return { attempt_id: descriptor.attempt_id };
+    })();
+    // The timeout may settle first; the late barrier outcome is intentionally ignored.
+    barrier.catch(() => {});
+    return Promise.race([barrier, expired.promise]).finally(() => {
+      finished = true;
+      clearTimeout(timer);
+      hold.release();
+    });
+  }
+
   function onStateless({ document, documentName, connection, context = connection?.context, payload }) {
     let request;
     let record;
@@ -224,13 +296,15 @@ export function createRuntime({
         return Promise.resolve();
       }
       if (Buffer.byteLength(payload, 'utf8') > CONTROL_FRAME_BYTES) throw acceptanceError('INVALID_REQUEST');
-      if (!['accept', 'projection-status'].includes(request.type)
+      if (!['accept', 'projection-status', 'publish-capture'].includes(request.type)
         || typeof request.request_id !== 'string' || request.request_id.length === 0
         || request.request_id.length > 128) throw acceptanceError('INVALID_REQUEST');
+      const publishDescriptor = request.type === 'publish-capture' ? publishCaptureDescriptor(request) : null;
       if (context?.auth?.kb_slug !== getKnowledgebaseSlug(documentName)) throw acceptanceError('AUTHENTICATION_FAILED');
       assertWritable(documentName);
       roomRegistry.beforeSync({ document, documentName, context });
       if (request.room_generation !== context.roomGeneration) throw acceptanceError('ROOM_GENERATION_CHANGED');
+      if (publishDescriptor && connection.readOnly) throw acceptanceError('READ_ONLY');
       record = roomRegistry.rooms.get(documentName);
       if ((record.statelessPending ?? 0) >= 32) throw acceptanceError('CAPACITY_EXCEEDED');
       record.statelessPending = (record.statelessPending ?? 0) + 1;
@@ -240,6 +314,17 @@ export function createRuntime({
         assertWritable(documentName);
         roomRegistry.beforeSync({ document, documentName, context });
       };
+      if (publishDescriptor) {
+        const replyBase = { type: 'publish-capture-result', request_id: request.request_id,
+          room_generation: request.room_generation, attempt_id: publishDescriptor.attempt_id };
+        const reply = (message) => { try { respond({ ...replyBase, ...message }); } catch { /* The browser connection is gone. */ } };
+        return capturePublication({ documentName, document, assertCurrent, descriptor: publishDescriptor, context })
+          .then(() => reply({ status: 'ok' }), (error) => reply({ status: 'error', errorCode: publishErrorCode(error) }))
+          .finally(() => {
+            record.statelessPending -= 1;
+            record.protectedOperations -= 1;
+          });
+      }
       const operation = request.type === 'accept'
         ? acceptRevision({ documentName, document, assertCurrent })
         : journal.status(document.__journalCheckpoint.kb_id, document.__journalCheckpoint.data_epoch);
@@ -275,6 +360,14 @@ export function createRuntime({
           room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
           command_id: typeof request.command_id === 'string' && COMMAND_UUID.test(request.command_id) ? request.command_id : undefined,
           status: 'error', errorCode: error?.reason ?? error?.code ?? 'INVALID_REQUEST' });
+        return Promise.resolve();
+      }
+      if (request?.type === 'publish-capture') {
+        respond({ type: 'publish-capture-result',
+          request_id: typeof request.request_id === 'string' && request.request_id.length <= 128 ? request.request_id : undefined,
+          room_generation: typeof request.room_generation === 'string' && request.room_generation.length <= 128 ? request.room_generation : undefined,
+          attempt_id: typeof request.attempt_id === 'string' && COMMAND_UUID.test(request.attempt_id) ? request.attempt_id.toLowerCase() : undefined,
+          status: 'error', errorCode: error?.code === undefined ? 'INVALID_REQUEST' : publishErrorCode(error) });
         return Promise.resolve();
       }
       respond({ type: request?.type === 'projection-status' ? 'projection-status' : 'acceptance',

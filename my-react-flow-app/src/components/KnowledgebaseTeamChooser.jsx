@@ -24,17 +24,23 @@ import { getLastKnowledgebaseSlug } from '../utils/authSession';
  * Selecting a row enters that KB *as* that team and bridges into the graph
  * room (`onEntered(kbSlug)`).
  *
+ * `requestedKbSlug` (a shared link whose team choice was ambiguous) opens that
+ * knowledgebase's team choice first, without auto-entering; "Show all
+ * knowledgebases" falls back to the full list. Without access to it, the full
+ * list shows as usual.
+ *
  * Testids: kb-team-chooser, kb-team-chooser-loading, kb-team-chooser-empty,
  * kb-team-chooser-error, kb-team-group-<teamId>, kb-team-option-<teamId>-<slug>,
  * kb-team-chooser-create-button, kb-create-form, kb-create-name-input,
  * kb-create-schema-select, kb-create-submit, kb-create-cancel.
  */
-export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true }) {
+export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true, requestedKbSlug = '' }) {
   const store = useStore();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [entering, setEntering] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const [creating, setCreating] = useState(false);
   const [createName, setCreateName] = useState('');
@@ -173,6 +179,12 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
     </li>
   );
 
+  const requestedPairs = useMemo(
+    () => (requestedKbSlug ? pairs.filter((pair) => pair.kb.slug === requestedKbSlug) : []),
+    [pairs, requestedKbSlug],
+  );
+  const focusRequested = requestedPairs.length > 0 && !showAll;
+
   return (
     <div data-testid="kb-team-chooser" style={{ padding: 24, maxWidth: 560 }}>
       <h1 style={{ marginTop: 0 }}>Choose a knowledgebase</h1>
@@ -189,7 +201,34 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
         </p>
       ) : (
         <>
-          {pairs.length === 0 ? (
+          {focusRequested ? (
+            <section data-testid="kb-team-requested" style={{ marginBottom: 20 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600, margin: '0 0 8px' }}>
+                Open {requestedPairs[0].kb.name} as…
+              </h2>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {requestedPairs.map((pair) => (
+                  <li key={`${pair.teamId}:${pair.kb.kb_id}`} style={{ marginBottom: 8 }}>
+                    <Button
+                      data-testid={`kb-team-option-${pair.teamId}-${pair.kb.slug}`}
+                      style={{ width: '100%', justifyContent: 'flex-start' }}
+                      disabled={entering}
+                      onClick={() => enter(pair)}
+                    >
+                      {pair.teamName}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                variant="outline"
+                data-testid="kb-team-show-all"
+                onClick={() => setShowAll(true)}
+              >
+                Show all knowledgebases
+              </Button>
+            </section>
+          ) : pairs.length === 0 ? (
             <p data-testid="kb-team-chooser-empty">
               You don’t have access to any knowledgebases yet.
               {canCreate

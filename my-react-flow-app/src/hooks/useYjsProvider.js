@@ -22,6 +22,9 @@ const STARTUP_STATUS_TIMEOUT_MS = 10_000;
 const MAX_APPLICATION_RETRIES = 8;
 const BACKGROUND_ACCEPTANCE_DELAY_MS = 1_100;
 const ACCEPTANCE_TIMEOUT_MS = 10_000;
+// The server bounds a publication barrier at 30 s; the browser waits slightly longer for its reply.
+const PUBLICATION_CAPTURE_TIMEOUT_MS = 40_000;
+const RECEIPT_TYPES = { accept: 'acceptance', 'projection-status': 'projection-status', 'publish-capture': 'publish-capture-result' };
 const OFFLINE_EDIT_GRACE_MS = Number(import.meta.env.VITE_OFFLINE_EDIT_GRACE_MS || 120_000);
 export const GRAPH_RECORD_FORMAT = 3;
 export const ACTIVITY_CAPTURE_FORMAT = 6;
@@ -368,18 +371,19 @@ export function useYjsProvider({
     acceptanceInFlightRef.current = null;
   }, []);
 
-  const sendStatelessRequest = useCallback((context, type) => {
+  const sendStatelessRequest = useCallback((context, type, { fields = {}, timeoutMs = ACCEPTANCE_TIMEOUT_MS,
+    timeoutCode = 'ACCEPTANCE_TIMEOUT' } = {}) => {
     const requestId = String(++statelessRequestIdRef.current);
     const { promise, resolve } = Promise.withResolvers();
     const timeout = window.setTimeout(() => {
       pendingStatelessRef.current.delete(requestId);
-      resolve({ status: 'error', errorCode: 'ACCEPTANCE_TIMEOUT' });
-    }, ACCEPTANCE_TIMEOUT_MS);
-    pendingStatelessRef.current.set(requestId, { context, type, resolve, timeout });
+      resolve({ status: 'error', errorCode: timeoutCode });
+    }, timeoutMs);
+    pendingStatelessRef.current.set(requestId, { context, type, fields, resolve, timeout });
     try {
       context.provider.flushPendingUpdates();
       context.provider.sendStateless(JSON.stringify({
-        type, request_id: requestId, room_generation: context.generation,
+        type, request_id: requestId, room_generation: context.generation, ...fields,
       }));
     } catch {
       window.clearTimeout(timeout);
@@ -458,6 +462,38 @@ export function useYjsProvider({
     }, delay);
   }, []);
   confirmationScheduleRef.current = scheduleConfirmation;
+
+  // Resolves {status:'ok'} only when the server captured this exact barrier;
+  // every other outcome is an error result and never falls back to older data.
+  const capturePublication = useCallback(async (attemptId) => {
+    const unavailable = { status: 'error', errorCode: 'COLLABORATION_UNAVAILABLE' };
+    const context = confirmationContextRef.current;
+    const isCurrent = () => context
+      && isCollaborationIdentityCurrent(context.owner, requestedIdentityRef.current)
+      && attemptIdentityRef.current === context.attemptIdentity
+      && generationRef.current === context.generation
+      && documentRef.current === context.document
+      && syncedRef.current;
+    if (typeof attemptId !== 'string' || !attemptId) return { status: 'error', errorCode: 'INVALID_REQUEST' };
+    if (!isCurrent()) return unavailable;
+    if (confirmationTimerRef.current !== null) {
+      window.clearTimeout(confirmationTimerRef.current);
+      confirmationTimerRef.current = null;
+    }
+    const transport = graphTransportRef.current?.provider === context.provider ? graphTransportRef.current.handle : null;
+    // Label inputs and graph commands still in flight must be processed before the barrier frame.
+    const processed = transport?.beforeAcceptance(ACCEPTANCE_TIMEOUT_MS);
+    if (processed) {
+      const drained = await processed;
+      if (!isCurrent()) return unavailable;
+      if (drained?.status !== 'ok') return drained ?? unavailable;
+    }
+    const result = await sendStatelessRequest(context, 'publish-capture', {
+      fields: { attempt_id: attemptId }, timeoutMs: PUBLICATION_CAPTURE_TIMEOUT_MS, timeoutCode: 'TIMEOUT',
+    });
+    if (!result) return unavailable;
+    return result.status === 'ok' ? { status: 'ok' } : { status: 'error', errorCode: result.errorCode };
+  }, [sendStatelessRequest]);
 
   const requestProjectionStatus = useCallback(async () => {
     const context = confirmationContextRef.current;
@@ -779,7 +815,21 @@ export function useYjsProvider({
           const request = pendingStatelessRef.current.get(receipt.request_id);
           if (!request || request.context.provider !== ownedProvider
             || receipt.room_generation !== ownedGeneration
-            || receipt.type !== (request.type === 'accept' ? 'acceptance' : 'projection-status')) return;
+            || receipt.type !== RECEIPT_TYPES[request.type]) return;
+          if (request.type === 'publish-capture') {
+            if (!['ok', 'error'].includes(receipt.status)
+              || (receipt.attempt_id !== undefined
+                && String(receipt.attempt_id).toLowerCase() !== request.fields.attempt_id.toLowerCase())
+              || (receipt.status === 'ok' && receipt.attempt_id === undefined)) return;
+            window.clearTimeout(request.timeout);
+            pendingStatelessRef.current.delete(receipt.request_id);
+            request.resolve(receipt.status === 'ok' ? { status: 'ok' } : {
+              status: 'error',
+              errorCode: typeof receipt.errorCode === 'string' && /^[A-Z0-9_]{1,64}$/.test(receipt.errorCode)
+                ? receipt.errorCode : 'CAPTURE_FAILED',
+            });
+            return;
+          }
           if (receipt.status === 'ok' && (
             typeof receipt.kb_id !== 'string' || !receipt.kb_id
             || typeof receipt.data_epoch !== 'string' || !receipt.data_epoch
@@ -923,6 +973,7 @@ export function useYjsProvider({
     error: ownsAttempt ? error : null,
     capacityError: ownsAttempt ? capacityError ?? (inputCapacityAvailable ? null : 'Too many unreceived changes. Editing is paused until they are accepted.') : null,
     confirmPendingChanges: requestConfirmation,
+    capturePublication,
     requestProjectionStatus,
     setLocalUser,
     reconnect,
