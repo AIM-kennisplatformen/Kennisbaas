@@ -70,6 +70,7 @@
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.1.13",
     "typedb-driver-http": "^3.5.0",
+    "yaml": "^2.8.2",
     "yjs": "^13.6.29"
   },
   "devDependencies": {

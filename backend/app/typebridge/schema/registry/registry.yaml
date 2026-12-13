@@ -42,6 +42,54 @@ attributes:
   # password_reset | invite
   purpose: {value: string}
   consumed_at_epoch: {value: integer}
+  # Portable-import pins carried by the knowledgebase row. `schema_revision` is
+  # an opaque `sha256:<hex>` provisioning revision; `schema_template` is the
+  # canonical JSON of the normalized restricted template (custom schemas only).
+  schema_revision: {value: string}
+  schema_template: {value: string}
+  # True once the subset vocabulary is durably initialized, even when empty.
+  # Absent means the schema defaults have not been seeded yet.
+  subset_initialized: {value: boolean}
+  # Private `.kb.yaml` import previews and durable creation jobs. A preview is
+  # `create` (carries the normalized plan) or `canvas` (identity and contract
+  # digest only, never graph payload).
+  preview_id: {value: string}
+  preview_kind: {value: string}
+  import_mode: {value: string}
+  # The normalized plan can approach the 16 MiB import limit while one string
+  # attribute holds 1 MiB, so it is stored as ordered chunks keyed by preview.
+  plan_chunk_id: {value: string}
+  chunk_index: {value: integer}
+  chunk_text: {value: string}
+  contract_digest: {value: string}
+  created_at_epoch: {value: integer}
+  operation_id: {value: string}
+  # queued | provisioning | ready | failed
+  job_status: {value: string}
+  # none | pending | blocked | complete
+  cleanup_state: {value: string}
+  # Opaque worker ownership token plus monotonic fence per claim. A worker
+  # attests exclusive ownership of the job's resources by copying its fence
+  # into `exclusive_fence`; publication and cleanup require that match.
+  owner_token: {value: string}
+  lease_fence: {value: integer}
+  exclusive_fence: {value: integer}
+  lease_expires_at_epoch: {value: integer}
+  graph_database: {value: string}
+  journal_database: {value: string}
+  schema_artifact_ref: {value: string}
+  initial_batch_id: {value: string}
+  job_step: {value: string}
+  subset_values_json: {value: string}
+  failure_code: {value: string}
+  failure_message: {value: string}
+  finished_at_epoch: {value: integer}
+  # Singleton row bumped by every transaction that allocates a slug or inserts
+  # a knowledgebase row. `slug` uniqueness holds per owner type, so ordinary
+  # creation and an import reservation could otherwise both commit the same
+  # slug from different workers; the shared row makes them conflict instead.
+  slug_guard_id: {value: string}
+  guard_version: {value: integer}
 
 entities:
   user:
@@ -62,6 +110,73 @@ entities:
       slug: {unique: true, card: 1}
       schema_name: {card: 1}
       is_published: {card: {min: 0, max: 1}}
+      schema_revision: {card: {min: 0, max: 1}}
+      schema_template: {card: {min: 0, max: 1}}
+      subset_initialized: {card: {min: 0, max: 1}}
+  kb_slug_guard:
+    owns:
+      slug_guard_id: {key: true}
+      guard_version: {card: 1}
+  # Unconfirmed `.kb.yaml` import preview, private to `user_id`.
+  kb_import_preview:
+    owns:
+      preview_id: {key: true}
+      preview_kind: {card: 1}
+      user_id: {card: 1}
+      created_at_epoch: {card: 1}
+      expires_at_epoch: {card: 1}
+      # create previews: requested name, mode, pinned schema and plan.
+      name: {card: {min: 0, max: 1}}
+      import_mode: {card: {min: 0, max: 1}}
+      schema_name: {card: {min: 0, max: 1}}
+      schema_revision: {card: {min: 0, max: 1}}
+      schema_template: {card: {min: 0, max: 1}}
+      field_name: {card: {min: 0, max: 1}}
+      subset_values_json: {card: {min: 0, max: 1}}
+      # canvas previews: destination identity and contract digest only.
+      kb_id: {card: {min: 0, max: 1}}
+      team_id: {card: {min: 0, max: 1}}
+      contract_digest: {card: {min: 0, max: 1}}
+  # One ordered slice of a retained normalized creation plan. The plan lives
+  # from preview creation until the job finishes or the preview expires.
+  kb_import_plan_chunk:
+    owns:
+      plan_chunk_id: {key: true}
+      preview_id: {card: 1}
+      chunk_index: {card: 1}
+      chunk_text: {card: 1}
+  # Durable creation job. It is not a knowledgebase: `slug` is the active
+  # reservation (cleared once the row is ready or cleanup completed) and the
+  # knowledgebase row only appears in the atomic ready transaction.
+  kb_import_job:
+    owns:
+      operation_id: {key: true}
+      preview_id: {unique: true, card: 1}
+      user_id: {card: 1}
+      name: {card: 1}
+      kb_id: {unique: true, card: 1}
+      slug: {unique: true, card: {min: 0, max: 1}}
+      schema_name: {card: 1}
+      import_mode: {card: 1}
+      schema_revision: {card: {min: 0, max: 1}}
+      schema_template: {card: {min: 0, max: 1}}
+      field_name: {card: {min: 0, max: 1}}
+      subset_values_json: {card: {min: 0, max: 1}}
+      job_status: {card: 1}
+      cleanup_state: {card: 1}
+      created_at_epoch: {card: 1}
+      lease_fence: {card: 1}
+      exclusive_fence: {card: 1}
+      owner_token: {card: {min: 0, max: 1}}
+      lease_expires_at_epoch: {card: {min: 0, max: 1}}
+      graph_database: {card: {min: 0, max: 1}}
+      journal_database: {card: {min: 0, max: 1}}
+      schema_artifact_ref: {card: {min: 0, max: 1}}
+      initial_batch_id: {card: {min: 0, max: 1}}
+      job_step: {card: {min: 0, max: 1}}
+      failure_code: {card: {min: 0, max: 1}}
+      failure_message: {card: {min: 0, max: 1}}
+      finished_at_epoch: {card: {min: 0, max: 1}}
   graph_subset_value:
     owns:
       subset_value_id: {key: true}

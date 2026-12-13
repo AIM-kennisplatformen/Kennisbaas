@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kennisbaas.demopreview.nl/schemas/kb-yaml.schema.json",
+  "title": "Kennisbaas transfer file v1 (.kb.yaml)",
+  "description": "The shape of a parsed kennisbaas.kb YAML document: an optional schema section, an optional graph section, and at least one of them.",
+  "$comment": "Shape only. The importer also enforces the YAML source restrictions (single UTF-8 YAML 1.2 Core document, string keys, no duplicate keys, anchors, aliases, merges, tags or directives, a 16 MiB whole-file limit, the nested template's 128 KiB and 16-level limits, and at most 10,000 concepts and arrows combined), the integer YAML type of every version, then checks references, semantic types, cardinalities and access against the destination. The legacy kennisbaas.graph v1 fragment file is adapted to a data-only envelope before validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version"],
+  "properties": {
+    "format": { "const": "kennisbaas.kb" },
+    "version": { "type": "integer", "const": 1 },
+    "schema": { "$ref": "#/$defs/schema" },
+    "graph": { "$ref": "kb-graph.schema.json" }
+  },
+  "anyOf": [{ "required": ["schema"] }, { "required": ["graph"] }],
+  "$defs": {
+    "revision": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}(?![\\s\\S])",
+      "description": "An opaque identifier of a server-owned, immutable provisioning revision. Not a signature, URL or path."
+    },
+    "apiName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}(?![\\s\\S])"
+    },
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": { "$ref": "#/$defs/source" },
+        "catalogue": { "$ref": "#/$defs/catalogue" },
+        "subset_values": {
+          "type": "array",
+          "items": { "$ref": "custom-schema-templates.schema.json#/$defs/label" },
+          "description": "The complete current subset vocabulary as labels. An explicit empty list is an empty vocabulary, not a request to seed defaults."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["source"],
+            "properties": {
+              "source": { "required": ["kind"], "properties": { "kind": { "const": "builtin" } } }
+            }
+          },
+          "then": { "required": ["catalogue"] }
+        },
+        {
+          "if": {
+            "required": ["catalogue", "source"],
+            "properties": {
+              "source": { "required": ["kind"], "properties": { "kind": { "const": "template" } } }
+            }
+          },
+          "then": { "properties": { "source": { "required": ["platform_revision"] } } }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "enum": ["builtin", "template"] } },
+      "allOf": [
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "builtin" } } },
+          "then": { "$ref": "#/$defs/builtinSource" }
+        },
+        {
+          "if": { "required": ["kind"], "properties": { "kind": { "const": "template" } } },
+          "then": { "$ref": "#/$defs/templateSource" }
+        }
+      ]
+    },
+    "builtinSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "revision"],
+      "properties": {
+        "kind": { "const": "builtin" },
+        "name": { "$ref": "#/$defs/apiName" },
+        "revision": { "$ref": "#/$defs/revision" }
+      }
+    },
+    "templateSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "template"],
+      "properties": {
+        "kind": { "const": "template" },
+        "template": { "$ref": "custom-schema-templates.schema.json" },
+        "platform_revision": { "$ref": "#/$defs/revision" }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_concept_attributes", "concept_types", "arrow_types"],
+      "description": "What the schema source produces: the resolved Kennisbaas graph schema. Compared with the compiled or canonical catalogue by the importer.",
+      "properties": {
+        "subset_field": { "$ref": "#/$defs/apiName" },
+        "base_concept_attributes": { "$ref": "#/$defs/catalogueFields" },
+        "concept_types": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/apiName" },
+          "additionalProperties": { "$ref": "#/$defs/catalogueType" }
+        },
+        "arrow_types": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/apiName" },
+          "additionalProperties": { "$ref": "#/$defs/catalogueType" }
+        }
+      }
+    },
+    "catalogueFields": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/apiName" },
+      "additionalProperties": { "$ref": "#/$defs/catalogueField" }
+    },
+    "catalogueField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "required"],
+      "properties": {
+        "type": { "enum": ["string", "integer", "double", "boolean", "datetime"] },
+        "required": { "type": "boolean" },
+        "persisted_required": { "type": "boolean" },
+        "multiple": { "type": "boolean" },
+        "label": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "fieldNames": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/apiName" }
+    },
+    "catalogueType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attributes"],
+      "properties": {
+        "extends": { "$ref": "#/$defs/apiName" },
+        "roles": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "attributes": { "$ref": "#/$defs/catalogueFields" },
+        "attribute_order": { "$ref": "#/$defs/fieldNames" },
+        "form_attributes": { "$ref": "#/$defs/fieldNames" },
+        "subtitle_attributes": { "$ref": "#/$defs/fieldNames" },
+        "needed_to_finish": { "$ref": "#/$defs/fieldNames" },
+        "display": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}(?![\\s\\S])" }
+          }
+        },
+        "wiki_template": { "type": "string" }
+      }
+    }
+  }
+}

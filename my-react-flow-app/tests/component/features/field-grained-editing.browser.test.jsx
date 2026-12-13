@@ -35,8 +35,28 @@ const schema = {
   graph_subset: { field_name: 'topics', values: ['Jazz', 'Blues'], assigned_values: ['Jazz', 'Blues'] },
 };
 
+const multiValueFields = [
+  { name: 'aliases', label: 'Aliases', value_type: 'string' },
+  { name: 'styles', label: 'Styles', value_type: 'string', options: ['jazz', 'blues'] },
+  { name: 'recording_status', label: 'Recording Status', value_type: 'string', multi_valued: false, options: ['active', 'retired'] },
+  { name: 'recording_years', label: 'Recording Years', value_type: 'integer' },
+  { name: 'ratings', label: 'Ratings', value_type: 'double' },
+  { name: 'verified', label: 'Verified', value_type: 'boolean' },
+  { name: 'sessions', label: 'Sessions', value_type: 'datetime' },
+].map((field) => ({ required: false, multi_valued: true, ...field }));
+const multiValueSchema = {
+  ...schema,
+  concept_types: schema.concept_types.map((type) => type.type_name === 'musician' ? {
+    ...type,
+    attributes: [...type.attributes, ...multiValueFields],
+    form_attributes: [...type.form_attributes, ...multiValueFields.map((field) => field.name)],
+    needed_attributes: [...type.needed_attributes, 'aliases', 'styles', 'recording_status'],
+  } : type),
+};
+
 // Executable Gherkin steps each receive the shared MSW reset.
-beforeEach(() => mswWorker.use(http.get('*/schema/knowledgebases/*/concept-types', () => HttpResponse.json(schema))));
+beforeEach(() => mswWorker.use(http.get('*/schema/knowledgebases/:kbSlug/concept-types', ({ params }) =>
+  HttpResponse.json(params.kbSlug === 'multi-value-editing' ? multiValueSchema : schema))));
 let screen;
 let ydoc;
 
@@ -123,20 +143,25 @@ async function openArrowEditor() {
   await expect.element(screen.getByLabelText('Edit edge label')).toHaveValue('member of');
 }
 
-async function openEditor(blocked = false, surface = 'detail') {
+async function openEditor(blocked = false, surface = 'detail', withLists = false) {
   ydoc = new Y.Doc();
   ydoc.getMap('entities').set('musician', createEntityRecord({
     concept_uuid: 'musician', type_name: 'musician', label: 'Luna', description: '', birth_year: 1926,
     topics: ['Jazz'], position_x: 40, position_y: 60,
-  }, schema));
+    ...(withLists ? { aliases: ['Luna'], styles: ['jazz'], recording_status: 'active', birth_place: 'Leiden', has_wiki: true } : {}),
+  }, withLists ? multiValueSchema : schema));
   const store = createStore();
-  store.set(activeKnowledgebaseContextAtom, { kbSlug: 'field-editing', teamId: 'team' });
+  store.set(activeKnowledgebaseContextAtom, { kbSlug: withLists ? 'multi-value-editing' : 'field-editing', teamId: 'team' });
   screen = await render(<Provider store={store}><Editor document={ydoc} blocked={blocked} surface={surface} /></Provider>);
   if (surface === 'canvas') await expect.element(screen.getByTestId('node-title')).toHaveTextContent('Luna');
   else await expect.element(screen.getByLabelText(/^Birth Year:/)).toHaveValue(1926);
 }
 
 const current = () => readGraphRecord(ydoc.getMap('entities').get('musician'));
+const listField = (label) => screen.getByLabelText(new RegExp(`^${label}:`));
+const removeValue = (label, value) => screen.getByRole('button', { name: `Remove ${value} from ${label}`, exact: true });
+const addValue = (label) => screen.getByRole('button', { name: `Add ${label}`, exact: true });
+const openListEditor = () => openEditor(false, 'detail', true);
 const labelInput = () => completionCase.surface === 'canvas' ? screen.getByRole('textbox', { name: /^Rename / })
   : screen.getByLabelText(completionCase.surface === 'arrow' ? 'Edit edge label' : 'Edit concept title');
 const labelValue = () => completionCase.surface === 'arrow'
@@ -191,6 +216,111 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       await expect.element(screen.getByLabelText(/^Birth Year:/)).toHaveValue(1926);
     });
   });
+  Scenario('A text field can add and remove distinct values', ({ Given, When, Then }) => {
+    Given('the Data panel shows an existing alias', async () => {
+      await openListEditor();
+      await expect.element(removeValue('Aliases', 'Luna')).toBeVisible();
+    });
+    When('I add "Luna, Jr." as an alias and try to add it again', async () => {
+      await listField('Aliases').fill('Luna, Jr.');
+      await userEvent.keyboard('{Enter}');
+      await listField('Aliases').fill('Luna, Jr.');
+      await userEvent.keyboard('{Enter}');
+    });
+    Then('both distinct aliases are visible and stored separately', async () => {
+      expect(current().aliases).toEqual(['Luna', 'Luna, Jr.']);
+      await expect.element(removeValue('Aliases', 'Luna')).toBeVisible();
+      await expect.element(removeValue('Aliases', 'Luna, Jr.')).toBeVisible();
+    });
+    When('I remove both aliases', async () => {
+      await removeValue('Aliases', 'Luna').click();
+      await removeValue('Aliases', 'Luna, Jr.').click();
+    });
+    Then('the alias field is empty and its stored list is cleared', async () => {
+      expect(current().aliases).toEqual([]);
+      await expect.element(listField('Aliases')).toHaveValue('');
+      await expect.element(removeValue('Aliases', 'Luna, Jr.')).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Needed choices can be cleared and filled again', ({ Given, When, Then }) => {
+    const unfinished = () => screen.getByText('This concept is not finished yet.', { exact: true });
+    const status = () => listField('Recording Status');
+    const styles = () => listField('Styles');
+    Given('the finished concept has a recording status and one style', async () => {
+      await openListEditor();
+      await expect.element(status()).toHaveValue('active');
+      await expect.element(removeValue('Styles', 'Jazz')).toBeVisible();
+      await expect.element(unfinished()).not.toBeInTheDocument();
+    });
+    Then('the choice fields say they are needed to finish, not required to save', async () => {
+      for (const field of [status(), styles()]) {
+        await expect.element(field).toHaveAccessibleDescription('Needed to finish the concept. You can leave this field empty.');
+        expect(field.element().required).toBe(false);
+      }
+    });
+    When('I clear the status and remove the last style', async () => {
+      await status().selectOptions('');
+      await removeValue('Styles', 'Jazz').click();
+    });
+    Then('both fields are stored empty and listed as needed', async () => {
+      expect(current()).not.toHaveProperty('recording_status');
+      expect(current().styles).toEqual([]);
+      await expect.element(status()).toHaveValue('');
+      await expect.element(removeValue('Styles', 'Jazz')).not.toBeInTheDocument();
+      await expect.element(unfinished()).toBeVisible();
+      await expect.element(screen.getByText(/Data fields .*Styles.*Recording Status|Data fields .*Recording Status.*Styles/)).toBeVisible();
+    });
+    When('I fill both choice fields again', async () => {
+      await status().selectOptions('retired');
+      await styles().selectOptions('blues');
+    });
+    Then('the concept is finished again', async () => {
+      expect(current()).toMatchObject({ recording_status: 'retired', styles: ['blues'] });
+      await expect.element(styles().getByRole('option', { name: 'Jazz' })).toBeEnabled();
+      await expect.element(styles().getByRole('option', { name: 'Blues' })).not.toBeInTheDocument();
+      await expect.element(unfinished()).not.toBeInTheDocument();
+    });
+  });
+
+  Scenario('Multi-value fields store values in their schema types', ({ Given, When, Then }) => {
+    Given('the Data panel has empty numeric, yes-no and date-time lists', openListEditor);
+    When('I add recording year 0, rating 4.5, false and a session time', async () => {
+      await listField('Recording Years').fill('0');
+      await addValue('Recording Years').click();
+      await listField('Ratings').fill('4.5');
+      await userEvent.keyboard('{Enter}');
+      await listField('Verified').selectOptions('false');
+      await listField('Sessions').fill('2026-03-08T10:15');
+      await addValue('Sessions').click();
+    });
+    Then('the stored lists contain a number, a decimal, a boolean and a date-time respectively', () => {
+      expect(current()).toMatchObject({
+        recording_years: [0], ratings: [4.5], verified: [false], sessions: ['2026-03-08T10:15'],
+      });
+    });
+  });
+
+  Scenario('A pending list value cannot be saved into a replaced concept type', ({ Given, When, And, Then }) => {
+    Given('I have typed but not added a new alias', async () => {
+      await openListEditor();
+      await listField('Aliases').fill('Stale alias');
+      await expect.element(listField('Aliases')).toHaveFocus();
+    });
+    When('another collaborator changes the type away and back with a different alias', async () => {
+      await reactAct(() => ydoc.transact(() => {
+        const record = ydoc.getMap('entities').get('musician');
+        expect(replaceGraphType(record, 'band', multiValueSchema)).toBe(true);
+        expect(replaceGraphType(record, 'musician', multiValueSchema, { aliases: ['New alias'], styles: ['jazz'] })).toBe(true);
+      }));
+      await expect.element(removeValue('Aliases', 'New alias')).toBeVisible();
+    });
+    And('I press Enter in the still-focused alias field', () => userEvent.keyboard('{Enter}'));
+    Then('the replacement type keeps only the collaborator\'s alias', () => {
+      expect(current().aliases).toEqual(['New alias']);
+    });
+  });
+
   Scenario('An open arrow label input keeps its original field when the displayed direction changes', ({ Given, When, And, Then }) => {
     Given('the forward arrow label input is open', openArrowEditor);
     When('another collaborator flips the arrow and changes its backward label', async () => {

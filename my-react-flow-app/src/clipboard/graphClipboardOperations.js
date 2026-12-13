@@ -141,9 +141,10 @@ export function cutSourceSignature(ydoc, conceptIds) {
  * @param {{x:number,y:number}} input.topLeft
  * @param {() => string} [input.createId]
  * @param {'copy'} [input.forceMode] duplicate always copies
+ * @param {boolean} [input.fileImport] a file's records must fit the schema exactly: nothing is projected, dropped or retyped
  * @returns {{ok: true, plan: object} | {ok: false, reason: string}}
  */
-export function preparePaste({ ydoc, payload, cutRecord, kbSlug, schema, graphSubset, topLeft, createId, forceMode }) {
+export function preparePaste({ ydoc, payload, cutRecord, kbSlug, schema, graphSubset, topLeft, createId, forceMode, fileImport = false }) {
   const entities = ydoc.getMap('entities');
   const edges = ydoc.getMap('edges');
   const mode = forceMode ?? decidePasteMode({
@@ -160,6 +161,7 @@ export function preparePaste({ ydoc, payload, cutRecord, kbSlug, schema, graphSu
     graphSubset,
     existingEntities: orderedEntities(ydoc),
     topLeft,
+    ...(fileImport ? { fileImport } : {}),
     ...(createId ? { createId } : {}),
     boundaryRelations: mode === 'restore' ? cutRecord?.boundaryRelations ?? [] : [],
     createdAt: mode === 'restore' ? cutRecord?.createdAt ?? null : null,

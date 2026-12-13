@@ -57,6 +57,7 @@ export default mergeConfig(viteConfig, defineConfig({
             'react-dom',
             'react-dom/client',
             'react-router-dom',
+            'yaml',
             'yjs',
             'vitest-browser-react/pure',
           ],

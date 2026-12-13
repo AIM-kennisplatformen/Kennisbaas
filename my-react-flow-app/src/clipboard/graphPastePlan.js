@@ -161,6 +161,32 @@ function coerceAttribute(value, definition, checkOptions) {
   return { value: coerced, dropped: coerced === undefined };
 }
 
+// File imports must not inherit the clipboard's lossy cross-schema projection.
+function transferAttributes(record, types, kind, subset) {
+  const definition = types.find(({ type_name }) => type_name === record.type_name);
+  if (!definition) throw new Error(`Unknown ${kind} type “${record.type_name}” (${record.id}).`);
+  const attrs = record.attributes;
+  for (const [name, value] of Object.entries(attrs)) {
+    const attr = definition.attributes.find((candidate) => candidate.name === name);
+    if (!attr || Object.hasOwn(record, name)) throw new Error(`Unknown attribute “${name}” (${record.id}).`);
+    const values = Array.isArray(value) ? value : [value];
+    if (Boolean(attr.multi_valued) !== Array.isArray(value)
+      || !values.every((item) => Object.is(coerceScalar(item, attr.value_type), item))) {
+      throw new Error(`Invalid value for “${name}” (${record.id}).`);
+    }
+    if (name === subset?.fieldName && values.some((item) => !subset.assignedValues.includes(item))) {
+      throw new Error(`Attribute “${name}” includes a value outside your team's graph subset (${record.id}).`);
+    }
+  }
+  for (const { name, required, persisted_required } of definition.attributes) {
+    if ((persisted_required ?? required) && !Object.hasOwn(record, name)
+      && (!Object.hasOwn(attrs, name) || (Array.isArray(attrs[name]) && attrs[name].length === 0))) {
+      throw new Error(`Missing required attribute “${name}” (${record.id}).`);
+    }
+  }
+  return attrs;
+}
+
 function projectConcept(concept, { schema, graphSubset, trusted, notices }) {
   let typeName = concept.type_name;
   let typeDefinition = schema?.concept_types?.find((type) => type.type_name === typeName) ?? null;
@@ -199,8 +225,11 @@ function projectConcept(concept, { schema, graphSubset, trusted, notices }) {
   return { typeName, attributes };
 }
 
-function projectRelation(relation, { schema, notices }) {
+function projectRelation(relation, { schema, notices, fileImport }) {
   const arrowTypes = schema?.arrow_types ?? [];
+  if (fileImport) {
+    return relationFields(relation, relation.type_name, transferAttributes(relation, arrowTypes, 'arrow'));
+  }
   let definition = arrowTypes.find((type) => type.type_name === relation.type_name) ?? null;
   if (!definition) {
     if (arrowTypes.length !== 1) {
@@ -223,8 +252,12 @@ function projectRelation(relation, { schema, notices }) {
     if (dropped) notices.droppedValues.add(name);
     if (coerced !== undefined) attributes[name] = coerced;
   }
+  return relationFields(relation, definition.type_name, attributes);
+}
+
+function relationFields(relation, typeName, attributes) {
   return {
-    type_name: definition.type_name,
+    type_name: typeName,
     label_forward: relation.label_forward,
     label_backward: relation.label_backward,
     flipped_direction: relation.flipped_direction,
@@ -296,6 +329,7 @@ export function planGraphPaste({
   createId = () => crypto.randomUUID(),
   boundaryRelations = [],
   createdAt = null,
+  fileImport = false,
 }) {
   const restore = mode === 'restore';
   const originalCreatedAt = (kind, id) => {
@@ -323,21 +357,47 @@ export function planGraphPaste({
   // A restore keeps its ids, but a title reused meanwhile still gets a suffix.
   const titles = assignUniqueTitles(labels, existingTitles);
   const titleByPayloadId = new Map(payload.concepts.map(({ id }, index) => [id, titles[index]]));
+  if (fileImport) {
+    if (graphSubset?.fieldName && graphSubset.assignedValues.length === 0) {
+      throw new Error('Your team has no domains assigned in this knowledgebase.');
+    }
+    const titleCounts = new Map();
+    for (const title of [...existingTitles, ...titles]) {
+      const key = title.toLowerCase();
+      titleCounts.set(key, (titleCounts.get(key) ?? 0) + 1);
+    }
+    for (const { id, wiki } of payload.concepts) {
+      forEachSerializedNode(wiki, (node) => {
+        if (node.type !== 'wiki-link') return;
+        const title = titleByPayloadId.get(node.targetId);
+        const display = node.displayText;
+        if (!title || title.trim() !== title || /[|\]\r\n]/.test(title)
+          || titleCounts.get(title.toLowerCase()) !== 1) {
+          throw new Error(`A wiki link in “${id}” has a target title that cannot be saved unambiguously.`);
+        }
+        if (display && (display.trim() !== display || /[\]\r\n]/.test(display))) {
+          throw new Error(`A wiki link in “${id}” has display text that the editor cannot save.`);
+        }
+      });
+    }
+  }
 
   const entities = [];
   const wikis = [];
   payload.concepts.forEach((concept, index) => {
     const conceptId = idMap.get(concept.id);
-    const { typeName, attributes } = projectConcept(concept, { schema, graphSubset, trusted: restore, notices });
+    const { typeName, attributes } = fileImport
+      ? { typeName: concept.type_name, attributes: transferAttributes(concept, schema.concept_types, 'concept', graphSubset) }
+      : projectConcept(concept, { schema, graphSubset, trusted: restore, notices });
     entities.push({
       concept_uuid: conceptId,
       type_name: typeName,
       label: titles[index],
       description: concept.description,
-      position_x: topLeft.x + concept.x,
-      position_y: topLeft.y + concept.y,
+      position_x: fileImport && concept.is_unplaced ? concept.x : topLeft.x + concept.x,
+      position_y: fileImport && concept.is_unplaced ? concept.y : topLeft.y + concept.y,
       has_wiki: concept.wiki ? concept.has_wiki : false,
-      is_unplaced: false,
+      is_unplaced: fileImport && concept.is_unplaced === true,
       ...attributes,
       ...originalCreatedAt('concepts', concept.id),
     });
@@ -356,7 +416,7 @@ export function planGraphPaste({
 
   const edges = [];
   const addEdge = (relation, sourceId, targetId) => {
-    const projected = projectRelation(relation, { schema, notices });
+    const projected = projectRelation(relation, { schema, notices, fileImport });
     if (!projected) return;
     edges.push({
       arrow_uuid: restore ? relation.id : createId(),

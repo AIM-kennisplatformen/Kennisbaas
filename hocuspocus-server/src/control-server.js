@@ -1,6 +1,14 @@
 import { getKnowledgebaseSlug } from './extensions/typedb-sync.js';
 import { createAcceptanceOperation, acceptanceError } from './acceptance-operation.js';
 import { GRAPH_RECORD_FORMAT, ACTIVITY_CAPTURE_FORMAT, RoomFailureReason, ROOM_STORE_SETTLE_TIMEOUT_MS } from './room-registry.js';
+import { convertWikis } from './kb-transfer-wiki.js';
+
+// Whole-file ceiling (16 MiB of wiki text) plus JSON escaping and title facts.
+const WIKI_CONVERSION_BODY_LIMIT = 64 * 1024 * 1024;
+const TRANSFER_ERROR_STATUS = Object.freeze({
+  INVALID_REQUEST: 400, PAYLOAD_TOO_LARGE: 413, CHECKPOINT_MISMATCH: 409, RECEIPT_NOT_REACHED: 409,
+  MAINTENANCE_IN_PROGRESS: 409, TIMEOUT: 504,
+});
 
 const CONTROL_HEADERS = {
   'access-control-allow-origin': '*',
@@ -25,12 +33,12 @@ function bearerToken(request) {
 }
 
 async function readJsonBody(request, limitBytes = 16_384) {
-  if (Number(request.headers['content-length']) > limitBytes) throw acceptanceError('INVALID_REQUEST');
+  if (Number(request.headers['content-length']) > limitBytes) throw acceptanceError('PAYLOAD_TOO_LARGE');
   const chunks = [];
   let bytes = 0;
   for await (const chunk of request) {
     bytes += chunk.length;
-    if (bytes > limitBytes) throw acceptanceError('INVALID_REQUEST');
+    if (bytes > limitBytes) throw acceptanceError('PAYLOAD_TOO_LARGE');
     chunks.push(chunk);
   }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
@@ -56,6 +64,27 @@ async function waitForLabel(document, label) {
 function operationFailure(response, error) {
   const errorCode = typeof error?.code === 'string' ? error.code : 'PERSISTENCE_FAILED';
   writeJson(response, errorCode === 'TIMEOUT' ? 504 : 503, { status: 'error', errorCode });
+}
+
+/** Internal transfer failures expose only a closed code, never storage or parser detail. */
+function transferFailure(response, error, fallback) {
+  const code = typeof error?.code === 'string' && Object.hasOwn(TRANSFER_ERROR_STATUS, error.code) ? error.code : fallback;
+  writeJson(response, TRANSFER_ERROR_STATUS[code] ?? 503, { status: 'error', errorCode: code });
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validSnapshotRequest(payload) {
+  const text = (value) => typeof value === 'string' && value.trim() !== '' && value.length <= 256;
+  if (!isRecord(payload) || Object.keys(payload).some((key) => !['kb_id', 'data_epoch', 'receipt'].includes(key))
+    || !text(payload.kb_id) || !text(payload.data_epoch)) return false;
+  const { receipt } = payload;
+  if (receipt === undefined) return true;
+  return isRecord(receipt) && Object.keys(receipt).every((key) => ['kb_id', 'data_epoch', 'accepted_sequence'].includes(key))
+    && text(receipt.kb_id) && text(receipt.data_epoch)
+    && Number.isSafeInteger(receipt.accepted_sequence) && receipt.accepted_sequence >= 0;
 }
 
 export function createControlRequestHandler({
@@ -206,6 +235,64 @@ export function createControlRequestHandler({
           accepted_sequence: sequence, cutoff });
       } catch (error) { operationFailure(response, error); }
       finally { if (protectedRecord) record.protectedOperations -= 1; }
+      return;
+    }
+
+    // Accepted graph checkpoint for `.kb.yaml` export: the TypeDB snapshot plus the
+    // durable journal tail, for one fixed KB identity and epoch. Read-only; it
+    // neither needs nor touches a live room, so admin exports work with none open.
+    const snapshotMatch = url.pathname.match(/^\/accepted-snapshot\/([^/]+)$/);
+    if (snapshotMatch && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      let documentName;
+      let slug;
+      let payload;
+      try {
+        documentName = decodeURIComponent(snapshotMatch[1]);
+        slug = getKnowledgebaseSlug(documentName);
+        payload = await readJsonBody(request);
+        if (!validSnapshotRequest(payload)) throw acceptanceError('INVALID_REQUEST');
+      } catch { writeJson(response, 400, { status: 'error', errorCode: 'INVALID_REQUEST' }); return; }
+      const underMaintenance = () => maintenanceOwnership?.has(payload.kb_id)
+        || [...(maintenanceOwnership?.values() ?? [])].some((owner) => owner.documentName === documentName);
+      const { receipt } = payload;
+      let timer;
+      try {
+        if (underMaintenance()) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+        if (receipt && (receipt.kb_id !== payload.kb_id || receipt.data_epoch !== payload.data_epoch)) {
+          throw acceptanceError('CHECKPOINT_MISMATCH');
+        }
+        const graph = await Promise.race([
+          journalCoordinator.recover(slug),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(acceptanceError('TIMEOUT')), flushDeadlineMs); }),
+        ]);
+        const checkpoint = graph?.checkpoint;
+        if (!Array.isArray(graph?.concepts) || !Array.isArray(graph?.arrows) || !isRecord(checkpoint)
+          || !Number.isSafeInteger(graph.accepted_sequence) || graph.accepted_sequence < 0) {
+          throw new Error('Recovered graph is invalid');
+        }
+        if (checkpoint.kb_id !== payload.kb_id || checkpoint.data_epoch !== payload.data_epoch) {
+          throw acceptanceError('CHECKPOINT_MISMATCH');
+        }
+        if (receipt && graph.accepted_sequence < receipt.accepted_sequence) throw acceptanceError('RECEIPT_NOT_REACHED');
+        if (underMaintenance()) throw acceptanceError('MAINTENANCE_IN_PROGRESS');
+        writeJson(response, 200, {
+          status: 'ok', kb_id: checkpoint.kb_id, data_epoch: checkpoint.data_epoch,
+          accepted_sequence: graph.accepted_sequence, checkpoint, concepts: graph.concepts, arrows: graph.arrows,
+        });
+      } catch (error) { transferFailure(response, error, 'SNAPSHOT_UNAVAILABLE'); }
+      finally { clearTimeout(timer); }
+      return;
+    }
+
+    // Headless wiki conversion between stored (room) and portable (file) Markdown.
+    if (url.pathname === '/wiki-conversion' && request.method === 'POST') {
+      if (!protectedControl(request, response, serviceToken)) return;
+      let payload;
+      try { payload = await readJsonBody(request, WIKI_CONVERSION_BODY_LIMIT); }
+      catch (error) { transferFailure(response, error, 'INVALID_REQUEST'); return; }
+      try { writeJson(response, 200, await convertWikis(payload)); }
+      catch (error) { transferFailure(response, error, 'WIKI_CONVERSION_FAILED'); }
       return;
     }
 

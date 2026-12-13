@@ -3,6 +3,8 @@ import { useAtomValue, useStore } from 'jotai';
 
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { KnowledgebaseFileCreate, KnowledgebaseSchemaSource } from './KnowledgebaseFileCreate';
+import { useUserSession } from '../hooks/useUserSession';
 import { schemaCatalogLoadableAtom } from '../store/schemaAtom';
 import { createKnowledgebase, listMyKnowledgebaseAccess } from '../utils/apiClient';
 import { enterKnowledgebase } from '../utils/kbEntry';
@@ -29,8 +31,9 @@ import { getLastKnowledgebaseSlug } from '../utils/authSession';
  * kb-team-chooser-create-button, kb-create-form, kb-create-name-input,
  * kb-create-schema-select, kb-create-submit, kb-create-cancel.
  */
-export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true }) {
+export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnter = true, importPollIntervalMs }) {
   const store = useStore();
+  const accountId = useUserSession()?.userId;
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,6 +42,8 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
   const [creating, setCreating] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createSchema, setCreateSchema] = useState('');
+  const [createSource, setCreateSource] = useState('builtin');
+  const [importReady, setImportReady] = useState(null);
   const [busy, setBusy] = useState(false);
 
   // Guards the auto-enter effect so a single (team, KB) pair enters exactly once.
@@ -159,6 +164,16 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
     }
   }, [createName, createSchema, load]);
 
+  const finishFileCreation = (knowledgebase) => {
+    autoEnteredRef.current = true;
+    setCreating(false);
+    setCreateName('');
+    setCreateSchema('');
+    setError('');
+    setImportReady({ accountId, name: knowledgebase.name });
+    void load();
+  };
+
   const renderKbButton = (teamId, teamName, kb, adminContext = false) => (
     <li key={`${teamId}:${kb.kb_id}`} style={{ marginBottom: 8 }}>
       <Button
@@ -181,6 +196,9 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
         <p data-testid="kb-team-chooser-error" style={{ color: '#dc2626' }}>
           {error}
         </p>
+      )}
+      {importReady && importReady.accountId === accountId && (
+        <p data-testid="kb-team-chooser-notice" role="status">“{importReady.name}” is ready.</p>
       )}
 
       {loading || entering ? (
@@ -248,6 +266,15 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
                     padding: 16,
                   }}
                 >
+                  <KnowledgebaseSchemaSource value={createSource} onChange={setCreateSource} disabled={busy} />
+                  {createSource === 'file' ? (
+                    <KnowledgebaseFileCreate key={accountId} initialName={createName} pollIntervalMs={importPollIntervalMs}
+                      onReady={finishFileCreation} onClose={() => {
+                        setCreating(false);
+                        setCreateName('');
+                      }} />
+                  ) : (
+                    <>
                   <label
                     style={{ fontSize: 14, fontWeight: 500, color: '#57534e' }}
                     htmlFor="kb-create-name-input"
@@ -309,13 +336,18 @@ export function KnowledgebaseTeamChooser({ canCreate = false, onEntered, autoEnt
                       Cancel
                     </Button>
                   </div>
+                    </>
+                  )}
                 </div>
               ) : (
                 <Button
                   variant="outline"
                   data-testid="kb-team-chooser-create-button"
                   style={{ width: '100%', justifyContent: 'flex-start' }}
-                  onClick={() => setCreating(true)}
+                  onClick={() => {
+                    setCreateSource('builtin');
+                    setCreating(true);
+                  }}
                 >
                   + Create a new knowledgebase
                 </Button>

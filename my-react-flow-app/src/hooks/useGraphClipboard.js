@@ -215,11 +215,9 @@ export function useGraphClipboard(options) {
     return { flow: current.screenToFlowPosition(centre), key: 'centre' };
   }, [getFlowElement]);
 
-  const commitPlan = useCallback((plan) => {
+  const commitPlan = useCallback((plan, capacityMessage = formatPasteCapacityMessage(plan.conceptIds.length, plan.edgeIds.length)) => {
     const current = optionsRef.current;
-    const written = current.insertGraphFragment(plan, {
-      capacityMessage: formatPasteCapacityMessage(plan.conceptIds.length, plan.edgeIds.length),
-    });
+    const written = current.insertGraphFragment(plan, { capacityMessage });
     if (!written) return false;
     current.onPasted(plan.conceptIds);
     revealBounds(plan.bounds);
@@ -591,7 +589,8 @@ export function useGraphClipboard(options) {
     cut: (ids) => cutIds(ids, null),
     duplicate,
     pasteFromMemory,
+    commitPlan,
     canPaste: () => graphClipboardStore.getEntry() !== null,
     hasClipboard,
-  }), [copyIds, cutIds, duplicate, hasClipboard, pasteFromMemory]);
+  }), [commitPlan, copyIds, cutIds, duplicate, hasClipboard, pasteFromMemory]);
 }

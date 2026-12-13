@@ -237,7 +237,7 @@ export const MANUAL_TABS = [
           {
             id: 'wiki-data',
             term: 'Data',
-            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. A field marked * is required.',
+            body: '**Data** at the bottom of the panel holds the fields of the concept’s type. Type directly in a single-value field to edit it. If a field allows several values, choose an unused option, or type one value and click **Add** or press `Enter`. Click the cross beside a value to remove it. You can leave any field empty, even one marked *: the mark means the field is needed to finish the concept, not to save it.',
           },
         ],
       },
@@ -248,7 +248,7 @@ export const MANUAL_TABS = [
           {
             id: 'unfinished',
             term: 'Unfinished',
-            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type requires; in some knowledge bases that includes a domain. Its title then shows in a typewriter font, a red line circles the card, and the panel says what is missing.',
+            body: 'A concept is unfinished while it has no type (a UFC), no title (or `????`), no wiki text, or an empty field its type needs to be considered finished. In some knowledge bases that includes a domain. Its title then shows in a typewriter font, a red line circles the card, and the panel says what is missing.',
             figure: 'unfinished',
           },
           {
@@ -370,6 +370,16 @@ export const MANUAL_TABS = [
             id: 'copy-menu',
             term: 'From the menu',
             body: 'Right-click a selected card and **Copy**, **Cut**, **Duplicate** and **Delete** act on the whole selection; the menu says how many. On a card that is not selected they act on that card alone. Right-click empty canvas and choose **Paste here** to paste at that spot; it stays greyed out until you have copied concepts.',
+          },
+          {
+            id: 'yaml-fragment',
+            term: 'Export and import YAML',
+            body: 'Right-click a selected card and choose **Export YAML** to download a `.kb.yaml` file with those concepts, their wiki text, the arrows between them and the full schema. On an unselected card this exports just that concept, still with the full schema. Your latest edits must be saved first; if they are not, the export asks you to try again in a moment. Only the domains your team works in are kept, and wiki links to concepts outside the file become plain text; a message says what was left out. To add a file to an existing knowledge base, right-click empty canvas and choose **Import YAML here**. The file picker takes `.kb.yaml` files and older `.yaml` files. Review the counts, the title changes and any warnings, then choose **Import fragment**. Import adds copies at the chosen spot without replacing anything or changing the schema, and the copies are one step to undo. The message under the map says **Saving…** until the copies are saved; if saving is not confirmed, it says so, and you should not import again unless you want another copy. The knowledge base must have every type and field in the file, and a domain on a concept must be one your team works in. A file with only a schema has nothing to add, and a file exported from a whole knowledge base is added the same way.',
+          },
+          {
+            id: 'yaml-schema',
+            term: 'Export the schema as YAML',
+            body: 'Right-click empty canvas and choose **Export schema as YAML** to download a `.kb.yaml` file with every concept type, arrow type and field of this knowledge base, including those no concept uses, and its complete list of domains. It does not contain your graph or wiki articles, and you cannot add it to a map. An administrator can start another knowledge base from it. You can export the schema while editing is paused.',
           },
           {
             id: 'copy-toolbar',
@@ -642,7 +652,17 @@ export const MANUAL_TABS = [
           {
             id: 'kb-create',
             term: 'Create',
-            body: '**New knowledgebase** asks for a name and a schema. The schema cannot be changed later.',
+            body: '**New knowledgebase** asks for a name and either a built-in schema or **From .kb.yaml**. The schema cannot be changed later. The knowledge base chooser offers the same form to administrators.',
+          },
+          {
+            id: 'kb-from-file',
+            term: 'From a .kb.yaml file',
+            body: 'Choose **From .kb.yaml**, pick the file, give the knowledge base a name, choose **Schema only** (the default) or **Schema and data**, then **Preview file**. The preview shows the schema and its types. With **Schema and data** it counts the concepts, arrows and wiki articles that will be created; with **Schema only** it says how many records in the file will be skipped. Problems are listed with their place in the file. Choose **Create knowledgebase** to start. Closing the form does not cancel creation; the new knowledge base appears in the list when it is ready. The file must contain a schema: a file with only data cannot create a knowledge base. The new knowledge base has no example data and no team, so assign teams under **Teams**; the domains in the file become its list of domains.',
+          },
+          {
+            id: 'kb-export',
+            term: 'Export',
+            body: 'The **Export** button on a row downloads the whole knowledge base as a `.kb.yaml` file: the schema, every concept, wiki article and arrow with their domains, also those no team can see, and concepts not yet placed on the map. It does not contain teams, accounts, history or publishing settings, so it copies a knowledge base but is not a backup. A message says if something could not be exported exactly.',
           },
           {
             id: 'kb-rename',

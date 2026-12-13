@@ -38,6 +38,7 @@ export function ManagementLayer({
   selectedTeamId,
   selectedKnowledgebaseId,
   selectedUserId,
+  requestExportReceipt,
   onSelectPanel,
   onSelectRecord,
   onClose,
@@ -73,6 +74,7 @@ export function ManagementLayer({
         <KnowledgebasesPage
           session={session}
           initialSelectedKnowledgebaseId={selectedKnowledgebaseId}
+          requestExportReceipt={requestExportReceipt}
           onSelectKnowledgebase={(kbId) => onSelectRecord?.('knowledgebase', kbId)}
         />
       ) : null}

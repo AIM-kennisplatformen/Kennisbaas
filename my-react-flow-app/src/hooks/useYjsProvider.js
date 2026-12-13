@@ -15,6 +15,7 @@ import {
 import { decodeJwtPayload } from '../utils/authSession';
 import { getChangedRecordIds, readGraphRecord } from '../yjs/graphRecords';
 import { attachGraphCommandTransport, retireGraphCommandDocument } from '../collaboration/graphCommands';
+import { awaitExactAcceptanceReceipt } from '../collaboration/acceptanceReceipt';
 
 const HOCUSPOCUS_URL = import.meta.env.VITE_HOCUSPOCUS_URL || 'ws://localhost:1234';
 const HOCUSPOCUS_STATUS_URL = import.meta.env.VITE_HOCUSPOCUS_STATUS_URL || 'http://localhost:1235';
@@ -458,6 +459,28 @@ export function useYjsProvider({
     }, delay);
   }, []);
   confirmationScheduleRef.current = scheduleConfirmation;
+  // The journal barrier for exports and imports: unlike confirmPendingChanges
+  // it returns the server receipt for exactly the current revision, room
+  // generation, Y.Doc and transport capacity, or null.
+  const requestAcceptanceReceipt = useCallback(() => awaitExactAcceptanceReceipt({
+    confirm: () => confirmationRequestRef.current(),
+    current: () => {
+      const context = confirmationContextRef.current;
+      if (!context || !syncedRef.current || !graphOwnerIsCurrent(context.owner)
+        || attemptIdentityRef.current !== context.attemptIdentity
+        || generationRef.current !== context.generation
+        || documentRef.current !== context.document) return null;
+      const transport = graphTransportRef.current?.provider === context.provider
+        ? graphTransportRef.current.handle : null;
+      return {
+        context,
+        cached: acceptedReceiptRef.current,
+        revision: documentVersionRef.current,
+        hasCapacity: transport?.hasCapacity() ?? true,
+      };
+    },
+  }), [graphOwnerIsCurrent]);
+
 
   const requestProjectionStatus = useCallback(async () => {
     const context = confirmationContextRef.current;
@@ -923,6 +946,7 @@ export function useYjsProvider({
     error: ownsAttempt ? error : null,
     capacityError: ownsAttempt ? capacityError ?? (inputCapacityAvailable ? null : 'Too many unreceived changes. Editing is paused until they are accepted.') : null,
     confirmPendingChanges: requestConfirmation,
+    requestAcceptanceReceipt,
     requestProjectionStatus,
     setLocalUser,
     reconnect,

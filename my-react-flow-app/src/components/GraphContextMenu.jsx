@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   Plus,
   Maximize,
@@ -11,6 +11,8 @@ import {
   Scissors,
   CopyPlus,
   ClipboardPaste,
+  Download,
+  Upload,
 } from 'lucide-react';
 
 import { IS_MAC, formatShortcut } from '../utils/platform';
@@ -63,6 +65,9 @@ export function GraphContextMenu({
   onCut,
   onDuplicate,
   onPaste,
+  onExportYaml,
+  onImportYaml,
+  onExportSchemaYaml,
 }) {
   const menuRef = useRef(null);
 
@@ -98,9 +103,27 @@ export function GraphContextMenu({
     };
   }, [menuState, onClose]);
 
+  useLayoutEffect(() => {
+    if (!menuState) return;
+    const menu = menuRef.current;
+    const { x, y } = menuState.position;
+    const fitMenu = () => {
+      menu.style.left = `${Math.max(0, Math.min(x, window.innerWidth - menu.offsetWidth))}px`;
+      menu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - menu.offsetHeight))}px`;
+    };
+    fitMenu();
+    const observer = new ResizeObserver(fitMenu);
+    observer.observe(menu);
+    window.addEventListener('resize', fitMenu);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitMenu);
+    };
+  }, [menuState]);
+
   if (!menuState) return null;
 
-  const { type, position, nodeId, edgeId, flowPosition } = menuState;
+  const { type, nodeId, edgeId, flowPosition } = menuState;
 
   // --- Menu item definitions per target type ---
 
@@ -118,6 +141,23 @@ export function GraphContextMenu({
           shortcut: modShortcut(SHORTCUTS.paste),
           disabled: !canMutate || !canPaste,
           action: () => onPaste(flowPosition),
+        }]
+      : []),
+    ...(onImportYaml
+      ? [{
+          label: 'Import YAML here',
+          testid: 'context-menu-import-yaml',
+          icon: Upload,
+          disabled: !canMutate,
+          action: () => onImportYaml(flowPosition),
+        }]
+      : []),
+    ...(onExportSchemaYaml
+      ? [{
+          label: 'Export schema as YAML',
+          testid: 'context-menu-export-schema-as-yaml',
+          icon: Download,
+          action: () => onExportSchemaYaml(),
         }]
       : []),
     {
@@ -169,6 +209,14 @@ export function GraphContextMenu({
             disabled: !canMutate,
             action: () => onDuplicate(nodeId),
           },
+          ...(onExportYaml
+            ? [{
+                label: targetCount > 1 ? `Export ${targetCount} concepts as YAML` : 'Export YAML',
+                testid: 'context-menu-export-yaml',
+                icon: Download,
+                action: () => onExportYaml(nodeId),
+              }]
+            : []),
           SEPARATOR,
         ]
       : []),
@@ -222,20 +270,11 @@ export function GraphContextMenu({
   const items =
     type === 'canvas' ? canvasItems : type === 'node' ? nodeItems : edgeItems;
 
-  // Keep the menu within the viewport
-  const style = {
-    position: 'fixed',
-    top: position.y,
-    left: position.x,
-    zIndex: 50,
-  };
-
   return (
     <div
       ref={menuRef}
       data-testid="graph-context-menu"
-      className="bg-popover text-popover-foreground z-50 min-w-[8rem] rounded-md border p-1 shadow-md animate-in fade-in-0 zoom-in-95"
-      style={style}
+      className="bg-popover text-popover-foreground fixed z-50 max-h-dvh w-max min-w-[8rem] max-w-dvw overflow-auto rounded-md border p-1 shadow-md animate-in fade-in-0 zoom-in-95"
     >
       {items.map((item, index) => {
         if (item.separator) {

@@ -14,10 +14,13 @@ from app.backup.http_server import backup_listener
 from app.routers import graph_v2, public
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
+from app.routers.kb_transfer import router as kb_transfer_router
 from app.routers.knowledgebases import router as knowledgebases_router
 from app.routers.schema import router as schema_router
 from app.routers.teams import router as teams_router
 from app.services.changes import ChangesRetentionWorker
+from app.services.kb_create_worker import ImportCreationWorker
+from app.services.kb_custom_schema import set_custom_schema_loader
 from app.services.knowledgebase import knowledgebase_service
 from app.services.example_data import ensure_example_data
 from app.services.graph_subset import graph_subset_service
@@ -71,15 +74,24 @@ def _initialize_registry() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await run_in_threadpool(_initialize_registry)
+    # Custom knowledgebase schemas resolve by name through the registry, so the
+    # loader must exist before anything that touches a ready custom knowledgebase.
+    set_custom_schema_loader(knowledgebase_service.load_custom_template)
     retention = ChangesRetentionWorker(knowledgebases=knowledgebase_service, typedb=typedb_service)
     retention.start()
+    imports = ImportCreationWorker()
+    imports.start()
     try:
         async with backup_listener():
             yield
     finally:
         # Joining before closing the driver prevents an in-flight bounded
-        # cleanup transaction from outliving its database ownership.
+        # cleanup transaction or provisioning step from outliving its database
+        # ownership. The import worker stops first: it may still be using the
+        # registry and graph databases.
+        await run_in_threadpool(imports.stop)
         await run_in_threadpool(retention.stop)
+        set_custom_schema_loader(None)
         await run_in_threadpool(typedb_service.close)
 
 
@@ -132,6 +144,13 @@ def typedb_health_check():
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(teams_router, prefix="/registry/teams", tags=["teams"])
+# Mounted first: its literal ``import-previews``/``import-operations`` segments
+# must match before the ``/{kb_id}`` routes below.
+app.include_router(
+    kb_transfer_router,
+    prefix="/registry/knowledgebases",
+    tags=["kb-transfer"],
+)
 app.include_router(
     knowledgebases_router,
     prefix="/registry/knowledgebases",

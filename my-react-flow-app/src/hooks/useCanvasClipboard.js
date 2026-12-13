@@ -21,6 +21,7 @@ import {
 } from '../clipboard/canvasClipboardHelpers';
 import { graphNoticeAtom } from '../store/graphNoticeAtom';
 import { useGraphClipboard } from './useGraphClipboard';
+import { useGraphYamlTransfer } from './useGraphYamlTransfer';
 
 // Idempotent: every surface that mounts the canvas clipboard can run commands.
 registerBuiltinCommands();
@@ -59,6 +60,12 @@ export const GRAPH_NOTICE_MS = 10_000;
  * @param {() => void} options.cancelPendingFocus cancels a deferred click activation
  * @param {() => void} options.onFocusedConceptRemoved the CCN is being cut
  * @param {{current: HTMLElement|null}} [options.containerRef] element holding the canvas
+ * @param {string} [options.kbId] real knowledgebase ID; YAML transfer is offered only with it
+ * @param {string|null} [options.teamId] active team
+ * @param {string|null} [options.accountId] signed-in account
+ * @param {unknown} [options.roomGeneration] collaboration room generation
+ * @param {() => Promise<object|null>} [options.requestAcceptanceReceipt] flushes and resolves the
+ *   journal acceptance receipt for the current room, or null when it cannot be confirmed
  * @param {() => number|null} [options.getPanelRight] client x of an open wiki panel's right edge
  * @param {Function} options.insertGraphFragment
  * @param {Function} options.deleteEntities
@@ -165,6 +172,9 @@ export function useCanvasClipboard(options) {
     announce,
   });
   clipboardRef.current = clipboard;
+  const { exportYaml, exportSchemaYaml, chooseFile, dialog: yamlImport } = useGraphYamlTransfer(options, {
+    getNodes, notify, commitPlan: clipboard.commitPlan,
+  });
 
   const hasTargets = getTargetIds().length > 0;
   const toolbar = useMemo(() => ({
@@ -190,10 +200,13 @@ export function useCanvasClipboard(options) {
         onCut: (nodeId) => { close(); runCommand(CMD_NODE_CUT, { nodeIds: targets(nodeId), via: 'menu' }); },
         onDuplicate: (nodeId) => { close(); runCommand(CMD_NODE_DUPLICATE, { nodeIds: targets(nodeId) }); },
         onPaste: (flowPosition) => { close(); runCommand(CMD_NODE_PASTE, { flowPosition }); },
+        onExportYaml: options.kbId && options.requestAcceptanceReceipt ? (nodeId) => { close(); exportYaml(targets(nodeId)); } : undefined,
+        onImportYaml: options.kbId ? (flowPosition) => { close(); chooseFile(flowPosition); } : undefined,
+        onExportSchemaYaml: options.kbId ? () => { close(); exportSchemaYaml(); } : undefined,
         onDeleteNode: (nodeId) => { close(); optionsRef.current.requestDelete(targets(nodeId)); },
       };
     },
-  }), [clipboard.hasClipboard, options.canMutate, runCommand]);
+  }), [chooseFile, clipboard.hasClipboard, exportSchemaYaml, exportYaml, options.canMutate, options.kbId, options.requestAcceptanceReceipt, runCommand]);
 
-  return useMemo(() => ({ clipboard, announcement, contextMenu, toolbar }), [announcement, clipboard, contextMenu, toolbar]);
+  return useMemo(() => ({ clipboard, announcement, contextMenu, toolbar, yamlImport }), [announcement, clipboard, contextMenu, toolbar, yamlImport]);
 }

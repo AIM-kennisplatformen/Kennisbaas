@@ -1,0 +1,500 @@
+define
+entity kb_import_job;
+
+define
+entity kb_import_plan_chunk;
+
+define
+entity kb_import_preview;
+
+define
+entity kb_slug_guard;
+
+define
+attribute chunk_index;
+
+define
+attribute chunk_text;
+
+define
+attribute cleanup_state;
+
+define
+attribute contract_digest;
+
+define
+attribute created_at_epoch;
+
+define
+attribute exclusive_fence;
+
+define
+attribute failure_code;
+
+define
+attribute failure_message;
+
+define
+attribute finished_at_epoch;
+
+define
+attribute graph_database;
+
+define
+attribute guard_version;
+
+define
+attribute import_mode;
+
+define
+attribute initial_batch_id;
+
+define
+attribute job_status;
+
+define
+attribute job_step;
+
+define
+attribute journal_database;
+
+define
+attribute lease_expires_at_epoch;
+
+define
+attribute lease_fence;
+
+define
+attribute operation_id;
+
+define
+attribute owner_token;
+
+define
+attribute plan_chunk_id;
+
+define
+attribute preview_id;
+
+define
+attribute preview_kind;
+
+define
+attribute schema_artifact_ref;
+
+define
+attribute schema_revision;
+
+define
+attribute schema_template;
+
+define
+attribute slug_guard_id;
+
+define
+attribute subset_initialized;
+
+define
+attribute subset_values_json;
+
+define
+chunk_index value integer;
+
+define
+chunk_text value string;
+
+define
+cleanup_state value string;
+
+define
+contract_digest value string;
+
+define
+created_at_epoch value integer;
+
+define
+exclusive_fence value integer;
+
+define
+failure_code value string;
+
+define
+failure_message value string;
+
+define
+finished_at_epoch value integer;
+
+define
+graph_database value string;
+
+define
+guard_version value integer;
+
+define
+import_mode value string;
+
+define
+initial_batch_id value string;
+
+define
+job_status value string;
+
+define
+job_step value string;
+
+define
+journal_database value string;
+
+define
+lease_expires_at_epoch value integer;
+
+define
+lease_fence value integer;
+
+define
+operation_id value string;
+
+define
+owner_token value string;
+
+define
+plan_chunk_id value string;
+
+define
+preview_id value string;
+
+define
+preview_kind value string;
+
+define
+schema_artifact_ref value string;
+
+define
+schema_revision value string;
+
+define
+schema_template value string;
+
+define
+slug_guard_id value string;
+
+define
+subset_initialized value boolean;
+
+define
+subset_values_json value string;
+
+define
+kb_import_job owns cleanup_state;
+
+define
+kb_import_job owns created_at_epoch;
+
+define
+kb_import_job owns exclusive_fence;
+
+define
+kb_import_job owns failure_code;
+
+define
+kb_import_job owns failure_message;
+
+define
+kb_import_job owns field_name;
+
+define
+kb_import_job owns finished_at_epoch;
+
+define
+kb_import_job owns graph_database;
+
+define
+kb_import_job owns import_mode;
+
+define
+kb_import_job owns initial_batch_id;
+
+define
+kb_import_job owns job_status;
+
+define
+kb_import_job owns job_step;
+
+define
+kb_import_job owns journal_database;
+
+define
+kb_import_job owns kb_id;
+
+define
+kb_import_job owns lease_expires_at_epoch;
+
+define
+kb_import_job owns lease_fence;
+
+define
+kb_import_job owns name;
+
+define
+kb_import_job owns operation_id;
+
+define
+kb_import_job owns owner_token;
+
+define
+kb_import_job owns preview_id;
+
+define
+kb_import_job owns schema_artifact_ref;
+
+define
+kb_import_job owns schema_name;
+
+define
+kb_import_job owns schema_revision;
+
+define
+kb_import_job owns schema_template;
+
+define
+kb_import_job owns slug;
+
+define
+kb_import_job owns subset_values_json;
+
+define
+kb_import_job owns user_id;
+
+define
+kb_import_plan_chunk owns chunk_index;
+
+define
+kb_import_plan_chunk owns chunk_text;
+
+define
+kb_import_plan_chunk owns plan_chunk_id;
+
+define
+kb_import_plan_chunk owns preview_id;
+
+define
+kb_import_preview owns contract_digest;
+
+define
+kb_import_preview owns created_at_epoch;
+
+define
+kb_import_preview owns expires_at_epoch;
+
+define
+kb_import_preview owns field_name;
+
+define
+kb_import_preview owns import_mode;
+
+define
+kb_import_preview owns kb_id;
+
+define
+kb_import_preview owns name;
+
+define
+kb_import_preview owns preview_id;
+
+define
+kb_import_preview owns preview_kind;
+
+define
+kb_import_preview owns schema_name;
+
+define
+kb_import_preview owns schema_revision;
+
+define
+kb_import_preview owns schema_template;
+
+define
+kb_import_preview owns subset_values_json;
+
+define
+kb_import_preview owns team_id;
+
+define
+kb_import_preview owns user_id;
+
+define
+kb_slug_guard owns guard_version;
+
+define
+kb_slug_guard owns slug_guard_id;
+
+define
+knowledgebase owns schema_revision;
+
+define
+knowledgebase owns schema_template;
+
+define
+knowledgebase owns subset_initialized;
+
+define
+kb_import_job owns cleanup_state @card(1..1);
+
+define
+kb_import_job owns created_at_epoch @card(1..1);
+
+define
+kb_import_job owns exclusive_fence @card(1..1);
+
+define
+kb_import_job owns failure_code @card(0..1);
+
+define
+kb_import_job owns failure_message @card(0..1);
+
+define
+kb_import_job owns field_name @card(0..1);
+
+define
+kb_import_job owns finished_at_epoch @card(0..1);
+
+define
+kb_import_job owns graph_database @card(0..1);
+
+define
+kb_import_job owns import_mode @card(1..1);
+
+define
+kb_import_job owns initial_batch_id @card(0..1);
+
+define
+kb_import_job owns job_status @card(1..1);
+
+define
+kb_import_job owns job_step @card(0..1);
+
+define
+kb_import_job owns journal_database @card(0..1);
+
+define
+kb_import_job owns kb_id @unique;
+
+define
+kb_import_job owns kb_id @card(1..1);
+
+define
+kb_import_job owns lease_expires_at_epoch @card(0..1);
+
+define
+kb_import_job owns lease_fence @card(1..1);
+
+define
+kb_import_job owns name @card(1..1);
+
+define
+kb_import_job owns operation_id @key;
+
+define
+kb_import_job owns owner_token @card(0..1);
+
+define
+kb_import_job owns preview_id @unique;
+
+define
+kb_import_job owns preview_id @card(1..1);
+
+define
+kb_import_job owns schema_artifact_ref @card(0..1);
+
+define
+kb_import_job owns schema_name @card(1..1);
+
+define
+kb_import_job owns schema_revision @card(0..1);
+
+define
+kb_import_job owns schema_template @card(0..1);
+
+define
+kb_import_job owns slug @unique;
+
+define
+kb_import_job owns slug @card(0..1);
+
+define
+kb_import_job owns subset_values_json @card(0..1);
+
+define
+kb_import_job owns user_id @card(1..1);
+
+define
+kb_import_plan_chunk owns chunk_index @card(1..1);
+
+define
+kb_import_plan_chunk owns chunk_text @card(1..1);
+
+define
+kb_import_plan_chunk owns plan_chunk_id @key;
+
+define
+kb_import_plan_chunk owns preview_id @card(1..1);
+
+define
+kb_import_preview owns contract_digest @card(0..1);
+
+define
+kb_import_preview owns created_at_epoch @card(1..1);
+
+define
+kb_import_preview owns expires_at_epoch @card(1..1);
+
+define
+kb_import_preview owns field_name @card(0..1);
+
+define
+kb_import_preview owns import_mode @card(0..1);
+
+define
+kb_import_preview owns kb_id @card(0..1);
+
+define
+kb_import_preview owns name @card(0..1);
+
+define
+kb_import_preview owns preview_id @key;
+
+define
+kb_import_preview owns preview_kind @card(1..1);
+
+define
+kb_import_preview owns schema_name @card(0..1);
+
+define
+kb_import_preview owns schema_revision @card(0..1);
+
+define
+kb_import_preview owns schema_template @card(0..1);
+
+define
+kb_import_preview owns subset_values_json @card(0..1);
+
+define
+kb_import_preview owns team_id @card(0..1);
+
+define
+kb_import_preview owns user_id @card(1..1);
+
+define
+kb_slug_guard owns guard_version @card(1..1);
+
+define
+kb_slug_guard owns slug_guard_id @key;
+
+define
+knowledgebase owns schema_revision @card(0..1);
+
+define
+knowledgebase owns schema_template @card(0..1);
+
+define
+knowledgebase owns subset_initialized @card(0..1);

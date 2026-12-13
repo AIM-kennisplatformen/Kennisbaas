@@ -113,6 +113,8 @@ class ConceptTypeMeta:
     wiki_template: str = ""
     # Enum-like options offered by the editor (not enforced by TypeDB).
     options: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # Per-field editor labels that differ from the derived title-case name.
+    labels: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -237,7 +239,7 @@ class GraphSchema:
                 "value_type": spec.value_type,
                 "required": spec.required,
                 "multi_valued": spec.multi_valued,
-                "label": field_label(name),
+                "label": meta.labels.get(name) or field_label(name),
             }
             if name in meta.options:
                 descriptor["options"] = list(meta.options[name])
@@ -587,11 +589,50 @@ def normalize_schema_name(schema_name: str | None) -> str | None:
     return normalized or None
 
 
-def get_graph_schema(schema_name: str | None) -> GraphSchema | None:
+# Schema names of server-compiled custom knowledgebase schemas start with this
+# prefix. They are never listed in the catalogue and resolve only through
+# ``app.services.kb_custom_schema`` activation (see ``resolve_custom_schema``).
+CUSTOM_SCHEMA_PREFIX = "custom_"
+
+
+def is_custom_schema_name(schema_name: str | None) -> bool:
+    normalized = normalize_schema_name(schema_name)
+    return normalized is not None and normalized.startswith(CUSTOM_SCHEMA_PREFIX)
+
+
+def get_builtin_graph_schema(schema_name: str | None) -> GraphSchema | None:
+    """Shipped schemas only: safe for unauthenticated catalogue endpoints."""
+
     normalized = normalize_schema_name(schema_name)
     if normalized is None:
         return None
     return GRAPH_SCHEMAS.get(normalized)
+
+
+def require_builtin_graph_schema(schema_name: str) -> GraphSchema:
+    schema = get_builtin_graph_schema(schema_name)
+    if schema is None:
+        raise ValueError(f"Unknown schema '{schema_name}'")
+    return schema
+
+
+def get_graph_schema(schema_name: str | None) -> GraphSchema | None:
+    """Built-in schema, or an activated custom schema; ``None`` when unknown.
+
+    A custom schema resolves only after the trusted server path activated it
+    (provisioning worker) or the registered loader vouched for its ready
+    knowledgebase. Compiling a template never makes it resolvable here.
+    """
+
+    normalized = normalize_schema_name(schema_name)
+    if normalized is None:
+        return None
+    builtin = GRAPH_SCHEMAS.get(normalized)
+    if builtin is not None or not normalized.startswith(CUSTOM_SCHEMA_PREFIX):
+        return builtin
+    from app.services.kb_custom_schema import resolve_custom_schema
+
+    return resolve_custom_schema(normalized)
 
 
 def require_graph_schema(schema_name: str) -> GraphSchema:

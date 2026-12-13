@@ -9,6 +9,7 @@ import '@xyflow/react/dist/style.css';
 import { CustomNode } from '@/components/CustomNode';
 import { NodeMeasurementProvider } from '@/contexts/NodeMeasurementContext';
 import { GraphContextMenu } from '@/components/GraphContextMenu';
+import { GraphYamlImport } from '@/components/GraphYamlImport';
 import { DetailPanel } from '@/components/DetailPanel';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { SharedDrawer } from '@/components/SharedDrawer';
@@ -41,7 +42,7 @@ import { useGraphLayoutTools } from '@/hooks/useGraphLayoutTools';
 import { GraphLayoutOverlay } from '@/components/GraphLayoutOverlay';
 import { applyFlowNodeChanges, restoreNodePositions } from '@/utils/flowNodeChanges';
 import { useYjs } from '@/contexts/YjsContext';
-import schema from '../../fixtures/musicSchema.json';
+import defaultSchema from '../../fixtures/musicSchema.json';
 import { useCanvasClipboard } from '@/hooks/useCanvasClipboard';
 import { useCanvasEscapeKey } from '@/hooks/useCanvasEscapeKey';
 import { graphNoticeAtom } from '@/store/graphNoticeAtom';
@@ -84,7 +85,7 @@ const NO_SUBSET = Object.freeze({ fieldName: null, assignedValues: [] });
  * renderer stores selection and focus is supplied here.
  */
 function ClipboardBridge({
-  ydoc, kbSlug, canMutate, nodes, insertGraphFragment, deleteEntities, capacityError, getSelectedIds, selectExactly,
+  ydoc, schema, kbSlug, canMutate, transfer, nodes, insertGraphFragment, deleteEntities, capacityError, getSelectedIds, selectExactly,
   getFocusedConceptId, cancelPendingFocus, onFocusedConceptRemoved, requestDelete, onReady,
 }) {
   const { screenToFlowPosition } = useReactFlow();
@@ -94,6 +95,7 @@ function ClipboardBridge({
     graphSubset: NO_SUBSET,
     kbSlug,
     canMutate,
+    ...transfer,
     nodes,
     getSelectedIds,
     selectExactly,
@@ -112,6 +114,7 @@ function ClipboardBridge({
     <>
       <p data-testid="graph-notice">{selectGraphMessage({ capacityError, graphNotice }) ?? ''}</p>
       <p data-testid="graph-announcer" aria-live="polite" className="sr-only">{canvas.announcement}</p>
+      <GraphYamlImport {...canvas.yamlImport} />
     </>,
     document.body,
   );
@@ -228,7 +231,13 @@ function GraphWorkspaceBody({
   minZoom = 0.5,
   // Opt-in: App's window-level Escape listener.
   appKeyboard = false,
+  // Opt-in with `clipboard`: what the transfer API needs of the surface. `{ kbId, teamId, accountId, roomGeneration,
+  // requestAcceptanceReceipt }`, re-supplied through a rerender when the user's context changes while the document stays.
+  transfer = null,
+  // The catalogue the document, binding and clipboard follow; defaults to the music fixture.
+  graphSchema = defaultSchema,
 }) {
+  const schema = graphSchema;
   const [selectedId, setSelectedId] = useState(String(initialEntities[0].concept_uuid));
   const [entitiesState, setEntitiesState] = useState(initialEntities);
   const [edgesState, setEdgesState] = useState(initialEdges);
@@ -778,6 +787,8 @@ function GraphWorkspaceBody({
             {clipboard && (
               <ClipboardBridge
                 ydoc={ydoc}
+                schema={schema}
+                transfer={transfer}
                 kbSlug={kbSlug}
                 canMutate={canUserMutate}
                 nodes={nodes}

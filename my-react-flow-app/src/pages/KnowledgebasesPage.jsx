@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAtomValue } from 'jotai';
 import { X } from 'lucide-react';
 
@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { FieldError } from '../components/management/FieldError';
+import { KnowledgebaseFileCreate, KnowledgebaseSchemaSource } from '../components/KnowledgebaseFileCreate';
 import { schemaCatalogLoadableAtom } from '../store/schemaAtom';
 import {
   assignTeamToKnowledgebase,
@@ -29,6 +30,7 @@ import {
   renameKnowledgebase,
   unassignTeamFromKnowledgebase,
 } from '../utils/apiClient';
+import { downloadKnowledgebase, formatTransferIssues, exportWarningText } from '../utils/kbTransferApi';
 
 /**
  * Knowledgebase administration screen (issue #44 / story 036), reachable at
@@ -44,7 +46,9 @@ import {
  * kb-row-<slug>, kb-rename-input, kb-rename-submit, kb-delete-button-<slug>,
  * kb-delete-dialog, kb-delete-confirm, kb-delete-cancel, kb-error-message.
  */
-export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgebaseId, onSelectKnowledgebase }) {
+export function KnowledgebasesPage({
+  session, onClose, initialSelectedKnowledgebaseId, onSelectKnowledgebase, requestExportReceipt, importPollIntervalMs,
+}) {
   const isAdmin = session?.isAdmin === true;
   const catalogLoadable = useAtomValue(schemaCatalogLoadableAtom);
   const schemas = useMemo(
@@ -60,6 +64,17 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createSchema, setCreateSchema] = useState('');
+  const [createSource, setCreateSource] = useState('builtin');
+  const [importReady, setImportReady] = useState(null);
+  const [exportState, setExportState] = useState(null);
+  const exportRequest = useRef(null);
+  const accountId = session?.userId;
+  const exportOwner = useRef(accountId);
+  exportOwner.current = accountId;
+  useLayoutEffect(() => () => {
+    exportRequest.current?.abort();
+    exportRequest.current = null;
+  }, [accountId, isAdmin]);
 
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
@@ -136,6 +151,38 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
       setBusy(false);
     }
   }, [busy, createName, createSchema, loadKnowledgebases, setFieldError]);
+
+  const finishFileCreation = (knowledgebase) => {
+    setImportReady({ accountId, name: knowledgebase.name });
+    setCreateOpen(false);
+    setCreateName('');
+    void loadKnowledgebases();
+  };
+
+  async function handleExport(kb) {
+    if (exportRequest.current || !isAdmin) return;
+    const request = new AbortController();
+    exportRequest.current = request;
+    const owned = () => exportRequest.current === request && exportOwner.current === accountId && !request.signal.aborted;
+    setExportState({ accountId, kb, phase: 'saving' });
+    let waitingForSave = true;
+    try {
+      const receipt = await requestExportReceipt?.(kb.kb_id);
+      if (!owned()) return;
+      if (receipt && receipt.kb_id !== kb.kb_id) throw new Error('The active knowledgebase changed. Try again.');
+      waitingForSave = false;
+      setExportState({ accountId, kb, phase: 'exporting' });
+      const warnings = await downloadKnowledgebase(kb.kb_id, { scope: 'full', receipt, signal: request.signal });
+      if (owned()) setExportState({ accountId, kb, phase: 'finished', warnings });
+    } catch (error) {
+      if (owned()) {
+        const issues = waitingForSave && error instanceof Error ? [error.message] : formatTransferIssues(error);
+        setExportState({ accountId, kb, phase: 'failed', issues });
+      }
+    } finally {
+      if (exportRequest.current === request) exportRequest.current = null;
+    }
+  }
 
   const handleRename = useCallback(
     async (kbId) => {
@@ -320,13 +367,19 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
     );
   }
 
+  const activeExport = exportState?.accountId === accountId ? exportState : null;
+  const exportPending = activeExport?.phase === 'saving' || activeExport?.phase === 'exporting';
+
   return (
     <div data-testid="knowledgebases-screen" className="space-y-6 bg-[#f3efe8] p-6">
       <div className="flex items-center justify-between gap-4">
         {/* The drawer already titles this panel "Knowledge bases". */}
         <p className="text-sm text-stone-600">Create knowledge bases, subsets, and team access.</p>
         <div className="flex gap-2">
-          <Button data-testid="kb-create-button" onClick={() => setCreateOpen(true)}>
+          <Button data-testid="kb-create-button" onClick={() => {
+            setCreateSource('builtin');
+            setCreateOpen(true);
+          }}>
             New knowledgebase
           </Button>
           {onClose && (
@@ -342,6 +395,25 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
           {error}
         </p>
       )}
+      {importReady && importReady.accountId === accountId && (
+        <p data-testid="kb-import-ready" role="status">“{importReady.name}” is ready.</p>
+      )}
+      {activeExport && (activeExport.phase === 'failed' ? (
+        <div data-testid="kb-export-error" role="alert" className="text-sm text-rose-700">
+          <p>Could not export “{activeExport.kb.name}”.</p>
+          <ul>{activeExport.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
+        </div>
+      ) : (
+        <div data-testid="kb-export-status" role="status" className="text-sm">
+          {activeExport.phase === 'saving' ? 'Checking that edits are saved…'
+            : activeExport.phase === 'exporting' ? 'Preparing YAML…' : `Exported “${activeExport.kb.name}”.`}
+          {activeExport.warnings?.length > 0 && (
+            <ul data-testid="kb-export-warnings">
+              {activeExport.warnings.map(({ code, count }) => <li key={code}>{exportWarningText(code, count)}</li>)}
+            </ul>
+          )}
+        </div>
+      ))}
 
       {loading ? (
         <p className="text-sm text-stone-600">Loading…</p>
@@ -351,7 +423,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
             <li
               key={kb.kb_id}
               data-testid={`kb-row-${kb.slug}`}
-              className="flex items-center gap-3 border-b border-[#e6dfd3] px-4 py-3 last:border-0 hover:bg-[#efe9df]"
+              className="flex flex-wrap items-center gap-3 border-b border-[#e6dfd3] px-4 py-3 last:border-0 hover:bg-[#efe9df]"
             >
               {renamingId === kb.kb_id ? (
                 <form
@@ -402,6 +474,10 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
                       {kb.slug} · {kb.schema_name}
                     </div>
                   </div>
+                  <Button variant="outline" aria-label={`Export: ${kb.name}`}
+                    aria-disabled={exportPending || undefined} onClick={() => void handleExport(kb)}>
+                    Export YAML
+                  </Button>
                   <Hint label="Choose which teams can work in this knowledge base" describes>
                     <Button
                       variant="outline"
@@ -442,10 +518,15 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="kb-paper" data-testid="kb-create-dialog" aria-describedby={undefined}>
+        <DialogContent className="kb-paper max-h-[calc(100dvh-2rem)] overflow-y-auto" data-testid="kb-create-dialog" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>New knowledgebase</DialogTitle>
           </DialogHeader>
+          <KnowledgebaseSchemaSource value={createSource} onChange={setCreateSource} disabled={busy} />
+          {createSource === 'file' ? (
+            <KnowledgebaseFileCreate key={accountId} initialName={createName} pollIntervalMs={importPollIntervalMs}
+              onReady={finishFileCreation} onClose={() => setCreateOpen(false)} />
+          ) : (
           <form
             noValidate
             className="grid gap-4"
@@ -510,6 +591,7 @@ export function KnowledgebasesPage({ session, onClose, initialSelectedKnowledgeb
               </Button>
             </DialogFooter>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 

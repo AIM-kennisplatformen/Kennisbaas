@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 
-from app.models.schemas import list_schema_catalog, require_graph_schema
+from app.models.schemas import get_builtin_graph_schema, list_schema_catalog, require_graph_schema
 from app.services.knowledgebase import knowledgebase_service
 from app.services.graph_subset import graph_subset_service
 from app.services.user_registry import UserRecord
@@ -22,9 +22,17 @@ async def get_schema_catalog() -> dict[str, list[dict[str, str]]]:
 
 @router.get("/concept-types")
 async def get_concept_types(schema_name: str) -> dict[str, Any]:
-    """Return the full introspectable schema for a specific domain schema."""
+    """Return the full introspectable schema for a shipped domain schema.
 
-    return require_graph_schema(schema_name).to_payload()
+    Anonymous, so it never resolves a custom knowledgebase schema: a custom name
+    is indistinguishable from an unknown one. Custom schemas are only served by
+    the authorized knowledgebase endpoints.
+    """
+
+    schema = get_builtin_graph_schema(schema_name)
+    if schema is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Schema not found.")
+    return schema.to_payload()
 
 
 @router.get("/knowledgebases/{kb_slug}/concept-types")

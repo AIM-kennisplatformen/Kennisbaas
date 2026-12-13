@@ -28,6 +28,7 @@ import { CollaborationStatus } from './components/CollaborationStatus';
 import { SharedDrawer } from './components/SharedDrawer';
 import { TypeSelectorMenu } from './components/TypeSelectorMenu';
 import { GraphContextMenu } from './components/GraphContextMenu';
+import { GraphYamlImport } from './components/GraphYamlImport';
 import { InlineEdgeLabelInput } from './components/InlineEdgeLabelInput';
 import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
@@ -51,6 +52,7 @@ import { seedInitialWikisWhenPopulated } from './yjs/wikiSeeding';
 import { useWikiYjsBinding } from './hooks/useWikiYjsBinding';
 import { isFormatMismatchKind, StartupErrorKind, StartupState, useYjsProvider } from './hooks/useYjsProvider';
 import { YjsProvider, useYjs } from './contexts/YjsContext';
+import { receiptMatchesRoom } from './collaboration/acceptanceReceipt';
 import { useSchemaDiscovery } from './hooks/useSchemaDiscovery';
 import { ForgotPasswordScreen } from './components/ForgotPasswordScreen';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
@@ -362,8 +364,45 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     canUserMutate,
     users: connectedUsers = [],
     awareness,
+    requestAcceptanceReceipt,
     insertGraphFragment,
   } = useYjs();
+
+  // One identity for everything that can outlive a render: a receipt or export
+  // is only valid for the Y.Doc, knowledgebase, team, account and room
+  // generation it started in, even when the same Y.Doc stays mounted.
+  const transferIdentity = {
+    ydoc,
+    kbId: entryContext?.kbId || '',
+    teamId: entryContext?.teamId || '',
+    accountId: entryContext?.accountId || '',
+    roomGeneration: roomGeneration || '',
+  };
+  const transferIdentityRef = useRef(transferIdentity);
+  transferIdentityRef.current = transferIdentity;
+  const requestBoundAcceptanceReceipt = useCallback(async () => {
+    const start = transferIdentityRef.current;
+    const isCurrent = () => {
+      const now = transferIdentityRef.current;
+      return now.ydoc === start.ydoc && now.kbId === start.kbId && now.teamId === start.teamId
+        && now.accountId === start.accountId && now.roomGeneration === start.roomGeneration
+        && getStoredUserSession()?.userId === start.accountId;
+    };
+    if (!start.ydoc || !start.kbId || !start.accountId || !start.roomGeneration || !isCurrent()) return null;
+    const receipt = await requestAcceptanceReceipt();
+    return isCurrent() && receiptMatchesRoom(receipt, start) ? receipt : null;
+  }, [requestAcceptanceReceipt]);
+  // Whole-knowledgebase export from the management overlay: the active
+  // knowledgebase needs the editor's receipt and fails closed without it;
+  // any other knowledgebase has no live editor to wait for.
+  const requestExportReceipt = useCallback(async (kbId) => {
+    if (!kbId || kbId !== transferIdentityRef.current.kbId) return null;
+    const receipt = await requestBoundAcceptanceReceipt();
+    if (!receipt) {
+      throw new Error('Your latest edits are not saved yet. Wait for saving to finish, then export again.');
+    }
+    return receipt;
+  }, [requestBoundAcceptanceReceipt]);
 
   // Type Selector Menu state
   const [tsmOpen, setTsmOpen] = useState(false);
@@ -1719,6 +1758,11 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
     schema,
     graphSubset,
     kbSlug: routeTeamSlug,
+    kbId: transferIdentity.kbId,
+    teamId: transferIdentity.teamId,
+    accountId: transferIdentity.accountId,
+    roomGeneration: transferIdentity.roomGeneration,
+    requestAcceptanceReceipt: requestBoundAcceptanceReceipt,
     canMutate: canMutateGraph,
     minZoom: dynamicMinZoom,
     nodes,
@@ -2342,6 +2386,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
         selectedTeamId={searchParams.get('team')}
         selectedKnowledgebaseId={searchParams.get('knowledgebase')}
         selectedUserId={searchParams.get('user')}
+        requestExportReceipt={requestExportReceipt}
         onSelectPanel={(panel) => {
           setSearchParams(managementPanelSearchParams(searchParams, panel));
         }}
@@ -2500,6 +2545,7 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
           onFlipDirection={handleContextFlipDirection}
           onDeleteEdge={handleContextDeleteEdge}
         />
+        <GraphYamlImport {...canvasClipboard.yamlImport} />
 
         {/* Type Selector Menu — anchored at the double-click position */}
         <TypeSelectorMenu
@@ -3172,6 +3218,7 @@ function YjsInitializer({
     editBlockAt,
     readyForIdentity,
     confirmPendingChanges,
+    requestAcceptanceReceipt,
     requestProjectionStatus,
   } = useYjsProvider({ teamSlug, token });
   // Mutation permission depends on editing/grace, not durable-save progress.
@@ -3284,6 +3331,7 @@ function YjsInitializer({
     persistenceState,
     editBlockAt,
     confirmPendingChanges,
+    requestAcceptanceReceipt,
     requestProjectionStatus,
     userMutationGuard,
     canUserMutate,

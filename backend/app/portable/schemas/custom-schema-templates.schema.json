@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kennisbaas custom schema template v1",
+  "description": "The shape of a parsed kennisbaas.schema-template YAML document, not a graph fragment or schema export.",
+  "$comment": "The importer must also enforce the YAML source restrictions and semantic checks in custom-schema-templates.md. This schema does not provision a knowledgebase or guarantee editor compatibility.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "name", "concept_types"],
+  "properties": {
+    "format": { "const": "kennisbaas.schema-template" },
+    "version": { "type": "integer", "const": 1 },
+    "name": { "$ref": "#/$defs/label" },
+    "concept_types": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "$ref": "#/$defs/conceptType" }
+    },
+    "arrow_type": { "$ref": "#/$defs/identifier", "default": "generic_arrow" },
+    "graph_subset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "values"],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/identifier",
+          "description": "An existing multi-valued string attribute, edited through the domain tag control."
+        },
+        "values": { "$ref": "#/$defs/choices" }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,47}(?![\\s\\S])"
+    },
+    "label": {
+      "type": "string",
+      "maxLength": 120,
+      "pattern": "\\S",
+      "not": { "pattern": "[\\r\\n\\u0085\\u2028\\u2029]" }
+    },
+    "choices": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/label" }
+    },
+    "fieldReferences": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/identifier" }
+    },
+    "attribute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["string", "integer", "double", "boolean"] },
+        "label": { "$ref": "#/$defs/label" },
+        "multiple": { "type": "boolean", "default": false },
+        "options": { "$ref": "#/$defs/choices" }
+      },
+      "dependentSchemas": {
+        "options": {
+          "properties": {
+            "type": { "const": "string" }
+          }
+        }
+      }
+    },
+    "conceptType": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "display": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}(?![\\s\\S])" }
+          }
+        },
+        "attributes": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": { "$ref": "#/$defs/identifier" },
+          "additionalProperties": { "$ref": "#/$defs/attribute" }
+        },
+        "form_attributes": { "$ref": "#/$defs/fieldReferences" },
+        "subtitle_attributes": { "$ref": "#/$defs/fieldReferences" },
+        "needed_to_finish": { "$ref": "#/$defs/fieldReferences" },
+        "wiki_template": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 16384,
+          "$comment": "maxLength counts characters. The importer must also check the 16 KiB UTF-8 byte limit."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kennisbaas.demopreview.nl/schemas/kb-graph.schema.json",
+  "title": "Kennisbaas graph records v1",
+  "description": "The graph section of a .kb.yaml file: concept and arrow records with file-local IDs. The same shape is the body of a legacy kennisbaas.graph v1 fragment file once format and version are removed.",
+  "$comment": "Shape only. Topology (unique IDs, endpoints, self-arrows, duplicate arrows), destination catalogue compatibility, finite numbers, safe integers and wiki link resolution are checked outside JSON Schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scope", "concepts", "arrows"],
+  "properties": {
+    "scope": { "enum": ["fragment", "full"] },
+    "concepts": { "type": "array", "items": { "$ref": "#/$defs/concept" } },
+    "arrows": { "type": "array", "items": { "$ref": "#/$defs/arrow" } }
+  },
+  "if": {
+    "required": ["scope"],
+    "properties": { "scope": { "const": "fragment" } }
+  },
+  "then": {
+    "properties": { "concepts": { "minItems": 1 } }
+  },
+  "$defs": {
+    "recordId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,127}(?![\\s\\S])",
+      "description": "A file-local key. It never identifies a destination record."
+    },
+    "typeName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "A concept or arrow type identifier from the destination catalogue. Matched by identifier, never by display label."
+    },
+    "fieldName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "A catalogue API field name."
+    },
+    "scalar": { "type": ["string", "number", "boolean"] },
+    "attributeValue": {
+      "type": ["string", "number", "boolean", "array"],
+      "items": { "$ref": "#/$defs/scalar" },
+      "description": "A scalar, or a list of scalars for a multivalued field. No null, nested mappings or coercion."
+    },
+    "attributes": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/fieldName" },
+      "additionalProperties": { "$ref": "#/$defs/attributeValue" }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "concept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label"],
+      "properties": {
+        "id": { "$ref": "#/$defs/recordId" },
+        "type": { "$ref": "#/$defs/typeName" },
+        "label": { "type": "string", "description": "May be empty to represent unfinished work." },
+        "description": { "type": "string" },
+        "attributes": { "$ref": "#/$defs/attributes" },
+        "wiki": { "type": "string", "description": "Editor-supported Markdown. #concept-<id> link destinations refer to concepts in this file." },
+        "position": { "$ref": "#/$defs/position" },
+        "unplaced": { "type": "boolean" }
+      },
+      "if": {
+        "required": ["unplaced"],
+        "properties": { "unplaced": { "const": false } }
+      },
+      "then": { "required": ["position"] }
+    },
+    "arrow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "source", "target"],
+      "properties": {
+        "id": { "$ref": "#/$defs/recordId" },
+        "type": { "$ref": "#/$defs/typeName" },
+        "source": { "$ref": "#/$defs/recordId" },
+        "target": { "$ref": "#/$defs/recordId" },
+        "label_forward": { "type": "string" },
+        "label_backward": { "type": "string" },
+        "description": { "type": "string" },
+        "flipped_direction": { "type": "boolean" },
+        "attributes": { "$ref": "#/$defs/attributes" }
+      }
+    }
+  }
+}

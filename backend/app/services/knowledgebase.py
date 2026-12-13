@@ -23,7 +23,7 @@ from threading import Lock
 from typing import TYPE_CHECKING
 
 from app.config import get_settings
-from app.models.schemas import require_graph_schema
+from app.models.schemas import require_builtin_graph_schema, require_graph_schema
 from app.services.registry_queries import (
     first_relation_with_players,
     relations_with_players,
@@ -59,6 +59,12 @@ class KnowledgebaseRecord:
     # Defaulted so every existing construction site keeps a knowledgebase
     # private: publishing is something somebody has to ask for (#109).
     is_published: bool = False
+    # Portable-import pins and the subset-vocabulary marker. `schema_template`
+    # is only set for custom schemas; `subset_initialized` is true once the
+    # vocabulary was durably initialized, even when it is empty.
+    schema_revision: str | None = None
+    schema_template: str | None = None
+    subset_initialized: bool = False
 
     def to_public_dict(self) -> dict[str, object]:
         return {
@@ -144,12 +150,18 @@ class KnowledgebaseService:
         # published would put every pre-existing knowledgebase on the public
         # site. Absent means private.
         published = kb.is_published
+        revision = kb.schema_revision
+        template = kb.schema_template
+        initialized = kb.subset_initialized
         return KnowledgebaseRecord(
             kb_id=kb.kb_id.value,
             name=kb.name.value,
             slug=kb.slug.value,
             schema_name=kb.schema_name.value,
             is_published=bool(published.value) if published is not None else False,
+            schema_revision=revision.value if revision is not None else None,
+            schema_template=template.value if template is not None else None,
+            subset_initialized=bool(initialized.value) if initialized is not None else False,
         )
 
     # ── Low-level fetch helpers ──────────────────────────────────
@@ -164,7 +176,12 @@ class KnowledgebaseService:
 
     @classmethod
     def _slug_exists(cls, db, slug: str) -> bool:
-        return cls._get_kb_by_slug(db, slug) is not None
+        """True for a knowledgebase slug or one reserved by an import job."""
+
+        return (
+            cls._get_kb_by_slug(db, slug) is not None
+            or R.KbImportJob.manager(db).filter(slug=R.Slug(slug)).first() is not None
+        )
 
     @classmethod
     def _slug_or_database_exists(cls, db, slug: str) -> bool:
@@ -226,38 +243,81 @@ class KnowledgebaseService:
                         exc.add_note(f"Could not drop partially provisioned database '{db_name}': {drop_error}")
                 raise
 
+    # ── Slug allocation ──────────────────────────────────────────
+
+    SLUG_CONFLICT_RETRIES = 12
+
+    @staticmethod
+    def is_isolation_conflict(exc: BaseException) -> bool:
+        """True when TypeDB rejected a commit because a concurrent one won."""
+
+        return isinstance(exc, RuntimeError) and "isolation conflict" in str(exc).lower()
+
+    @staticmethod
+    def touch_slug_guard(tx) -> None:
+        """Make this transaction conflict with every concurrent slug allocator.
+
+        ``slug`` is unique per owner type only, so an ordinary knowledgebase and
+        an import job reserving the same slug can both commit from different
+        workers. Every transaction that allocates a slug or inserts a
+        knowledgebase row bumps this shared row; TypeDB then fails the second
+        commit and the caller retries against the first one's result.
+        """
+
+        guards = R.KbSlugGuard.manager(tx)
+        guard = guards.filter(slug_guard_id=R.SlugGuardId("registry")).first()
+        if guard is None:
+            guards.insert(
+                R.KbSlugGuard(slug_guard_id=R.SlugGuardId("registry"), guard_version=R.GuardVersion(1))
+            )
+            return
+        guard.guard_version = R.GuardVersion(guard.guard_version.value + 1)
+        guards.update(guard)
+
+    def insert_registry_row(self, name: str, schema_name: str) -> KnowledgebaseRecord:
+        """Allocate a unique slug and insert the knowledgebase row atomically.
+
+        Built-in schemas only: a custom schema name is owned by the import job
+        that activated it and can never be reused through ordinary creation.
+        Does not provision the graph database.
+        """
+
+        clean_name = (name or "").strip()
+        if not clean_name:
+            raise KnowledgebaseError("Knowledgebase name is required.")
+        try:
+            clean_schema = require_builtin_graph_schema(schema_name).schema_name
+        except ValueError as exc:
+            raise KnowledgebaseError(str(exc)) from exc
+        base_slug = normalize_team_slug(clean_name) or "kb"
+
+        self.ensure_registry()
+        for attempt in range(self.SLUG_CONFLICT_RETRIES):
+            try:
+                with self._lock, self._open() as db, db.transaction("write") as tx:
+                    slug = self._unique_slug(tx, base_slug)
+                    self.touch_slug_guard(tx)
+                    kb = R.Knowledgebase(
+                        kb_id=R.KbId(new_knowledgebase_id()),
+                        name=R.Name(clean_name),
+                        slug=R.Slug(slug),
+                        schema_name=R.SchemaName(clean_schema),
+                        is_published=R.IsPublished(False),
+                    )
+                    R.Knowledgebase.manager(tx).insert(kb)
+                    return self._record(kb)
+            except RuntimeError as exc:
+                if not self.is_isolation_conflict(exc) or attempt == self.SLUG_CONFLICT_RETRIES - 1:
+                    raise
+        raise AssertionError("unreachable")
+
     # ── CRUD ─────────────────────────────────────────────────────
 
     def create_kb(self, name: str, schema_name: str) -> KnowledgebaseRecord:
         """Create a knowledgebase and provision its backing graph DB (AC-1)."""
 
-        clean_name = (name or "").strip()
-        if not clean_name:
-            raise KnowledgebaseError("Knowledgebase name is required.")
+        record = self.insert_registry_row(name, schema_name)
 
-        # Validate the domain schema up front so a bad schema fails fast before
-        # any database is created.
-        try:
-            definition = require_graph_schema(schema_name)
-        except ValueError as exc:
-            raise KnowledgebaseError(str(exc)) from exc
-        clean_schema = definition.schema_name
-
-        base_slug = normalize_team_slug(clean_name) or "kb"
-
-        self.ensure_registry()
-        with self._lock:
-            with self._open() as db:
-                slug = self._unique_slug(db, base_slug)
-                kb = R.Knowledgebase(
-                    kb_id=R.KbId(new_knowledgebase_id()),
-                    name=R.Name(clean_name),
-                    slug=R.Slug(slug),
-                    schema_name=R.SchemaName(clean_schema),
-                    is_published=R.IsPublished(False),
-                )
-                R.Knowledgebase.manager(db).put(kb)
-                record = self._record(kb)
 
         # The committed registry row reserves the slug. Do not hold its lock
         # while acquiring remote ownership or waiting for graph projection. If
@@ -444,6 +504,21 @@ class KnowledgebaseService:
         with self._open() as db:
             kb = self._get_kb_by_slug(db, slug)
             return self._record(kb) if kb is not None else None
+
+    def load_custom_template(self, schema_name: str) -> tuple[str, str] | None:
+        """``(template_json, pin)`` for a custom schema, from a READY knowledgebase row only.
+
+        ``pin`` is the opaque platform revision. Pending import jobs are not
+        knowledgebase rows, so they never resolve before readiness; rows without
+        a stored template (built-ins) and unknown names return ``None``.
+        """
+
+        self.ensure_registry()
+        with self._open() as db:
+            kb = R.Knowledgebase.manager(db).filter(schema_name=R.SchemaName(schema_name)).first()
+            if kb is None or kb.schema_template is None or kb.schema_revision is None:
+                return None
+            return kb.schema_template.value, kb.schema_revision.value
 
     # ── Team↔KB assignment (Phase 2, AC-2/AC-5) ──────────────────
 
@@ -707,7 +782,7 @@ class KnowledgebaseService:
             if not slug:
                 continue
             try:
-                definition = require_graph_schema(raw_schema)
+                definition = require_builtin_graph_schema(raw_schema)
             except ValueError:
                 # Skip containers whose schema is unknown to this build.
                 continue

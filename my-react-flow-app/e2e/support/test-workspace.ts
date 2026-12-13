@@ -271,6 +271,11 @@ export class TestWorkspaceFactory {
     return knowledgebase;
   }
 
+  trackImportedKnowledgebase(row: KnowledgebaseResponse): void {
+    if (!row.name.endsWith(` ${this.suffix}`)) throw new Error('Cannot track a knowledgebase owned by another test.');
+    this.ownedKnowledgebases.push({ kbId: row.kb_id, name: row.name, slug: row.slug, schemaName: row.schema_name });
+  }
+
   async ensureExactKnowledgebase(name: string, schemaName: string): Promise<TestKnowledgebase> {
     const existing = this.exactKnowledgebases.get(name);
     if (existing) {

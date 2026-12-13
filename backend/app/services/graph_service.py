@@ -250,6 +250,15 @@ class GraphService:
             graph["checkpoint"] = self._checkpoint(self._stream())
             return graph
 
+    def get_checkpoint(self) -> dict[str, Any]:
+        """Read the one stream checkpoint without scanning the graph.
+
+        Read-only: a database whose stream was never initialized raises
+        ``GraphStreamConflict("STREAM_NOT_INITIALIZED")`` instead of creating it.
+        """
+        with self._transaction("read"):
+            return self._checkpoint(self._stream())
+
     def advance_epoch(self) -> None:
         """Called only under HP maintenance ownership after accepted work drains."""
         self.ensure_stream()

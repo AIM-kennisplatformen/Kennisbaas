@@ -28,6 +28,11 @@ dependencies = [
     # Password hashing for the users registry (issue #82). bcrypt embeds a
     # per-password salt in the hash; no separate salt column needed.
     "bcrypt>=5.0.0",
+    # .kb.yaml transfer codec (app/portable): ruamel.yaml supplies a YAML 1.2
+    # event stream with source marks; jsonschema validates the bundled
+    # Draft 2020-12 envelope, record and template schemas.
+    "ruamel.yaml>=0.19.1,<0.20",
+    "jsonschema>=4.26.0,<5",
 ]
 
 [project.optional-dependencies]

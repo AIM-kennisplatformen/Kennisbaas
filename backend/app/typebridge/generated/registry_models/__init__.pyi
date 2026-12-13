@@ -48,6 +48,14 @@ from ._models import CredentialToken as CredentialToken
 from ._models import CredentialTokenRef as CredentialTokenRef
 from ._models import GraphSubsetValue as GraphSubsetValue
 from ._models import GraphSubsetValueRef as GraphSubsetValueRef
+from ._models import KbImportJob as KbImportJob
+from ._models import KbImportJobRef as KbImportJobRef
+from ._models import KbImportPlanChunk as KbImportPlanChunk
+from ._models import KbImportPlanChunkRef as KbImportPlanChunkRef
+from ._models import KbImportPreview as KbImportPreview
+from ._models import KbImportPreviewRef as KbImportPreviewRef
+from ._models import KbSlugGuard as KbSlugGuard
+from ._models import KbSlugGuardRef as KbSlugGuardRef
 from ._models import Knowledgebase as Knowledgebase
 from ._models import KnowledgebaseRef as KnowledgebaseRef
 from ._models import Team as Team
@@ -65,27 +73,56 @@ from ._models import TeamKnowledgebaseAssignmentRef as TeamKnowledgebaseAssignme
 from ._models import TeamSubsetAssignment as TeamSubsetAssignment
 from ._models import TeamSubsetAssignmentRef as TeamSubsetAssignmentRef
 from ._models import AssignmentId as AssignmentId
+from ._models import ChunkIndex as ChunkIndex
+from ._models import ChunkText as ChunkText
+from ._models import CleanupState as CleanupState
 from ._models import ConsumedAtEpoch as ConsumedAtEpoch
+from ._models import ContractDigest as ContractDigest
+from ._models import CreatedAtEpoch as CreatedAtEpoch
 from ._models import Digest as Digest
 from ._models import Email as Email
+from ._models import ExclusiveFence as ExclusiveFence
 from ._models import ExpiresAtEpoch as ExpiresAtEpoch
+from ._models import FailureCode as FailureCode
+from ._models import FailureMessage as FailureMessage
 from ._models import FieldName as FieldName
+from ._models import FinishedAtEpoch as FinishedAtEpoch
+from ._models import GraphDatabase as GraphDatabase
+from ._models import GuardVersion as GuardVersion
+from ._models import ImportMode as ImportMode
+from ._models import InitialBatchId as InitialBatchId
 from ._models import InvitationId as InvitationId
 from ._models import InvitedByUserId as InvitedByUserId
 from ._models import IsAdmin as IsAdmin
 from ._models import IsOwner as IsOwner
 from ._models import IsPublished as IsPublished
+from ._models import JobStatus as JobStatus
+from ._models import JobStep as JobStep
+from ._models import JournalDatabase as JournalDatabase
 from ._models import KbId as KbId
+from ._models import LeaseExpiresAtEpoch as LeaseExpiresAtEpoch
+from ._models import LeaseFence as LeaseFence
 from ._models import MembershipId as MembershipId
 from ._models import Name as Name
+from ._models import OperationId as OperationId
+from ._models import OwnerToken as OwnerToken
 from ._models import PasswordHash as PasswordHash
+from ._models import PlanChunkId as PlanChunkId
+from ._models import PreviewId as PreviewId
+from ._models import PreviewKind as PreviewKind
 from ._models import Purpose as Purpose
+from ._models import SchemaArtifactRef as SchemaArtifactRef
 from ._models import SchemaName as SchemaName
+from ._models import SchemaRevision as SchemaRevision
+from ._models import SchemaTemplate as SchemaTemplate
 from ._models import Slug as Slug
+from ._models import SlugGuardId as SlugGuardId
 from ._models import Status as Status
 from ._models import SubjectEmail as SubjectEmail
+from ._models import SubsetInitialized as SubsetInitialized
 from ._models import SubsetLabel as SubsetLabel
 from ._models import SubsetValueId as SubsetValueId
+from ._models import SubsetValuesJson as SubsetValuesJson
 from ._models import TargetEmail as TargetEmail
 from ._models import TeamId as TeamId
 from ._models import TeamSubsetAssignmentId as TeamSubsetAssignmentId
@@ -97,24 +134,37 @@ __all__ = (
     "BoundField",
     "BoundRole",
     "BoundVar",
+    "ChunkIndex",
+    "ChunkText",
+    "CleanupState",
     "Collected",
     "ConsumedAtEpoch",
+    "ContractDigest",
+    "CreatedAtEpoch",
     "CredentialToken",
     "CredentialTokenRef",
     "CrudEvent",
     "CrudHook",
     "Digest",
     "Email",
+    "ExclusiveFence",
     "ExpiresAtEpoch",
+    "FailureCode",
+    "FailureMessage",
     "FieldName",
     "FieldToken",
+    "FinishedAtEpoch",
     "FunctionCall",
     "FunctionInput",
     "FunctionRef",
+    "GraphDatabase",
     "GraphSubsetValue",
     "GraphSubsetValueRef",
     "GroupedQuery",
+    "GuardVersion",
     "HookCancelled",
+    "ImportMode",
+    "InitialBatchId",
     "Invitation",
     "InvitationId",
     "InvitationRef",
@@ -122,22 +172,40 @@ __all__ = (
     "IsAdmin",
     "IsOwner",
     "IsPublished",
+    "JobStatus",
+    "JobStep",
+    "JournalDatabase",
     "KbId",
+    "KbImportJob",
+    "KbImportJobRef",
+    "KbImportPlanChunk",
+    "KbImportPlanChunkRef",
+    "KbImportPreview",
+    "KbImportPreviewRef",
+    "KbSlugGuard",
+    "KbSlugGuardRef",
     "Knowledgebase",
     "KnowledgebaseRef",
     "KnowledgebaseSubsetValue",
     "KnowledgebaseSubsetValueRef",
+    "LeaseExpiresAtEpoch",
+    "LeaseFence",
     "MIGRATION_HISTORY_RESOURCE",
     "Membership",
     "MembershipId",
     "MembershipRef",
     "MigrationCatalog",
     "Name",
+    "OperationId",
+    "OwnerToken",
     "PLAYING_FACTS",
     "PROJECTION_FINGERPRINT_JSON",
     "Page",
     "PasswordHash",
+    "PlanChunkId",
     "Predicate",
+    "PreviewId",
+    "PreviewKind",
     "ProjectedManagerComparison",
     "ProjectedModelFilter",
     "ProjectedModelManager",
@@ -155,12 +223,18 @@ __all__ = (
     "RemoteQuerySession",
     "RoleToken",
     "SEMANTIC_SCHEMA_FINGERPRINT_JSON",
+    "SchemaArtifactRef",
     "SchemaName",
+    "SchemaRevision",
+    "SchemaTemplate",
     "Slug",
+    "SlugGuardId",
     "Status",
     "SubjectEmail",
+    "SubsetInitialized",
     "SubsetLabel",
     "SubsetValueId",
+    "SubsetValuesJson",
     "SubtypeBoundVar",
     "TargetEmail",
     "Team",
