@@ -1,0 +1,79 @@
+{
+  "select": {
+    "version": "663a054149ea",
+    "draft": false,
+    "seconds": 19,
+    "nl": "2 kaarten selecteren\n\nTwee kaarten selecteren doe je als volgt.\n\n1. Begin op een lege plek.\n2. Houd de muisknop ingedrukt en sleep een kader over de kaarten.\n3. Kijk naar de tweede kaart. Het kader hoeft alleen de rand te raken.\n4. Laat los. De twee kaarten blijven geselecteerd.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Select two cards\n\n1. Selecting two cards? Start on an empty spot.\n2. Hold down the mouse button and drag a box across the cards.\n3. Watch the second card. The box only needs to touch its edge.\n4. Release the mouse button. Both cards stay selected.\n\nThe voice was generated with AI.\n"
+  },
+  "find-box": {
+    "version": "2ba066740313",
+    "draft": false,
+    "seconds": 19,
+    "nl": "Zoeken op titel\n\n1. Zoek een kaart op titel. Klik links op Search.\n2. Typ een deel van de titel, bijvoorbeeld Luna.\n3. Klik in de resultaten op Luna Rivers.\n4. De kaart komt in beeld en de wiki opent.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Find a card by title\n\n1. To find a card by title, click Search on the left.\n2. Type part of the title, like Luna.\n3. Click Luna Rivers in the results.\n4. The card comes into view and its wiki opens.\n\nThe voice was generated with AI.\n"
+  },
+  "key-shift-click": {
+    "version": "87ec2f2b574d",
+    "draft": false,
+    "seconds": 19,
+    "nl": "Je selectie aanpassen\n\n1. Zo pas je de selectie aan. Luna is al geselecteerd.\n2. Houd Shift ingedrukt en klik op Aria.\n3. Klik met Shift nog eens op Aria.\n4. Nu is alleen Luna geselecteerd.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Change your selection\n\n1. Let’s change the selection. Luna is already selected.\n2. Hold Shift and click Aria to add her.\n3. Keep holding Shift and click Aria again.\n4. Now only Luna is selected.\n\nThe voice was generated with AI.\n"
+  },
+  "wiki-format": {
+    "version": "7d11fe5150b5",
+    "draft": false,
+    "seconds": 18,
+    "nl": "Tekst vet maken\n\n1. Zo maak je tekst vet. Open de wiki van een kaart.\n2. Selecteer de tekst die je wilt opmaken.\n3. Klik op Bold in de werkbalk die verschijnt.\n4. De geselecteerde tekst is nu vet.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Make text bold\n\n1. To make text bold, open a card’s wiki.\n2. Select the text you want to format.\n3. Click Bold in the toolbar that appears.\n4. The selected text is now bold.\n\nThe voice was generated with AI.\n"
+  },
+  "find-show-only": {
+    "version": "8849c57b0424",
+    "draft": false,
+    "seconds": 24,
+    "nl": "Filteren op type\n\n1. Klik links op Search om te filteren.\n2. Typ is a:band met een spatie tussen is en a. Druk op Escape.\n3. Klik op Filter. Je ziet alleen de vier bands.\n4. Druk op Escape en klik op Clear. Alles is weer zichtbaar.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Filter by type\n\n1. Open Search on the left to filter the map.\n2. Type is a:band with a space between is and a. Press Escape.\n3. Click Filter. Only the four bands remain.\n4. Press Escape, then click Clear to show all the cards.\n\nThe voice was generated with AI.\n"
+  },
+  "relation-connect": {
+    "version": "f3cbd20866cf",
+    "draft": false,
+    "seconds": 18,
+    "nl": "Kaarten verbinden\n\n1. Zo verbind je twee kaarten. Wijs de eerste aan.\n2. Pak een stip op de rand van de kaart.\n3. Sleep naar de tweede kaart en laat los.\n4. Geef de pijl een naam en druk op Enter.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Connect two cards\n\n1. To connect two cards, point to the first one.\n2. Grab a dot on the edge of the card.\n3. Drag it to the second card and let go.\n4. Name the arrow and press Enter.\n\nThe voice was generated with AI.\n"
+  },
+  "move-together": {
+    "version": "7f4922b3b507",
+    "draft": false,
+    "seconds": 18,
+    "nl": "Kaarten samen verplaatsen\n\n1. Zo verplaats je twee geselecteerde kaarten tegelijk.\n2. Pak een van de twee vast met de muis.\n3. Sleep de kaart en laat los op de nieuwe plek.\n4. De afstand tussen de kaarten blijft gelijk.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Move cards together\n\n1. Here’s how to move two selected cards together.\n2. Press and hold the mouse button on either card.\n3. Drag the card to a new spot and let go.\n4. The spacing between the cards stays the same.\n\nThe voice was generated with AI.\n"
+  },
+  "layout-rows-columns": {
+    "version": "e4c8d58b7f69",
+    "draft": false,
+    "seconds": 18,
+    "nl": "Kaarten op één rij zetten\n\n1. Zet kaarten op één rij. Selecteer ze eerst.\n2. Klik rechtsonder op Layout.\n3. Kies Make row om ze op één rij te zetten.\n4. De derde kaart blijft op zijn plek.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Arrange cards in a row\n\n1. To line up cards in a row, select them first.\n2. Click Layout in the bottom right corner.\n3. Choose Make row to line them up.\n4. The third card stays in place.\n\nThe voice was generated with AI.\n"
+  },
+  "undo": {
+    "version": "75ec4e61a867",
+    "draft": false,
+    "seconds": 19,
+    "nl": "Een verplaatsing terugdraaien\n\n1. Met Undo zet je een kaart terug op de vorige plek.\n2. Wijs rechtsonder de pijl naar links aan.\n3. Klik op Undo om de verplaatsing terug te draaien.\n4. De kaart staat weer op de oude plek.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Undo a move\n\n1. Use Undo to return a card to its previous position.\n2. Point to the left arrow in the bottom right corner.\n3. Click Undo to reverse the move.\n4. The card is back where it started.\n\nThe voice was generated with AI.\n"
+  },
+  "concept-copy-paste": {
+    "version": "6349d39fb325",
+    "draft": false,
+    "seconds": 21,
+    "nl": "Een groep kopiëren en plakken\n\n1. Zo kopieer en plak je twee kaarten met hun pijl.\n2. Kopieer met Ctrl+C. Op een Mac gebruik je Command+C.\n3. Wijs de plek aan waar je de kopieën wilt.\n4. Plak met Ctrl+V of Command+V. De pijl gaat mee.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Copy and paste a group\n\n1. Let’s copy and paste both cards along with the arrow.\n2. Copy with Ctrl+C. On a Mac, use Command+C.\n3. Point to where you want the copies to go.\n4. Paste with Ctrl+V or Command+V. The arrow is copied too.\n\nThe voice was generated with AI.\n"
+  },
+  "screen-map": {
+    "version": "80ee6044bd2c",
+    "draft": false,
+    "seconds": 45,
+    "nl": "Welkom bij Kennisbaas\n\nWelkom bij Kennisbaas. Hier deel je kennis met je team.\nElke kaart gaat over één onderwerp, zoals de muzikant Luna Rivers.\nVolg de pijlen. Je ziet meteen in welke band Luna speelt.\nKlik op Luna. In de wiki lees je haar verhaal en vul je het aan.\nLuna schreef een nieuw nummer. Sleep een stip naar een lege plek.\nKies het type, geef de pijl een naam en vul de titel in.\nMet Search vind je het nummer Blue Sky zo weer terug.\nProbeer het zelf. Onder Help vind je korte video’s.\n\nDe stem is gemaakt met AI.\n",
+    "en": "Welcome to Kennisbaas\n\nWelcome to Kennisbaas. Explore what your team knows.\nEach card covers one topic, like the musician Luna Rivers.\nFollow the arrows to see which band Luna plays in.\nClick Luna to read her story and add to her wiki.\nLuna wrote a new song. Drag from a dot to an empty spot.\nChoose a type, name the arrow, then enter the song title.\nUse Search to find Blue Sky again.\nYour turn. You’ll find short videos under Help.\n\nThe voice was generated with AI.\n"
+  }
+}

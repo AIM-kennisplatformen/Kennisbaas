@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { Given, When, Then, type UserSession } from '../fixtures/test';
+import { Given, When, Then, useEmptyVideoCatalog, type UserSession } from '../fixtures/test';
 import { GraphPage } from '../fixtures/graph-page';
 import {
   flushKnowledgebaseDocument,
@@ -67,6 +67,7 @@ Given(
     const password = accountPassword(email);
     const account = await workspaceFactory.ensureExactAccount(email, alias, password);
     const context = await browser.newContext({ storageState: undefined });
+    await useEmptyVideoCatalog(context);
     const page = await context.newPage();
     const graphPage = new GraphPage(page);
     page.on('console', (message) => {

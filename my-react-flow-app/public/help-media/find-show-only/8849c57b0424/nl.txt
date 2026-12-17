@@ -1,0 +1,8 @@
+Filteren op type
+
+1. Klik links op Search om te filteren.
+2. Typ is a:band met een spatie tussen is en a. Druk op Escape.
+3. Klik op Filter. Je ziet alleen de vier bands.
+4. Druk op Escape en klik op Clear. Alles is weer zichtbaar.
+
+De stem is gemaakt met AI.

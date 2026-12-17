@@ -1,0 +1,12 @@
+Welcome to Kennisbaas
+
+Welcome to Kennisbaas. Explore what your team knows.
+Each card covers one topic, like the musician Luna Rivers.
+Follow the arrows to see which band Luna plays in.
+Click Luna to read her story and add to her wiki.
+Luna wrote a new song. Drag from a dot to an empty spot.
+Choose a type, name the arrow, then enter the song title.
+Use Search to find Blue Sky again.
+Your turn. You’ll find short videos under Help.
+
+The voice was generated with AI.

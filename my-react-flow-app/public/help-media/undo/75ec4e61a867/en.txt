@@ -1,0 +1,8 @@
+Undo a move
+
+1. Use Undo to return a card to its previous position.
+2. Point to the left arrow in the bottom right corner.
+3. Click Undo to reverse the move.
+4. The card is back where it started.
+
+The voice was generated with AI.

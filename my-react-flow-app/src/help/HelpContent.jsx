@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Figure } from './figures';
+import { HelpVideo } from './HelpVideo';
 import { Keys } from './Keys';
 import { parseInline } from './markup';
 import { OPEN_RELEASES, RELEASES, formatReleaseDate } from './releases';
@@ -50,6 +51,7 @@ function ManualRow({ row, tab, section, divided = true, external }) {
         <Markup text={row.body} />
         {row.figure && <Figure id={row.figure} className="mt-3 block" />}
       </dd>
+      <HelpVideo id={row.id} />
     </div>
   );
 }

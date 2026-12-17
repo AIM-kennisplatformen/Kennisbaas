@@ -1,0 +1,8 @@
+Copy and paste a group
+
+1. Let’s copy and paste both cards along with the arrow.
+2. Copy with Ctrl+C. On a Mac, use Command+C.
+3. Point to where you want the copies to go.
+4. Paste with Ctrl+V or Command+V. The arrow is copied too.
+
+The voice was generated with AI.

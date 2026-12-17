@@ -38,7 +38,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-map',
             term: 'The map',
-            body: 'Every concept is a card; relations are the arrows between them. The map fills the screen behind everything else.',
+            body: 'Every concept is a card; relations are the arrows between them. The map fills the screen behind everything else. When available, the introduction appears the first time you open the map with your account in this browser. Choose **Later bekijken** or **Watch later** to skip it. You can watch it here at any time.',
             figure: 'screen',
           },
           {
@@ -59,7 +59,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-help',
             term: 'Read and share help',
-            body: 'In the manual, **Open in new tab** opens the topic you are reading in a separate browser tab, or keeps your search if you are searching. The help pages work without signing in. Their contents and topic headings link to individual sections and topics, so you can bookmark or share them. **Download complete manual (PDF)**, in both views, downloads all topics, drawings, keyboard shortcuts and release notes.',
+            body: 'Where available, **Watch video** opens a short tutorial. **Play all** plays the videos in manual order. Use the topic list to jump to a video. Choose **Nederlands** or **English**, turn on captions in the player or read the **Transcript**. In the manual, **Open in new tab** opens the topic you are reading in a separate browser tab, or keeps your search if you are searching. The help pages work without signing in. Their contents and topic headings link to individual sections and topics, so you can bookmark or share them. **Download complete manual (PDF)**, in both views, downloads all topics, drawings, keyboard shortcuts and release notes.',
           },
           {
             id: 'screen-todo',

@@ -191,12 +191,17 @@ The local override selects the `development` target, supplies runtime Vite
 environment values, and bind-mounts source for hot reload.
 `vite preview` remains a local preview command, not a production server.
 
-### Help pages and PDF
+### Help pages, videos and PDF
 
 The public manual starts at `/help/basics`. Sections and individual topics have
 stable addresses, for example `/help/advanced/copy-paste#copy-image`; no account
 or knowledgebase is required. The in-app manual opens its current topic or
 search in a separate tab.
+
+Vite copies `my-react-flow-app/public/help-media/` into the production image.
+The player reads `index.json` and loads video on demand. Commit the catalogue
+and the current Dutch and English files together. **Play all** follows manual
+order. See the [recording guide](.agents/skills/help-videos/SKILL.md).
 
 Both views download `/help/kennisbaas-manual.pdf`. The Vite plugin in
 `my-react-flow-app/build/help-pdf.mjs` generates it from the shared manual,

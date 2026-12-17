@@ -1,0 +1,10 @@
+2 kaarten selecteren
+
+Twee kaarten selecteren doe je als volgt.
+
+1. Begin op een lege plek.
+2. Houd de muisknop ingedrukt en sleep een kader over de kaarten.
+3. Kijk naar de tweede kaart. Het kader hoeft alleen de rand te raken.
+4. Laat los. De twee kaarten blijven geselecteerd.
+
+De stem is gemaakt met AI.
