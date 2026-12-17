@@ -90,11 +90,11 @@ async function speech(lang, lesson) {
 }
 
 async function prepare(lesson, draft) {
+  mkdirSync(cache, { recursive: true })
   if (draft) {
     const captions = { files: [], durations: lesson.shots?.map(t => t - 1) ?? [3, 3.8, 3.8, 3] }
     return { nl: captions, en: captions, times: timeline(captions.durations, captions.durations, lesson), estimatedUSD: 0 }
   }
-  mkdirSync(cache, { recursive: true })
   const nl = await speech('nl', lesson)
   const en = await speech('en', lesson)
   const times = timeline(nl.durations, en.durations, lesson)

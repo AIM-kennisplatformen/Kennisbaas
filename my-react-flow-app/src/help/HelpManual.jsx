@@ -9,6 +9,7 @@ import { MANUAL_TABS, sectionNumbers } from './manual';
 import { CURRENT_VERSION } from './releases';
 import { searchManual, searchSummary } from './search';
 import { ManualSection, ReleasesPane, SearchResults } from './HelpContent';
+import { PlayAll } from './HelpVideo';
 import { HELP_PDF_URL, helpHref } from './helpLinks';
 import { shouldFocusSearchOnOpen } from './helpShortcut';
 import { SHORTCUTS } from './shortcuts';
@@ -171,6 +172,7 @@ export function HelpManual({ open, onOpenChange, tab, onTabChange, unseenRelease
             Everything you change is saved and shared with your team as you go.
           </DialogDescription>
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <PlayAll />
             <a href={separateUrl} target="_blank" rel="noopener noreferrer" className="rounded-sm text-stone-600 underline underline-offset-4 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-500">Open in new tab</a>
             <a href={HELP_PDF_URL} download="Kennisbaas-manual.pdf" className="rounded-sm text-stone-600 underline underline-offset-4 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-500">Download complete manual (PDF)</a>
           </div>

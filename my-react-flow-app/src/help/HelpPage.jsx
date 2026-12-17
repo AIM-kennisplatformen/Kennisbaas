@@ -5,6 +5,7 @@ import { MANUAL_TABS, sectionNumbers } from './manual';
 import { CURRENT_VERSION, RELEASES } from './releases';
 import { plainText } from './markup';
 import { ManualSection, ReleasesPane, SearchResults } from './HelpContent';
+import { PlayAll } from './HelpVideo';
 import { searchManual, searchSummary } from './search';
 import { HELP_PDF_URL, helpHref } from './helpLinks';
 
@@ -85,7 +86,8 @@ export function HelpPage() {
       <a href="#help-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[#f7f3ed] focus:p-3 focus:outline-2 focus:outline-stone-500">Skip to help content</a>
       <header className="sticky top-0 z-10 border-b border-[#ddd5c8] bg-[#f7f3ed]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
-          <Link to="/help/basics" className={cn('text-lg font-semibold leading-7', LINK_STYLE)}>How Kennisbaas works</Link>
+          <Link to="/help/basics" className={cn('mr-auto text-lg font-semibold leading-7', LINK_STYLE)}>How Kennisbaas works</Link>
+          <PlayAll />
           <a href={HELP_PDF_URL} download="Kennisbaas-manual.pdf" className={cn('text-sm text-stone-600 underline', LINK_STYLE)}>Download complete manual (PDF)</a>
         </div>
       </header>

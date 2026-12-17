@@ -4,7 +4,9 @@ import { mswWorker } from '../msw-worker';
 import { expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HelpButton } from '@/help/HelpButton';
+import { HelpPage } from '@/help/HelpPage';
 import { WelcomeVideo } from '@/help/HelpVideo';
 
 const feature = await loadFeature('./help-video.feature');
@@ -15,11 +17,52 @@ describeFeature(feature, ({ Scenario, AfterEachScenario }) => {
     mswWorker.use(
       http.get('/help-media/index.json', () => HttpResponse.json({
         select: { version: 'demo', seconds: 18, nl: 'Sleep.', en: 'Drag a box.' },
+        'move-together': { version: 'demo', seconds: 18, nl: 'Samen verplaatsen' },
+        undo: { version: 'demo', seconds: 18, draft: true, nl: 'Ongedaan maken', en: 'Undo' },
         'screen-map': { version: 'demo', seconds: 45, nl: 'Welkom.', en: 'Welcome.' },
       })),
       http.get('/help-media/:topic/demo/:file', () => new HttpResponse(null, { status: 404 })),
     );
   }
+
+  Scenario('Play all published videos in manual order from any help topic', ({ Given, When, Then }) => {
+    let screen, dialog, player;
+    Given('I open the public help page on a single topic', async () => {
+      offerVideos();
+      screen = await render(<MemoryRouter initialEntries={['/help/advanced/selection']}>
+        <Routes><Route path="/help/:tab/:section" element={<HelpPage />} /></Routes>
+      </MemoryRouter>);
+      await expect.element(screen.getByRole('button', { name: /Play all.*1:03/ })).toBeVisible();
+      expect(document.querySelector('video')).toBeNull();
+    });
+    When('I choose Play all', () => screen.getByRole('button', { name: /Play all/ }).click());
+    Then('the introduction starts first and only published topics are listed', () => {
+      dialog = screen.getByRole('dialog');
+      player = dialog.element().querySelector('video');
+      expect(player.autoplay).toBe(true);
+      expect(player.src).toContain('/screen-map/demo/nl.mp4');
+      expect(dialog.element().querySelectorAll('option')).toHaveLength(2);
+    });
+    When('I choose English and the introduction ends', async () => {
+      await dialog.getByRole('button', { name: 'English' }).click();
+      expect(player.src).toContain('/screen-map/demo/en.mp4');
+      player.dispatchEvent(new Event('ended'));
+    });
+    Then('the same player continues in English with the next topic and its captions', async () => {
+      await expect.poll(() => player.src).toContain('/select/demo/en.mp4');
+      expect(player.isConnected).toBe(true);
+      expect(player.querySelector('track').src).toContain('/select/demo/en.vtt');
+      await dialog.getByText('Transcript', { exact: true }).click();
+      await expect.element(dialog.getByText('Drag a box.', { exact: true })).toBeVisible();
+    });
+    When('the final video ends', () => player.dispatchEvent(new Event('ended')));
+    Then('playback stays at the last topic and I can close the player', async () => {
+      expect(dialog.element().querySelector('select').selectedIndex).toBe(1);
+      await userEvent.keyboard('{Escape}');
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(player.isConnected).toBe(false);
+    });
+  });
 
   Scenario('Watch the introduction once and find it again in Help', ({ Given, When, Then }) => {
     let screen;

@@ -59,7 +59,7 @@ export const MANUAL_TABS = [
           {
             id: 'screen-help',
             term: 'Read and share help',
-            body: 'Where available, **Watch video** opens a short tutorial. Choose **Nederlands** or **English**, turn on captions in the player or read the **Transcript**. In the manual, **Open in new tab** opens the topic you are reading in a separate browser tab, or keeps your search if you are searching. The help pages work without signing in. Their contents and topic headings link to individual sections and topics, so you can bookmark or share them. **Download complete manual (PDF)**, in both views, downloads all topics, drawings, keyboard shortcuts and release notes.',
+            body: 'Where available, **Watch video** opens a short tutorial. **Play all** plays the videos in manual order. Use the topic list to jump to a video. Choose **Nederlands** or **English**, turn on captions in the player or read the **Transcript**. In the manual, **Open in new tab** opens the topic you are reading in a separate browser tab, or keeps your search if you are searching. The help pages work without signing in. Their contents and topic headings link to individual sections and topics, so you can bookmark or share them. **Download complete manual (PDF)**, in both views, downloads all topics, drawings, keyboard shortcuts and release notes.',
           },
           {
             id: 'screen-todo',

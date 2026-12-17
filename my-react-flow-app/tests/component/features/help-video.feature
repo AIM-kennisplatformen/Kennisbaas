@@ -1,5 +1,14 @@
 Feature: Video instructions in the manual
 
+  Scenario: Play all published videos in manual order from any help topic
+    Given I open the public help page on a single topic
+    When I choose Play all
+    Then the introduction starts first and only published topics are listed
+    When I choose English and the introduction ends
+    Then the same player continues in English with the next topic and its captions
+    When the final video ends
+    Then playback stays at the last topic and I can close the player
+
   Scenario: Watch the introduction once and find it again in Help
     Given I open the editor for the first time
     Then I see a Dutch preview without playback
