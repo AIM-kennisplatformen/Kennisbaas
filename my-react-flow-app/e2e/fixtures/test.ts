@@ -126,6 +126,12 @@ async function closeSession(session: UserSession): Promise<void> {
   }
 }
 
+// Keep the first-visit dialog out of graph interactions and recordings.
+// The Help component scenarios supply their own catalogue.
+export function useEmptyVideoCatalog(context: BrowserContext) {
+  return context.route('**/help-media/index.json', route => route.fulfill({ json: {} }));
+}
+
 export const test = base.extend<{
   graphPage: GraphPage;
   workspaceFactory: TestWorkspaceFactory;
@@ -138,6 +144,7 @@ export const test = base.extend<{
   scenarioKey: object;
 }>({
   context: async ({ context, workspaceFactory: _workspaceFactory }, use) => {
+    await useEmptyVideoCatalog(context);
     // A dependent fixture tears down first. Close every built-in page before
     // the workspace factory asks Hocuspocus to unload and deletes its resources.
     try {
@@ -267,6 +274,7 @@ export const test = base.extend<{
         context = await browser.newContext({ storageState: undefined });
       }
 
+      await useEmptyVideoCatalog(context);
       const page = await context.newPage();
       const graphPage = new GraphPage(page);
       collectPageErrors(page, graphPage);

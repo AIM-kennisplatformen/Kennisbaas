@@ -1,0 +1,8 @@
+Move cards together
+
+1. Two cards are selected.
+2. Press and hold the mouse button on either card.
+3. Drag the card to a new spot and let go.
+4. The spacing between the cards stays the same.
+
+The voice was generated with AI.

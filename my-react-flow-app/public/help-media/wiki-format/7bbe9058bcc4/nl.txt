@@ -1,0 +1,8 @@
+Tekst vet maken
+
+1. Open de wiki van een kaart.
+2. Selecteer de tekst die je wilt opmaken.
+3. Klik op Bold in de werkbalk die verschijnt.
+4. De geselecteerde tekst is nu vet.
+
+De stem is gemaakt met AI.

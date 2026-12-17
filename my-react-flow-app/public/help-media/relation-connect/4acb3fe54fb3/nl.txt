@@ -1,0 +1,8 @@
+Kaarten verbinden
+
+1. Wijs de eerste kaart aan.
+2. Pak een stip op de rand van de kaart.
+3. Sleep naar de tweede kaart en laat los.
+4. Geef de pijl een naam en druk op Enter.
+
+De stem is gemaakt met AI.

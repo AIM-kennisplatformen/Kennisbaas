@@ -1,9 +1,26 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { MANUAL_TABS } from "../../src/help/manual.js"
 import { lessons, hintTiming, timeline, subtitles, changes, narrators, lineTempo, transcript, validateExport } from '../../help-videos/select.mjs'
 
 const nl = [2.712, 4.152, 4.152, 3.192].map(t => t / narrators.nl.tempo)
 const en = [2.926, 3.239, 3.579, 3.239].map(t => t / narrators.en.tempo)
+
+it('ships only the current bilingual videos and their playback files', () => {
+  const root = 'public/help-media'
+  const catalog = JSON.parse(readFileSync(root + '/index.json', 'utf8'))
+  expect(Object.keys(catalog).sort()).toEqual(Object.keys(lessons).sort())
+  for (const [id, clip] of Object.entries(catalog)) {
+    expect(clip.draft).toBe(false)
+    expect(readdirSync(root + '/' + id)).toEqual([clip.version])
+    for (const lang of ['nl', 'en']) {
+      const path = `${root}/${id}/${clip.version}/${lang}`
+      expect(readFileSync(path + '.txt', 'utf8')).toBe(clip[lang])
+      expect(clip[lang]).toBe(transcript(lang, lessons[id]))
+      for (const ext of ['.mp4', '.vtt', '.jpg']) expect(statSync(path + ext).size).toBeGreaterThan(0)
+    }
+  }
+})
 
 it('gives Lily at least 0.7 seconds between steps and holds the result for two seconds', () => {
   expect(timeline(nl, en)).toEqual([0, 3.8, 8.2, 12.68, 16.8, 18.8])

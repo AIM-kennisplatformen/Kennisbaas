@@ -1,0 +1,8 @@
+Select two cards
+
+1. Selecting two cards? Start on an empty spot.
+2. Hold down the mouse button and drag a box across the cards.
+3. Watch the second card. The box only needs to touch its edge.
+4. Release the mouse button. Both cards stay selected.
+
+The voice was generated with AI.

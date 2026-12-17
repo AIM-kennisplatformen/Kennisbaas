@@ -1,0 +1,8 @@
+Connect two cards
+
+1. Point to the first card.
+2. Grab a dot on the edge of the card.
+3. Drag it to the second card and let go.
+4. Name the arrow and press Enter.
+
+The voice was generated with AI.

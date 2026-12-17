@@ -267,7 +267,9 @@ const media = 'public/help-media'
 const index = media + '/index.json'
 const catalog = () => existsSync(index) ? JSON.parse(readFileSync(index)) : {}
 
-function stage(id, nl, en) {
+function stage(id, nl, en, take) {
+  const entries = catalog()
+  const previous = entries[id]?.version
   const version = hash(Buffer.concat([nl, en].map(clip => readFileSync(clip.path + '.mp4')))).slice(0, 12)
   const folder = media + '/' + id + '/' + version
   mkdirSync(folder, { recursive: true })
@@ -277,8 +279,11 @@ function stage(id, nl, en) {
     ffmpeg('-y', '-ss', '0.8', '-i', clip.path + '.mp4', '-frames:v', '1', '-vf', 'scale=1280:720', '-q:v', '2', folder + '/' + lang + '.jpg')
     entry[lang] = readFileSync(clip.path + '.txt', 'utf8')
   }
-  writeFileSync(index + '.tmp', JSON.stringify({ ...catalog(), [id]: entry }, null, 2) + '\n')
+  writeFileSync(index + '.tmp', JSON.stringify({ ...entries, [id]: entry }, null, 2) + '\n')
   renameSync(index + '.tmp', index)
+  const old = media + '/' + id + '/' + previous
+  if (previous !== version && /^[a-f0-9]{12}$/.test(previous) && existsSync(old))
+    renameSync(old, take + '/previous-' + previous)
 }
 
 function sources(id) {
@@ -296,8 +301,9 @@ function check(id) {
   const last = root + '/' + id + '.json'
   const entry = catalog()[id]
   const folder = media + '/' + id + '/' + entry?.version
-  if (!entry || !existsSync(last) || ['nl', 'en'].some(lang =>
+  if (!entry || ['nl', 'en'].some(lang =>
     ['.mp4', '.vtt', '.txt', '.jpg'].some(ext => !existsSync(folder + '/' + lang + ext)))) return 'Ontbreekt'
+  if (!existsSync(last)) return 'Nakijken · geen lokaal opnamerapport'
   const { sources: previous } = JSON.parse(readFileSync(last))
   const changed = changes(previous, sources(id))
   if (!changed.length) return entry.draft ? 'Concept met ondertitels' : 'Ongewijzigd sinds opname'
@@ -329,8 +335,10 @@ async function main(commands) {
     const report = { dir: folder, narrators, times: audio.times, start, nl, en, estimatedUSD: audio.estimatedUSD }
     const json = JSON.stringify({ ...report, sources: sources(id) }, null, 2) + '\n'
     writeFileSync(folder + '/report.json', json)
-    stage(id, nl, en)
-    writeFileSync(root + '/' + id + '.json', json)
+    if (!nl.draft) {
+      stage(id, nl, en, folder)
+      writeFileSync(root + '/' + id + '.json', json)
+    }
     console.log(report)
   }
   console.log('Seconden:', (Date.now() - begin) / 1000)

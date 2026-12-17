@@ -1,0 +1,8 @@
+Kaarten op één rij zetten
+
+1. Selecteer de kaarten die je wilt uitlijnen.
+2. Klik rechtsonder op Layout.
+3. Kies Make row om ze op één rij te zetten.
+4. De derde kaart blijft op zijn plek.
+
+De stem is gemaakt met AI.
