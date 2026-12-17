@@ -20,6 +20,15 @@
  */
 export const RELEASES = [
   {
+    version: '0.22',
+    date: '2026-12-17',
+    title: 'A welcome video and short tutorials in Help',
+    changes: [
+      'You can watch a short introduction when you first open the editor or find it later in **Help**.',
+      'Watch individual tutorials in Dutch or English with captions and transcripts. Choose **Play all** to watch the whole series or jump to a topic.',
+    ],
+  },
+  {
     version: '0.21',
     date: '2026-12-12',
     title: 'Multiple values in Data and clearer grid feedback',
