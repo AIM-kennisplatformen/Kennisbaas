@@ -1,8 +1,0 @@
-Kaarten samen verplaatsen
-
-1. Hier zijn twee kaarten geselecteerd.
-2. Pak een van de twee vast met de muis.
-3. Sleep de kaart en laat los op de nieuwe plek.
-4. De afstand tussen de kaarten blijft gelijk.
-
-De stem is gemaakt met AI.

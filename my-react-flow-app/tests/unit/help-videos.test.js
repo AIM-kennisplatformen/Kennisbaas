@@ -55,6 +55,27 @@ it('lists just the changed sources, including local edits', () => {
   expect(changes({ 'App.css': 'a', 'App.jsx': 'b' }, { 'App.css': 'c', 'App.jsx': 'b' })).toEqual(['App.css'])
 })
 
+it('names the task in both spoken openings so playlist viewers can follow without seeing the title', () => {
+  const goals = {
+    select: [/selecteren/, /select/i],
+    'find-show-only': [/filter/, /filter/],
+    'relation-connect': [/verbind/, /connect/i],
+    'wiki-format': [/vet/, /bold/],
+    'find-box': [/titel/, /title/],
+    'key-shift-click': [/selectie/, /selection/],
+    'move-together': [/verplaats/, /move/],
+    'layout-rows-columns': [/rij/, /row/],
+    undo: [/Undo/, /Undo/],
+    'concept-copy-paste': [/kopieer/, /copy/],
+  }
+  for (const [id, patterns] of Object.entries(goals)) {
+    for (const [i, lang] of ['nl', 'en'].entries()) {
+      const { spoken, lines } = lessons[id][lang]
+      expect((spoken?.[0] ?? lines[0]).split(/[.!?]/)[0]).toMatch(patterns[i])
+    }
+  }
+})
+
 it('uses Sander for Dutch and keeps the English narrator', () => {
   expect(narrators.nl.voice).toBe('nl-NL-Sander:MAI-Voice-2.1')
   expect(narrators.en).toMatchObject({ model: 'elevenlabs/eleven-multilingual-v2', voice: 'lily' })

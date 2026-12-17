@@ -1,8 +1,0 @@
-Een verplaatsing terugdraaien
-
-1. Stel, je sleept een kaart naar de verkeerde plek.
-2. Wijs rechtsonder de pijl naar links aan.
-3. Klik op Undo om de verplaatsing terug te draaien.
-4. De kaart staat weer op de oude plek.
-
-De stem is gemaakt met AI.

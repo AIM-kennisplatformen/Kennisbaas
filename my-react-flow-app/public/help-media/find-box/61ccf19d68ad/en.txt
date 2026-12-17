@@ -1,8 +1,0 @@
-Find a card by title
-
-1. Click Search on the left.
-2. Type part of the title, like Luna.
-3. Click Luna Rivers in the results.
-4. The card comes into view and its wiki opens.
-
-The voice was generated with AI.

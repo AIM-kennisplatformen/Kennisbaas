@@ -1,8 +1,0 @@
-Een groep kopiëren en plakken
-
-1. Beide kaarten zijn geselecteerd.
-2. Kopieer met Ctrl+C. Op een Mac gebruik je Command+C.
-3. Wijs de plek aan waar je de kopieën wilt.
-4. Plak met Ctrl+V of Command+V. De pijl gaat mee.
-
-De stem is gemaakt met AI.

@@ -67,13 +67,13 @@ export const lessons = {
   },
   'find-box': {
     nl: { title: 'Zoeken op titel', lines: [
-      'Klik links op Search.',
+      'Zoek een kaart op titel.\nKlik links op Search.',
       'Typ een deel van de titel, bijvoorbeeld Luna.',
       'Klik in de resultaten op Luna Rivers.',
       'De kaart komt in beeld en de wiki opent.',
     ] },
     en: { title: 'Find a card by title', lines: [
-      'Click Search on the left.',
+      'To find a card by title,\nclick Search on the left.',
       'Type part of the title, like Luna.',
       'Click Luna Rivers in the results.',
       'The card comes into view and its wiki opens.',
@@ -81,13 +81,13 @@ export const lessons = {
   },
   'key-shift-click': {
     nl: { title: 'Je selectie aanpassen', lines: [
-      'Luna is al geselecteerd.',
+      'Zo pas je de selectie aan.\nLuna is al geselecteerd.',
       'Houd Shift ingedrukt en klik op Aria.',
       'Klik met Shift nog eens op Aria.',
       'Nu is alleen Luna geselecteerd.',
     ] },
     en: { title: 'Change your selection', lines: [
-      'Luna is already selected.',
+      'Let’s change the selection.\nLuna is already selected.',
       'Hold Shift and click Aria to add her.',
       'Keep holding Shift and click Aria again.',
       'Now only Luna is selected.',
@@ -95,13 +95,13 @@ export const lessons = {
   },
   'move-together': {
     nl: { title: 'Kaarten samen verplaatsen', tempo: { 1: 0.90, 2: 0.98 }, lines: [
-      'Hier zijn twee kaarten geselecteerd.',
+      'Zo verplaats je twee geselecteerde\nkaarten tegelijk.',
       'Pak een van de twee vast met de muis.',
       'Sleep de kaart en laat los op de nieuwe plek.',
       'De afstand tussen de kaarten blijft gelijk.',
     ] },
     en: { title: 'Move cards together', tempo: { 1: 0.87, 2: 0.81 }, lines: [
-      'Two cards are selected.',
+      'Here’s how to move two selected cards\ntogether.',
       'Press and hold the mouse button on either card.',
       'Drag the card to a new spot and let go.',
       'The spacing between the cards stays the same.',
@@ -109,13 +109,13 @@ export const lessons = {
   },
   'relation-connect': {
     nl: { title: 'Kaarten verbinden', tempo: { 1: 0.90, 2: 0.98 }, lines: [
-      'Wijs de eerste kaart aan.',
+      'Zo verbind je twee kaarten.\nWijs de eerste aan.',
       'Pak een stip op de rand van de kaart.',
       'Sleep naar de tweede kaart en laat los.',
       'Geef de pijl een naam en druk op Enter.',
     ] },
     en: { title: 'Connect two cards', tempo: { 1: 0.80, 2: 0.82 }, lines: [
-      'Point to the first card.',
+      'To connect two cards,\npoint to the first one.',
       'Grab a dot on the edge of the card.',
       'Drag it to the second card and let go.',
       'Name the arrow and press Enter.',
@@ -123,13 +123,13 @@ export const lessons = {
   },
   'wiki-format': {
     nl: { title: 'Tekst vet maken', lines: [
-      'Open de wiki van een kaart.',
+      'Zo maak je tekst vet.\nOpen de wiki van een kaart.',
       'Selecteer de tekst die je wilt opmaken.',
       'Klik op Bold in de werkbalk die verschijnt.',
       'De geselecteerde tekst is nu vet.',
     ] },
     en: { title: 'Make text bold', lines: [
-      'Open the wiki for a card.',
+      'To make text bold,\nopen a card’s wiki.',
       'Select the text you want to format.',
       'Click Bold in the toolbar that appears.',
       'The selected text is now bold.',
@@ -137,13 +137,13 @@ export const lessons = {
   },
   'layout-rows-columns': {
     nl: { title: 'Kaarten op één rij zetten', lines: [
-      'Selecteer de kaarten die je wilt uitlijnen.',
+      'Zet kaarten op één rij.\nSelecteer ze eerst.',
       'Klik rechtsonder op Layout.',
       'Kies Make row om ze op één rij te zetten.',
       'De derde kaart blijft op zijn plek.',
     ] },
     en: { title: 'Arrange cards in a row', lines: [
-      'Select the cards you want to line up.',
+      'To line up cards in a row,\nselect them first.',
       'Click Layout in the bottom right corner.',
       'Choose Make row to line them up.',
       'The third card stays in place.',
@@ -151,13 +151,13 @@ export const lessons = {
   },
   undo: {
     nl: { title: 'Een verplaatsing terugdraaien', lines: [
-      'Stel, je sleept een kaart naar de verkeerde plek.',
+      'Met Undo zet je een kaart terug\nop de vorige plek.',
       'Wijs rechtsonder de pijl naar links aan.',
       'Klik op Undo om de verplaatsing terug te draaien.',
       'De kaart staat weer op de oude plek.',
     ] },
     en: { title: 'Undo a move', lines: [
-      'Say you drag a card to the wrong spot.',
+      'Use Undo to return a card\nto its previous position.',
       'Point to the left arrow in the bottom right corner.',
       'Click Undo to reverse the move.',
       'The card is back where it started.',
@@ -171,7 +171,7 @@ export const lessons = {
         3: 'Plak met Control V of Command V. De pijl gaat mee.',
       },
       lines: [
-        'Beide kaarten zijn geselecteerd.',
+        'Zo kopieer en plak je twee kaarten\nmet hun pijl.',
         'Kopieer met Ctrl+C.\nOp een Mac gebruik je Command+C.',
         'Wijs de plek aan waar je de kopieën wilt.',
         'Plak met Ctrl+V of Command+V.\nDe pijl gaat mee.',
@@ -184,7 +184,7 @@ export const lessons = {
         3: 'Paste with Control V or Command V. The arrow is copied too.',
       },
       lines: [
-        'Both cards are selected.',
+        'Let’s copy and paste both cards\nalong with the arrow.',
         'Copy with Ctrl+C.\nOn a Mac, use Command+C.',
         'Point to where you want the copies to go.',
         'Paste with Ctrl+V or Command+V.\nThe arrow is copied too.',

@@ -1,0 +1,8 @@
+Make text bold
+
+1. To make text bold, open a card’s wiki.
+2. Select the text you want to format.
+3. Click Bold in the toolbar that appears.
+4. The selected text is now bold.
+
+The voice was generated with AI.

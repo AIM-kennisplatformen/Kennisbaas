@@ -1,0 +1,8 @@
+Arrange cards in a row
+
+1. To line up cards in a row, select them first.
+2. Click Layout in the bottom right corner.
+3. Choose Make row to line them up.
+4. The third card stays in place.
+
+The voice was generated with AI.
