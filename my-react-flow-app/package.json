@@ -9,6 +9,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "help:videos": "node help-videos/select.mjs",
     "test:e2e": "node ../scripts/run-test-stack.mjs e2e",
     "test:e2e:dev-server": "node ../scripts/run-test-stack.mjs e2e --dev-server",
     "test:e2e:ui": "node ../scripts/run-test-stack.mjs e2e --dev-server -- --ui",

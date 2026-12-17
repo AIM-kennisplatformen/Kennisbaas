@@ -91,7 +91,17 @@ export default defineConfig({
     {
       name: 'chromium',
       grepInvert: /@serial|@knowledgebase-isolation/,
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        ...(process.env.HELP_VIDEO_TIMES && {
+          viewport: { width: 1280, height: 720 },
+          // Chromium records in device pixels only with the matching browser scale.
+          deviceScaleFactor: 2,
+          launchOptions: { args: ['--force-device-scale-factor=2'] },
+          video: { mode: 'on' as const, size: { width: 2560, height: 1440 } },
+          trace: 'off' as const,
+        }),
+      },
     },
     {
       name: 'chromium-serial',

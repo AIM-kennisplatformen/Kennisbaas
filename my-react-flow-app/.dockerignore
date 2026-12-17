@@ -10,3 +10,5 @@ e2e/.features-gen
 .env
 .env.*
 !.env.example
+
+public/help-media

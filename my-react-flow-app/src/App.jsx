@@ -41,6 +41,7 @@ import { getNodeTitle } from './utils/wikiLoader';
 import { buildKnowledgebasePageTitle } from './utils/pageTitle';
 import { PublicGraphView } from './public/PublicGraphView';
 import { HelpPage } from './help/HelpPage';
+import { WelcomeVideo } from './help/HelpVideo';
 import { parseChosenDomains, serializeChosenDomains } from './public/publicApi';
 import { applyNodeDistances, createGraphProjection } from './utils/graphProjection';
 import { applyFlowNodeChanges, applyNodeSelection, applyNodesSelection, restoreNodePositions } from './utils/flowNodeChanges';
@@ -2429,6 +2430,8 @@ function FlowContent({ teamSlug, entryContext, onEnterKnowledgebase, onLogout })
       flexDirection: 'column',
       backgroundColor: '#ffffff',
     }}>
+      <WelcomeVideo key={currentEntry.accountId} accountId={currentEntry.accountId}
+        skip={routeConceptUuid || searchParams.has('help') || searchParams.has('panel')} />
       <ManagementLayer
         panel={searchParams.get('panel')}
         selectedTeamId={searchParams.get('team')}
